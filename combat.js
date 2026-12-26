@@ -48,12 +48,12 @@ function kill(z,damage){
  if(z.hp<=0)return false;
  z.hp-=damage;z.hit=.1;
  if(z.hp>0)return false;
- score+=10;
+ score+=(enemies[z.type]||enemies.normal).reward;
  effect(46,z,65,.2);
  // A head and five black strokes fly apart, then fall and fade.
  for(let i=0;i<6;i++){
    const angle=i*1.047+z.x*.4;
-   fx.push({part:i+1,x:z.x,y:z.y-12,vx:Math.cos(angle)*115,
+   fx.push({color:(enemies[z.type]||enemies.normal).color,part:i+1,x:z.x,y:z.y-12,vx:Math.cos(angle)*115,
      vy:Math.sin(angle)*92-95,angle,total:.58,time:.58});
  }
  return true;
@@ -62,7 +62,7 @@ function blast(origin,radius,power,chain){
  effect(45,origin,radius*2.15,.46);
  if(dist(p,origin)<720)flash=.15;
  noise(origin,1030);
- if(dist(p,origin)<radius)hurt(40);
+ if(dist(p,origin)<radius&&(origin.type!=='bomber'||clear(origin,p)))hurt(40);
  for(const z of foes){
    if(dist(z,origin)>=radius||!kill(z,power))continue;
    if(++chain.kills>=2){
@@ -87,7 +87,7 @@ function trace(origin,dx,dy,length){
    const t=Math.max(0,along-Math.sqrt(r*r-offset*offset));
    if(t<=limit&&along<=limit+r)hits.push({target,t});
  }
- for(const z of foes)if(z.hp>0)test(z,22);
+ for(const z of foes)if(z.hp>0)test(z,(enemies[z.type]||enemies.normal).hitbox);
  for(const drum of drums)if(drum.live)test(drum,25);
  hits.sort((a,b)=>a.t-b.t);
  return {hits,limit};

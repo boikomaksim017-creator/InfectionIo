@@ -6,11 +6,12 @@ function follow(){
  view.x=clamp(p.x-view.w/2,-55,W-view.w+55);
  view.y=clamp(p.y-view.h/2,-52,H-view.h+52);
 }
-function reset(){
+function reset(start=1){
  p={x:2100,y:1260,hp:100,wait:0,hurt:0,gun:0,ammo:0,spin:0,kick:0,slow:0,lastShot:0,rotor:0};
  loot=drops.map(([gun,x,y])=>({x,y,gun,ammo:guns[gun].cap}));
  supplies=boxes.map(([x,y,med])=>({x,y,med,cool:0}));
- clock=score=flash=cycle=bonusTimer=wave=0;fx=[];grenades=[];follow();newWave();
+ clock=score=flash=bonusTimer=0;fx=[];grenades=[];drums=null;
+ wave=start-1;cycle=start>1?1:0;follow();newWave();
 }
 function collect(dt){
  for(const b of supplies){
@@ -26,10 +27,10 @@ function collect(dt){
 }
 // Simulation accepts input values only. It can run without DOM, storage or a canvas.
 function tick(dt,input){
- clock+=dt;left-=dt;flash-=dt;p.hurt-=dt;bonusTimer-=dt;
+ clock+=dt;left-=dt;flash-=dt;p.hurt-=dt;bonusTimer-=dt;waveNotice-=dt;
  if(left<1e-8){
    if(resting)newWave();
-   else{resting=true;foes=[];left=10}
+   else finishWave(false);
  }
  fx=fx.filter(a=>(a.time-=dt)>0);
  if(input.swap)exchange();
@@ -41,4 +42,9 @@ function tick(dt,input){
  follow();
  collect(dt);
  updateHorde(dt);
+ if(!resting&&boss&&boss.hp<=0&&p.hp>0)finishWave(true);
+}
+function finishWave(victory){
+ if(boss)finalResult=victory?'Босс повержен  +500':'Ты пережил атаку босса';
+ resting=true;foes=[];boss=null;left=10;
 }

@@ -2,7 +2,8 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
-const sandbox={document:{querySelector:()=>({getContext:()=>({})})},Image:class{},
+const elements={};
+const sandbox={document:{querySelector:q=>elements[q]??={getContext:()=>({})}},Image:class{},
  localStorage:{},onblur:null,onkeydown:null,onkeyup:null,onpointercancel:null,onpointerup:null,assert,console};
 vm.createContext(sandbox);
 vm.runInContext('let seed=1; Math.random=()=> (seed=seed*16807%2147483647)/2147483647;',sandbox);
@@ -41,8 +42,8 @@ assert.equal(combo,2);assert.equal(score,30);assert.equal(p.hp,100);
 p.x=3460;p.y=170;explode(drums[6]);step(25);
 assert.equal(p.hp,60);assert(drums.slice(6,9).every(b=>!b.live));
 reset();
-for(let i=1;i<=5;i++){
- assert.equal(wave,i);assert.equal(foes.length,population[i-1]);
+for(let i=1;i<=10;i++){
+ assert.equal(wave,i);assert.equal(foes.length,waves[i-1][0]);
  left=1/60;step(1);assert(resting);assert.equal(foes.length,0);
  step(599);assert(resting);step(1);assert(!resting);
 }
@@ -112,5 +113,54 @@ for(const id of [1,5,6,7]){
  shoot(1,{dx:1});
  assert(Math.abs(p.x-1600-230*(guns[id].mobility||1)/60)<1e-6);
 }
-console.log('0.1.2 OK');
+// Special types, including wave populations and a single end-of-cycle boss.
+for(let id=1;id<=10;id++){
+ reset(id);
+ const counts=['runner','tank','bomber'].map(k=>foes.filter(z=>z.type===k).length);
+ assert.deepEqual(counts,waves[id-1].slice(1));
+ assert.equal(foes.filter(z=>z.type==='boss').length,Number(id===10));
+ assert.equal(left,id===10?60:30);
+ assert(foes.every(z=>dist(z,p)>=255&&!solid(z.x,z.y)));
+}
+assert.equal(timer(60),'1:00');assert.equal(timer(59.3),'1:00');assert.equal(timer(58.8),'0:59');
+for(const [x,y] of [[35,48],[4165,2475],[35,2475],[4165,48],[825,1260],[2550,2050]]){
+ Object.assign(p,{x,y});follow();wave=9;newWave();
+ assert(boss&&!solid(boss.x,boss.y)&&dist(boss,p)>=255);
+}
+function encounter(type,d){
+ reset(type==='boss'?10:6);
+ p.x=1600;p.y=840;follow();drums=[];supplies=[];loot=[];nextSpawn=9;
+ const z=makeEnemy(type,p.x+d,p.y);foes=[z];
+ if(type==='boss')boss=z;
+ return z;
+}
+function ticks(n,dx=0){
+ for(let i=0;i<n;i++)tick(1/60,{...input,dx});
+}
+const runner=encounter('runner',200);ticks(30);
+assert(dist(p,runner)<100);shoot();assert.equal(score,15);
+const tank=encounter('tank',250);
+kill(tank,10);assert.equal(tank.hp,12);kill(tank,12);assert.equal(score,40);
+const bomb=encounter('bomber',70);ticks(1);
+assert(bomb.windup>0);ticks(49);assert.equal(p.hp,100);
+ticks(3);assert.equal(p.hp,60);assert(!foes.includes(bomb));
+encounter('bomber',70);ticks(1);ticks(55,-1);assert.equal(p.hp,100);
+encounter('bomber',70);ticks(1);shoot(18);ticks(45);assert.equal(p.hp,100);assert.equal(score,25);
+encounter('bomber',70);drums=[{x:1760,y:840,live:true}];ticks(65);assert(!drums[0].live);
+const king=encounter('boss',100);ticks(1);assert(king.windup>0);ticks(58);
+assert.equal(p.hp,65);assert(king.cooldown>0);
+encounter('boss',100);ticks(1);ticks(58,-1);assert.equal(p.hp,100);
+encounter('boss',425);ticks(20);const normalTravel=2025-boss.x;
+boss.hp=90;const x0=boss.x;ticks(20);assert(x0-boss.x>normalTravel*1.2);
+kill(boss,90);ticks(1);
+assert(resting&&!boss&&foes.length===0);assert.equal(score,500);assert(finalResult.includes('500'));
+ticks(600);assert.equal(cycle,2);assert.equal(wave,1);assert.equal(score,500);
+encounter('boss',445);left=.01;ticks(1);assert(resting&&!boss);
+assert.equal(score,0);assert(!finalResult.includes('500'));
+// A practice run can't set the record. Test with persistent DOM stubs.
+mode='menu';$('#startWave').value=10;resume();
+assert(practice&&wave===10);const previous=best;score=best+500;step(1);
+assert.equal(best,previous);
+stop(true);$('#startWave').value=1;resume();assert(!practice&&wave===1);
+console.log('0.1.3 OK');
 `,sandbox);
