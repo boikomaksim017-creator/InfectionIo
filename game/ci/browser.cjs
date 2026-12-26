@@ -4,9 +4,8 @@ const assert=require('node:assert/strict');
 const {version}=require('../package.json');
 const {pathToFileURL}=require('node:url');
 async function run(){
-  const {gameServer}=await import('../server/http.js');
   const file='dist/InfectionIo-'+version+'.html';
-  const server=gameServer(fs.readFileSync(file));
+  const server=await require('./hosted.cjs')();
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   let browser;
   const pages=[],errors=[];

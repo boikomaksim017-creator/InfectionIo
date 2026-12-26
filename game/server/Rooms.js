@@ -1,12 +1,15 @@
-import { randomBytes,randomInt } from 'node:crypto';
 import { COOP,NET } from '../src/config/coop.js';
 import { command,PROTOCOL,snapshot } from '../src/network/protocol.js';
 import { Match } from '../src/simulation/Match.js';
 
-class Peer {
+function randomHex(bytes){
+  return Array.from(crypto.getRandomValues(new Uint8Array(bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+export class Peer {
   constructor(player,now){
     this.player=player;
-    this.token=randomBytes(NET.tokenBytes).toString('hex');
+    this.token=randomHex(NET.tokenBytes);
     this.events=[];
     this.lastSeen=now;
     this.seq=this.ack=0;
@@ -33,10 +36,10 @@ class Peer {
   }
 }
 
-class Room {
+export class Room {
   constructor(code,layout,first){
     this.code=code;
-    this.game=new Match(layout,randomInt(2**32),first);
+    this.game=new Match(layout,crypto.getRandomValues(new Uint32Array(1))[0],first);
     this.peers=new Map();
     this.started=false;
   }
@@ -86,7 +89,7 @@ export class Rooms {
     if(action==='create'){
       if(this.list.size>=NET.rooms)throw Error('Сервер заполнен');
       let code;
-      do{code=randomBytes(NET.codeLength).toString('hex').slice(0,NET.codeLength).toUpperCase()}while(this.list.has(code));
+      do{code=randomHex(NET.codeLength).slice(0,NET.codeLength).toUpperCase()}while(this.list.has(code));
       const room=new Room(code,layout,Number.isInteger(first)?first:1);
       this.list.set(code,room);
       return room.join(now);

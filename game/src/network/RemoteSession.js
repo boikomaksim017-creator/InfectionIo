@@ -28,6 +28,7 @@ export class RemoteSession {
   }
   async connect(options){
     const data=await this.request(options);
+    this.period=data.period||NET.pollMs;
     this.code=data.code;this.token=data.token;this.id=data.id;
     if(this.closed){this.close();return}
     this.decoder=new FrameDecoder(data.layout);
@@ -54,8 +55,8 @@ export class RemoteSession {
     onEvents(this.events,this.current.clock);
     this.events=[];
     this.elapsed+=elapsed*1000;
-    if(!this.busy&&this.elapsed>=NET.pollMs&&!this.closed){
-      this.elapsed%=NET.pollMs;
+    if(!this.busy&&this.elapsed>=this.period&&!this.closed){
+      this.elapsed%=this.period;
       this.poll().catch(e=>{this.error=e.message});
     }
   }

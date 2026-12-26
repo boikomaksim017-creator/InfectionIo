@@ -13,7 +13,7 @@ function bundle(file){
   const names=[];
   const js=read(file).replace(/^import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"];?/gm,(_,bindings,ref)=>{
     const dep=path.posix.join(path.posix.dirname(file),ref);
-    if(!dep.startsWith('src/'))throw Error('Only local source imports allowed');
+    if(!dep.startsWith('src/')&&!dep.startsWith('server/'))throw Error('Only local source imports allowed');
     bundle(dep);
     return 'const {'+bindings+'}=modules['+JSON.stringify(dep)+'];';
   }).replace(/^export (const|class|function) ([\w$]+)/gm,(_,kind,name)=>{
@@ -31,3 +31,14 @@ const html=read('ui/index.html').replaceAll('{{VERSION}}',version)
 const out=path.join(root,'dist','InfectionIo-'+version+'.html');
 fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,html);
 console.log(compiled.size+' modules → '+out);
+
+// Embed the same offline build in a dependency-free Worker entry point.
+compiled.clear();
+lines.length=2;
+bundle('server/Worker.js');
+const worker=lines.join('\n')+'\nexport default modules["server/Worker.js"].worker('+JSON.stringify(html)+');\n';
+fs.mkdirSync(path.join(root,'dist/server'),{recursive:true});
+fs.mkdirSync(path.join(root,'dist/.openai'),{recursive:true});
+fs.writeFileSync(path.join(root,'dist/server/index.js'),worker);
+fs.copyFileSync(path.join(root,'.openai/hosting.json'),path.join(root,'dist/.openai/hosting.json'));
+fs.cpSync(path.join(root,'drizzle'),path.join(root,'dist/.openai/drizzle'),{recursive:true});

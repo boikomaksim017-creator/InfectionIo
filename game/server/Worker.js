@@ -1,0 +1,33 @@
+import { HostedRooms } from './HostedRooms.js';
+import { NET } from '../src/config/coop.js';
+import { WORLD } from '../src/config/rules.js';
+
+const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+export function worker(html){
+  return {
+    async fetch(request,env){
+      const url=new URL(request.url);
+      if(request.method==='GET'&&url.pathname==='/'){
+        return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
+      }
+      if(request.method!=='POST'||url.pathname!=='/api')return new Response('Not found',{status:404});
+      try{
+        const origin=request.headers.get('Origin');
+        if((origin&&origin!==url.origin)||request.headers.get('Content-Type')!=='application/json')
+          throw Error('Недопустимый запрос');
+        const limit=WORLD.maxBytes+NET.bodyExtra;
+        if(Number(request.headers.get('Content-Length'))>limit)throw Error('Карта слишком большая');
+        const raw=await request.arrayBuffer();
+        if(raw.byteLength>limit)throw Error('Карта слишком большая');
+        const data=JSON.parse(new TextDecoder().decode(raw));
+        const result=await new HostedRooms(env.DB).handle(data,Date.now());
+        return Response.json(result,{headers});
+      }catch(error){
+        const internal=error instanceof TypeError||error.message.startsWith('D1_');
+        if(internal)console.error('Storage or room failure',error.name);
+        const reason=internal?'Ошибка сервера':error instanceof SyntaxError?'Ошибка JSON':error.message;
+        return Response.json({error:reason},{status:internal?500:400,headers});
+      }
+    }
+  };
+}
