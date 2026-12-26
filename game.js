@@ -6,38 +6,21 @@ const guns=[
  {name:'Автомат',icon:19,delay:.09,power:2,range:950},
  {name:'Дробовик',icon:18,delay:.64,power:2,range:375}
 ];
-const cars=[[290,260,32],[1070,245,34],[340,652,35],[1110,630,33]];
-const barrels=[[476,279],[940,560],[200,490],[1220,367],[733,188],[616,700]];
-const boxes=[[160,185],[1220,710],[700,610],[690,285],[145,690,1],[1240,185,1]];
-const scenery=[[42,62,171,99],[42,1340,680,101],[42,88,735,85],[42,1300,145,78],
- [43,406,455,65],[43,1170,469,69],[41,845,315,72],[41,504,601,71],
- [39,171,290,48],[39,187,309,42],[39,965,696,45],[39,961,213,50],
- [40,110,363,59],[40,576,165,48],[40,820,727,60],[40,1030,720,54],[40,1297,525,54]];
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v)), dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 let p,foes,loot,supplies,drums,fx,clock,wave,left,score,mode='menu',nextSpawn,flash,cycle;
+let resting,combo,bonusTimer;
 let best=0;
 try{best=Number(localStorage.infectionBest)||0}catch{}
+function follow(){
+ view.x=clamp(p.x-view.w/2,-55,W-view.w+55);
+ view.y=clamp(p.y-view.h/2,-52,H-view.h+52);
+}
+function angleToCursor(){return Math.atan2(mouse.y+view.y-80-p.y,mouse.x+view.x-p.x)}
 function reset(){
- p={x:700,y:438,hp:100,wait:0,hurt:0,gun:0,ammo:0};
- loot=[[1,550,395,90],[2,855,488,24],[2,165,570,24],[1,1185,303,90]].map(([gun,x,y,ammo])=>({x,y,gun,ammo}));
+ p={x:2100,y:1260,hp:100,wait:0,hurt:0,gun:0,ammo:0};
+ loot=drops.map(([gun,x,y,ammo])=>({x,y,gun,ammo}));
  supplies=boxes.map(([x,y,med])=>({x,y,med,cool:0}));
- clock=score=flash=cycle=0; wave=0; fx=[]; newWave();
-}
-function newWave(){
- wave=wave%5+1;
- if(wave===1){cycle++; drums=barrels.map(([x,y])=>({x,y,live:true}))}
- foes=[]; left=30;nextSpawn=1;
- for(let i=0;i<(wave===5?50:6+wave*2);i++)spawn();
-}
-function spawn(){
- let x,y;
- do{
-   const along=Math.random()<.5,edge=Math.random()<.5;
-   x=along?35+Math.random()*1330:edge?30:1370;
-   y=along?edge?130:758:150+Math.random()*580;
- }while(dist(p,{x,y})<340);
- foes.push({x,y,hp:wave>=4?4:3,speed:45+wave*11+Math.random()*24,
-   step:Math.random()*4,alert:0,hit:0});
+ clock=score=flash=cycle=bonusTimer=wave=0;fx=[];follow();newWave();
 }
 function resume(){
  if(mode==='dead')reset();
@@ -78,54 +61,46 @@ canvas.onpointerdown=e=>{if(!e.button&&mode==='play'){aim(e);mouse.down=true;can
 onpointerup=onpointercancel=()=>mouse.down=false;
 function near(){return loot.find(a=>dist(a,p)<61)}
 function active(){return p.ammo?p.gun:0}
-function move(a,dx,dy){
- for(const axis of ['x','y']){
-   const old=a[axis];
-   a[axis]+=axis==='x'?dx:dy;
-   if(cars.some(([x,y])=>Math.abs(a.x-x)<91&&Math.abs(a.y-y)<53))a[axis]=old;
- }
- a.x=clamp(a.x,24,1376);a.y=clamp(a.y,129,756);
-}
 function hurt(n){
  if(p.hurt>0)return;
  p.hp=Math.max(0,p.hp-n);p.hurt=.65;
 }
+function points(n){
+ score+=n;
+ if(score>best){best=score;try{localStorage.infectionBest=best}catch{}}
+}
 function kill(z,damage){
- if(z.hp<=0)return;
+ if(z.hp<=0)return false;
  z.hp-=damage;z.hit=.1;
- if(z.hp<=0){
-   score+=10;effect(46,z,85,.27);
-   if(score>best){best=score;try{localStorage.infectionBest=best}catch{}}
- }
+ if(z.hp>0)return false;
+ points(10);effect(46,z,85,.27);return true;
 }
 function effect(icon,a,size,time){
  fx.push({icon,x:a.x,y:a.y,size,time,total:time});
 }
-function explode(b){
- b.live=false;effect(45,b,320,.4);flash=.15;
- if(dist(p,b)<154)hurt(40);
- for(const z of foes)if(dist(z,b)<154)kill(z,10);
-}
-// Intersect a ray with a car's padded rectangular footprint.
-function blocker(a,dx,dy,limit,pad=0){
- let hit=null;
- for(const car of cars){
-   const x=car[0]-a.x,y=car[1]-a.y,w=78+pad,h=39+pad;
-   const tx=x/(dx||1e-8),ty=y/(dy||1e-8);
-   const rx=w/Math.abs(dx||1e-8),ry=h/Math.abs(dy||1e-8);
-   const start=Math.max(0,tx-rx,ty-ry);
-   if(start<=Math.min(tx+rx,ty+ry)&&start<limit){hit=car;limit=start}
+// Adjacent drums share a kill counter. Delay each link so the player can see it spread.
+function explode(b,chain={kills:0}){
+ if(!b.live)return;
+ b.live=false;effect(45,b,365,.46);flash=.15;noise(b,1030);
+ if(dist(p,b)<174)hurt(40);
+ for(const z of foes){
+   if(dist(z,b)>=174||!kill(z,10))continue;
+   if(++chain.kills>=2){
+     points(10);combo=chain.kills;bonusTimer=1.8;
+   }
  }
- return {hit,limit};
+ for(const other of drums)if(other.live&&!other.fuse&&dist(b,other)<174){
+   other.fuse=.16;other.chain=chain;
+ }
 }
 function fire(){
- const type=active(),gun=guns[type],angle=Math.atan2(mouse.y-p.y,mouse.x-p.x);
+ const type=active(),gun=guns[type],angle=angleToCursor();
  p.wait=gun.delay;
  if(type)p.ammo--;
- for(const z of foes)if(dist(z,p)<[400,600,760][type])z.alert=2;
+ noise(p,[480,730,890][type]);
  for(let i=type===2?-4:0;i<=(type===2?4:0);i++){
    const a=angle+i*.067,dx=Math.cos(a),dy=Math.sin(a);
-   let {limit}=blocker(p,dx,dy,gun.range),target=null;
+   let limit=ray(p,dx,dy,gun.range),target=null;
    for(const a of [...foes,...drums]){
      if(a.hp<=0||a.live===false)continue;
      const x=a.x-p.x,y=a.y-p.y,t=x*dx+y*dy;
@@ -136,36 +111,17 @@ function fire(){
  }
  effect(44,{x:p.x+Math.cos(angle)*49,y:p.y+Math.sin(angle)*49},37,.075);
 }
-function chase(z,dt){
- let dx=p.x-z.x,dy=p.y-z.y;
- const d=Math.hypot(dx,dy);
- const car=blocker(z,dx,dy,1,13).hit;
- if(car){
-   const [x,y]=car;
-   // Pick a visible corner. Prefer one with a clear second leg.
-   let cost=Infinity;
-   for(const u of [-100,100])for(const v of [-62,62]){
-     const q={x:x+u,y:y+v};
-     if(blocker(z,q.x-z.x,q.y-z.y,1,13).hit)continue;
-     const extra=blocker(q,p.x-q.x,p.y-q.y,1,13).hit===car?500:0;
-     const length=dist(z,q)+dist(q,p)+extra;
-     if(length<cost){cost=length;dx=q.x-z.x;dy=q.y-z.y}
-   }
- }
- const speed=z.speed*(z.alert>0?1.32:1),s=speed*dt/(Math.hypot(dx,dy)||1);
- if(d>22)move(z,dx*s,dy*s);
- if(d<34)hurt(16);
- z.step+=dt*speed/15;z.hit-=dt;z.alert-=dt;
-}
 function tick(dt){
- clock+=dt;left-=dt;flash-=dt;p.wait-=dt;p.hurt-=dt;
- if(left<=0)newWave();
- nextSpawn-=dt;
- if(nextSpawn<=0&&foes.length<50){spawn();nextSpawn=1.1-wave*.15}
+ clock+=dt;left-=dt;flash-=dt;p.wait-=dt;p.hurt-=dt;bonusTimer-=dt;
+ if(left<1e-8){
+   if(resting)newWave();
+   else{resting=true;foes=[];left=10}
+ }
+ for(const b of drums)if(b.live&&b.fuse&&(b.fuse-=dt)<=0)explode(b,b.chain);
  const held=(a,b)=>Number(keys.has(a)||keys.has(b));
  const dx=held('KeyD','ArrowRight')-held('KeyA','ArrowLeft');
  const dy=held('KeyS','ArrowDown')-held('KeyW','ArrowUp');
- const k=230*dt/(Math.hypot(dx,dy)||1);move(p,k*dx,k*dy);p.walk=dx||dy;
+ const k=230*dt/(Math.hypot(dx,dy)||1);move(p,k*dx,k*dy);p.walk=dx||dy;follow();
  for(const b of supplies){
    b.cool-=dt;
    if(b.cool>0||dist(b,p)>44)continue;
@@ -176,17 +132,7 @@ function tick(dt){
    b.cool=18;effect(46,b,48,.25);
  }
  if(mouse.down&&p.wait<=0)fire();
- foes=foes.filter(z=>z.hp>0);
- for(const z of foes){
-   chase(z,dt);
-   for(const other of foes){
-     const d=dist(z,other);
-     if(d&&d<33){
-       const f=(33-d)*dt*6/d;
-       move(z,(z.x-other.x)*f,(z.y-other.y)*f);
-     }
-   }
- }
+ updateHorde(dt);
  fx=fx.filter(a=>(a.time-=dt)>0);
  if(!p.hp)stop(true);
 }
@@ -204,33 +150,65 @@ function rect(x,y,w,h,r,fill,line='#171914',width=3){
 function oval(x,y,w,h,color){
  c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.fillStyle=color;c.fill();
 }
-function street(){
- c.fillStyle='#fffef9';c.fillRect(0,0,1400,840);
- rect(8,88,1384,714,26,'#f1f1ec','#353730',2);
- for(const x of [70,895])for(const y of [146,530]){
-   rect(x,y,435,213,19,'white','#abaea6',2);
-   for(let j=1;j<6;j++)c.fillStyle='#dedfd8',c.fillRect(x+72*j,y+18,3,121);
+function minimap(){
+ // Move the panel away when the player is backed into its corner.
+ const right=p.x-view.x>1130&&p.y-view.y>540;
+ const x=right?22:1154,y=645;
+ c.save();c.translate(x,y);
+ rect(0,0,224,140,12,'#fffef9');
+ c.translate(7,7);c.scale(.05,.05);
+ c.fillStyle='#efece5';c.fillRect(0,0,W,H);
+ c.fillStyle='#d3ecad';c.fillRect(120,1800,1160,600);
+ c.fillStyle='#bec2b9';
+ for(const v of [1400,2800])c.fillRect(v-62,0,124,H);
+ for(const v of [840,1680])c.fillRect(0,v-62,W,124);
+ c.fillStyle='#494e48';
+ for(const b of walls)c.fillRect(b.x-b.w,b.y-b.h,b.w*2,b.h*2);
+ c.fillStyle='#ff5343';
+ for(const b of drums)if(b.live)c.fillRect(b.x-24,b.y-24,48,48);
+ c.lineWidth=28;c.strokeStyle='#287cf9';c.strokeRect(view.x,view.y,view.w,view.h);
+ oval(p.x,p.y,116,116,'white');oval(p.x,p.y,84,84,'#056bff');
+ c.restore();
+}
+function hud(){
+ c.fillStyle='#fffef9';c.fillRect(0,0,1400,80);c.fillRect(0,800,1400,40);
+ c.fillStyle='#171914';c.fillRect(0,77,1400,3);c.fillRect(0,800,1400,2);
+ rect(24,22,177,34,10,'white');
+ if(p.hp)c.fillStyle='#ff5452',c.fillRect(32,29,p.hp*1.61,20);
+ text('♥  '+p.hp,112,47,22);
+ sprite(guns[active()].icon,250,40,74);
+ text(guns[active()].name+'   '+(active()?p.ammo:'∞'),298,48,23,'#171914','left');
+ if(!active()&&p.gun)text('Нужны патроны',299,67,14,'#bb4229','left');
+ text(resting?'ПЕРЕДЫШКА':'ВОЛНА  '+wave+' / 5',641,49,28);
+ rect(762,17,100,45,12,resting?'#9bdcff':'#c7f640');
+ text('0:'+String(Math.ceil(left-1e-8)).padStart(2,'0'),812,49,27);
+ text('ОЧКИ  '+score,1090,48,24);text('РЕКОРД  '+best,1290,48,18);
+ text(districts[district(p.x,p.y)].toUpperCase(),24,827,17,'#41483a','left');
+ text('WASD   движение       ЛКМ   огонь       E   оружие       Esc   пауза',700,827,17,'#545a50');
+ text('ЦИКЛ  '+cycle,1375,827,17,'#41483a','right');
+ minimap();
+ if(bonusTimer>0||resting){
+   const label=bonusTimer>0?'ВЗРЫВ  ×'+combo+'    +'+(combo-1)*10+' БОНУС': 'До волны '+(wave%5+1)+'   ·   '+Math.ceil(left-1e-8)+' с';
+   rect(538,99,324,44,12,bonusTimer>0?'#ffcd49':'white');text(label,700,129,21);
  }
- for(let x=30;x<1400;x+=77){c.fillStyle='#fff';c.fillRect(x,444,42,6)}
- for(let i=0;i<8;i++)for(let x of [58,1290])c.fillRect(x,371+i*20,54,10);
- for(const a of scenery)sprite(...a);
- for(const [x,y,id] of cars){oval(x,y+38,79,16,'#0002');sprite(id,x,y,181)}
 }
 function draw(){
- c.save();if(flash>0)c.translate(Math.sin(clock*120)*5,Math.cos(clock*115)*4);
+ c.save();c.translate(-view.x,80-view.y);if(flash>0)c.translate(Math.sin(clock*120)*5,Math.cos(clock*115)*4);
  street();
- for(const a of drums)if(a.live)sprite(36,a.x,a.y,78);
- for(const a of supplies)if(a.cool<=0)sprite(a.med?27:25,a.x,a.y,62);
+ for(const a of drums)if(a.live&&inView(a.x,a.y))sprite(36,a.x,a.y,a.fuse?96:78);
+ for(const a of supplies)if(a.cool<=0&&inView(a.x,a.y))sprite(a.med?27:25,a.x,a.y,62);
  for(const a of loot){
+   if(!inView(a.x,a.y))continue;
    oval(a.x,a.y+12,42,12,'#ffd62f85');
    sprite(guns[a.gun].icon,a.x,a.y+Math.sin(clock*4)*3,88);
  }
  for(const z of foes){
+   if(!inView(z.x,z.y))continue;
    oval(z.x,z.y+31,21,6,'#0002');
    c.globalAlpha=z.hit>0?.4:1;
-   sprite(4+Math.floor(z.step)%4,z.x,z.y-3,92,z.x>p.x);c.globalAlpha=1;
+   sprite(4+Math.floor(z.step)%4,z.x,z.y-3,92,z.target?z.x>z.target.x:Math.cos(z.heading)<0);c.globalAlpha=1;
  }
- const a=Math.atan2(mouse.y-p.y,mouse.x-p.x),flip=Math.cos(a)<0;
+ const a=angleToCursor(),flip=Math.cos(a)<0;
  oval(p.x,p.y+35,29,9,'#167aff');oval(p.x,p.y+35,24,6,'white');
  c.globalAlpha=p.hurt>0?.55:1;
  sprite(p.walk?1:0,p.x+(flip?-22:22),p.y-5+(p.walk?Math.sin(clock*21)*3:0),106,flip);
@@ -244,21 +222,13 @@ function draw(){
  c.globalAlpha=1;
  const item=near();
  if(item){
-   const y=p.y<200?p.y+76:p.y-87;
-   rect(p.x-112,y-24,224,37,9,'#ceff40');
-   text('E  ·  '+guns[item.gun].name+'  '+item.ammo,p.x,y+2,20);
+   const y=p.y-view.y<130?p.y+76:p.y-87,x=clamp(p.x,view.x+120,view.x+1280);
+   rect(x-112,y-24,224,37,9,'#ceff40');
+   text('E  ·  '+guns[item.gun].name+'  '+item.ammo,x,y+2,20);
  }
  c.restore();
  if(p.hurt>.43){c.fillStyle='#ff372628';c.fillRect(0,0,1400,840)}
- rect(24,22,183,36,12,'white');
- if(p.hp)c.fillStyle='#ff5452',c.fillRect(32,29,p.hp*1.67,22);
- text('♥  '+p.hp,114,48,22);
- sprite(guns[active()].icon,268,40,75);
- text(guns[active()].name+'   '+(active()?p.ammo:'∞'),320,49,24,'#171914','left');
- text('ВОЛНА  '+wave+' / 5',650,51,30);
- rect(769,17,100,47,14,'#c7f640');text('0:'+String(Math.ceil(left)).padStart(2,'0'),819,50,27);
- text('ОЧКИ  '+score,1115,49,25);text('РЕКОРД  '+best,1300,49,19);
- text('WASD   движение       ЛКМ   огонь       E   оружие       Esc   пауза',700,829,18,'#555951');
+ hud();
  if(mode==='play'){
    c.lineWidth=2;c.strokeStyle='#111';c.beginPath();c.arc(mouse.x,mouse.y,10,0,7);c.stroke();oval(mouse.x,mouse.y,3,3,'#f33');
  }
