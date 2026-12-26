@@ -85,6 +85,7 @@ function minimap(){
  for(const a of loot)if(guns[a.gun].tier>=4){
    oval(a.x,a.y,83,83,'#1b1d1b');oval(a.x,a.y,61,61,tiers[guns[a.gun].tier][1]);
  }
+ eventMap();
  if(boss){
    oval(boss.x,boss.y,145,145,'#171714');oval(boss.x,boss.y,114,114,'#bf5edb');
    oval(boss.x,boss.y,54,54,'#fff04b');
@@ -96,9 +97,13 @@ function minimap(){
 function hud(){
  c.fillStyle='#fffef9';c.fillRect(0,0,1400,80);c.fillRect(0,800,1400,40);
  c.fillStyle='#171914';c.fillRect(0,77,1400,3);c.fillRect(0,800,1400,2);
- rect(24,22,177,34,10,'white');
- if(p.hp)c.fillStyle='#ff5452',c.fillRect(32,29,p.hp*1.61,20);
- text('♥  '+p.hp,112,47,22);
+ rect(24,9,177,31,9,'white');
+ if(p.hp)c.fillStyle='#ff5452',c.fillRect(32,15,p.hp*1.61,19);
+ text('♥  '+p.hp,112,32,21);
+ sprite(28,38,57,31);
+ rect(60,50,100,14,5,'#f1f3f5','#191c19',2);
+ if(p.armor){c.fillStyle='#4cacf6';c.fillRect(63,53,94*p.armor/armorMax,8)}
+ text(String(p.armor),181,64,18);
  const gun=guns[active()];
  rect(213,12,75,53,11,tiers[gun.tier][1],'#191c19',2);
  sprite(gun.icon,251,39,68);
@@ -117,6 +122,7 @@ function hud(){
  text('WASD   движение       ЛКМ   огонь       E   оружие       Esc   пауза',700,827,17,'#545a50');
  text('ЦИКЛ  '+cycle,1375,827,17,'#41483a','right');
  minimap();
+ eventHud();
  encounterHud();
 }
 const introductions={
@@ -245,8 +251,10 @@ function drawEffects(){
 function draw(){
  c.save();c.translate(-view.x,80-view.y);if(flash>0)c.translate(Math.sin(clock*120)*5,Math.cos(clock*115)*4);
  street();
+ lightCity();
  for(const a of drums)if(a.live&&inView(a.x,a.y))sprite(36,a.x,a.y,a.fuse?96:78);
- for(const a of supplies)if(a.cool<=0&&inView(a.x,a.y))sprite(a.med?27:25,a.x,a.y,62);
+ for(const a of supplies)if(a.cool<=0&&inView(a.x,a.y))sprite(gearIcons[a.kind]||(a.med?27:25),a.x,a.y,a.kind?69:62);
+ drawCargo();
  for(const a of loot){
    if(!inView(a.x,a.y))continue;
    const tier=tiers[guns[a.gun].tier];
@@ -260,6 +268,13 @@ function draw(){
  for(const z of foes)if(z.windup)drawWarning(z);
  for(const z of foes)if(inView(z.x,z.y))drawEnemy(z);
  const a=angleToCursor(),flip=Math.cos(a)<0;
+ if(p.energy>0){
+   oval(p.x,p.y+35,36,13,'#ffbf19');
+   for(let i=0;i<5;i++){
+     const phase=clock*2+i*1.257;
+     oval(p.x+33*Math.cos(phase),p.y+35+12*Math.sin(phase),3,3,'#ffcc11');
+   }
+ }
  oval(p.x,p.y+35,29,9,'#167aff');oval(p.x,p.y+35,24,6,'white');
  c.globalAlpha=p.hurt>0?.55:1;
  sprite(p.walk?1:0,p.x+(flip?-22:22),p.y-5+(p.walk?Math.sin(clock*21)*3:0),106,flip);
@@ -283,7 +298,7 @@ function draw(){
  const item=near(103);
  if(item&&!mouse.down&&!foes.some(z=>z.windup&&dist(p,z)<200))showItem(item);
  c.restore();
- if(p.hurt>.43){c.fillStyle='#ff372628';c.fillRect(0,0,1400,840)}
+ if(p.hurt>.43){c.fillStyle=p.shieldHit?'#3294ff32':'#ff372628';c.fillRect(0,0,1400,840)}
  hud();
  if(mode==='play'){
    const gun=guns[active()];

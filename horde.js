@@ -55,6 +55,7 @@ function newWave(){
  for(const type of Object.keys(pending)){
    if(pending[type]&&spawn(type,true)){pending[type]--;local--}
  }
+ seedPacks(pending);
  const pool=[];
  for(const type of Object.keys(pending))for(let i=0;i<pending[type];i++)pool.push(type);
  let leader=null;
@@ -90,7 +91,7 @@ function spawn(type,local=false,leader=null,hidden=false){
 function noise(source,radius){
  for(const z of foes){
    if(dist(z,source)>radius||z.sees||z===boss)continue;
-   z.target={x:source.x,y:source.y};
+   z.home=null;z.target={x:source.x,y:source.y};
    z.alert=9;z.route=0;
  }
 }
@@ -129,7 +130,7 @@ function chase(z,dt){
  z.sees=d<(z.sees?610:345+wave*15)&&clear(z,p);
  if(areaAttack(z,d,dt))return;
  if(z.sees||z===boss){
-   z.target={x:p.x,y:p.y};z.alert=4;
+   z.home=null;z.target={x:p.x,y:p.y};z.alert=4;
  }
  if(z!==boss&&z.target&&!z.sees&&(z.alert<=0||d>1250||dist(z,z.target)<14)){
    z.target=null;z.route=0;z.roam=0;
@@ -147,7 +148,9 @@ function chase(z,dt){
  }else{
    z.roam-=dt;
    if(z.roam<=0){
-     z.heading+=Math.random()*4.6-2.3;z.roam=1.5+Math.random()*3;
+     if(z.home&&dist(z,z.home)>104)z.heading=Math.atan2(z.home.y-z.y,z.home.x-z.x);
+     else z.heading+=Math.random()*4.6-2.3;
+     z.roam=z.home?1+Math.random():1.5+Math.random()*3;
    }
    dx=Math.cos(z.heading);dy=Math.sin(z.heading);speed=24;
  }

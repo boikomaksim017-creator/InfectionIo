@@ -39,7 +39,9 @@ function exchange(){
 }
 function hurt(n){
  if(p.hurt>0)return;
- p.hp=Math.max(0,p.hp-n);p.hurt=.65;
+ const shield=Math.min(p.armor,n);
+ p.armor-=shield;
+ p.hp=Math.max(0,p.hp-(n-shield));p.hurt=.65;p.shieldHit=shield>0;
 }
 function effect(icon,a,size,time){
  fx.push({icon,x:a.x,y:a.y,size,time,total:time});

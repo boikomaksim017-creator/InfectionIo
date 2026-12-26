@@ -162,5 +162,63 @@ mode='menu';$('#startWave').value=10;resume();
 assert(practice&&wave===10);const previous=best;score=best+500;step(1);
 assert.equal(best,previous);
 stop(true);$('#startWave').value=1;resume();assert(!practice&&wave===1);
-console.log('0.1.3 OK');
+// Gear only activates when useful. Damage overflows from armor to health.
+reset();
+assert.equal(supplies.filter(b=>b.kind==='armor').length,9);
+assert.equal(supplies.filter(b=>b.kind==='energy').length,9);
+const vest=supplies.find(b=>b.kind==='armor');
+Object.assign(p,{x:vest.x,y:vest.y});collect(0);
+assert.equal(p.armor,50);assert.equal(vest.cool,30);
+hurt(40);assert.equal(p.hp,100);assert.equal(p.armor,10);
+hurt(16);assert.equal(p.armor,10);
+p.hurt=0;hurt(16);assert.equal(p.hp,94);assert.equal(p.armor,0);
+collect(30);assert.equal(p.armor,50);collect(30);assert.equal(vest.cool,0);
+const can=supplies.find(b=>b.kind==='energy');
+Object.assign(p,{x:can.x,y:can.y});collect(0);assert.equal(p.energy,8);
+assert.equal(can.cool,30);assert.equal(takeGear(can),false);
+Object.assign(p,{x:1630,y:840});resting=true;foes=[];supplies=[];left=50;untilDrop=100;
+ticks(1,1);assert(Math.abs(p.x-1630-230*1.3/60)<1e-6);
+ticks(479);assert.equal(p.energy,0);
+ticks(1);const beforeWalk=p.x;ticks(1,1);assert(Math.abs(p.x-beforeWalk-230/60)<1e-6);
+reset();assert.equal(p.armor,0);assert.equal(p.energy,0);
+assert.equal(barricades.length,12);
+for(const [x,y] of barricades)assert(solid(x,y)&&!clearLanding(x,y));
+for(const [x,y] of [[35,48],[4165,2475],[35,2475],[4165,48],[2100,1260],[1550,840]]){
+ Object.assign(p,{x,y});follow();
+ for(let i=0;i<10;i++){
+   const drop=dispatch();assert(drop&&clearLanding(drop.x,drop.y));
+   assert(dist(p,drop)>=319&&dist(p,drop)<900);
+ }
+}
+reset();foes=[];
+for(let i=0;i<359;i++)updateEvents(1/60);
+assert(!cargo);updateEvents(1/60);assert.equal(cargo.flight,6);
+const guard=makeEnemy('normal',cargo.x+150,cargo.y);foes=[guard];
+Object.assign(p,{x:cargo.x,y:cargo.y,hp:50,gun:4,ammo:2});
+const count=loot.length;
+for(let i=0;i<359;i++)updateEvents(1/60);
+assert(cargo&&cargo.flight>0);assert.equal(p.armor,0);
+updateEvents(1/60);
+assert(!cargo);assert.equal(p.hp,85);assert.equal(p.ammo,20);assert.equal(p.armor,50);
+assert.equal(loot.length,count);assert(guard.target);
+for(let i=0;i<34*60;i++)updateEvents(1/60);
+assert(cargo);assert.equal(cargo.flight,6);
+for(let i=0;i<32*60;i++)updateEvents(1/60);
+assert(!cargo);
+for(const [t,name] of [[0,'День'],[25,'Закат'],[46,'Ночь'],[64,'Рассвет'],[80,'День']]){
+ assert.equal(daylight(t).name,name);assert.deepEqual(daylight(t),daylight(t+80));
+}
+for(let n=1;n<=10;n++){
+ reset(n);
+ assert.equal(foes.length,waves[n-1][0]);
+ assert.equal(packs.length,n<5?2:3);
+ for(const pack of packs){
+   assert(!quiet(pack.x,pack.y));assert(pack.members.length>=6);
+   for(const z of pack.members)assert(foes.includes(z)&&z.home&&!solid(z.x,z.y));
+   noise(pack,150);
+   assert(pack.members.every(z=>!z.home&&z.target));
+ }
+}
+reset();assert(!cargo&&untilDrop===6&&receipt===''&&p.armor===0&&p.energy===0);
+console.log('0.1.4 OK');
 `,sandbox);
