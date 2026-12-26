@@ -8,7 +8,7 @@ vm.createContext(sandbox);
 vm.runInContext('let seed=1; Math.random=()=> (seed=seed*16807%2147483647)/2147483647;',sandbox);
 for(const [,file] of read('index.html').matchAll(/<script src="([\w.]+)"/g))vm.runInContext(read(file),sandbox,{filename:file});
 vm.runInContext(`
-const step=(n)=>{for(let i=0;i<n;i++)tick(1/60)};
+const step=(n)=>{for(let i=0;i<n;i++)advance(1/60)};
 reset();resume();
 assert.equal(foes.length,50);
 assert.equal(cars.length,24);
@@ -16,8 +16,8 @@ assert.equal(drums.length,42);
 assert(!routes.some(row=>row.includes(Infinity)));
 for(const b of [...supplies,...drums,...loot])assert(!solid(b.x,b.y,35),JSON.stringify(b));
 keys.add('KeyA');step(39);keys.clear();
-assert(view.x<1300);onkeydown({code:'KeyE'});assert.equal(p.gun,1);
-mouse.down=true;step(1);mouse.down=false;assert.equal(p.ammo,89);
+assert(view.x<1300);onkeydown({code:'KeyE'});step(1);assert.equal(p.gun,1);
+mouse.down=true;step(1);mouse.down=false;assert.equal(p.ammo,119);
 p.ammo=0;assert.equal(active(),0);
 p.x=2090;p.y=1025;step(1);assert.equal(p.ammo,45);
 assert(!clear({x:1500,y:1064},{x:1850,y:1064}));
@@ -35,7 +35,7 @@ assert(!z.target);
 noise({x:z.x+190,y:z.y},200);assert(z.target);
 reset();foes=[{...foes[0],x:1820,y:1140},{...foes[1],x:2060,y:1130}];
 mouse.x=1830-view.x;mouse.y=1135-view.y+80;
-fire();assert(!drums.find(b=>b.x===1830).live);
+fire(angleToCursor(),500);assert(!drums.find(b=>b.x===1830).live);
 step(13);assert(!drums.find(b=>b.x===1960).live);
 assert.equal(combo,2);assert.equal(score,30);assert.equal(p.hp,100);
 p.x=3460;p.y=170;explode(drums[6]);step(25);
@@ -49,5 +49,68 @@ for(let i=1;i<=5;i++){
 assert.equal(cycle,2);assert.equal(wave,1);assert(drums.every(b=>b.live));
 p.hp=0;step(1);assert.equal(mode,'dead');resume();assert.equal(score,0);
 assert.equal(p.hp,100);stop();assert.equal(mode,'pause');
-console.log('0.1.1 OK');
+// Fixed-input range in the east-west avenue. No barrel or zombie from a wave interferes.
+const input={dx:0,dy:0,angle:0,distance:370,trigger:false};
+function range(id){
+ reset();foes=[];drums=[];supplies=[];resting=true;left=10;
+ Object.assign(p,{x:1600,y:840,gun:id,ammo:id?guns[id].cap:0});
+}
+function target(x,y=840){
+ const z={x,y,hp:4,hit:0};
+ foes.push(z);return z;
+}
+function shoot(n=1,params={}){
+ for(let i=0;i<n;i++)tick(1/60,{...input,trigger:true,...params});
+}
+reset();
+assert.deepEqual(guns.map(g=>g.cap),[Infinity,120,32,120,20,200,10,300]);
+assert.deepEqual(guns.map((g,id)=>loot.filter(a=>a.gun===id).length),[0,4,5,6,2,2,2,1]);
+for(const a of loot)assert.equal(a.ammo,guns[a.gun].cap);
+for(const a of loot)for(const b of [...supplies,...drums,...loot]){
+ if(a!==b)assert(dist(a,b)>68,'overlapping pickups');
+}
+for(let id=1;id<=7;id++){
+ const item=loot.find(a=>a.gun===id);
+ p.x=item.x;p.y=item.y;exchange();
+ assert.equal(p.gun,id);assert.equal(loot.length,21);
+}
+p.ammo=41;const other=loot[0];p.x=other.x;p.y=other.y;exchange();
+assert.equal(loot.filter(a=>a.gun===7).length,1);
+assert.equal(loot.find(a=>a.gun===7).ammo,41);
+for(let id=0;id<=7;id++){
+ range(id);
+ shoot(id===7?36:1);
+ assert.equal(p.ammo,id?guns[id].cap-1:0);
+ assert(fx.some(f=>f.casing));assert(p.kick>0);
+ if(!id)continue;
+ p.ammo=0;assert.equal(active(),0);
+ supplies=[{x:p.x,y:p.y,cool:0}];collect(.01);
+ assert.equal(active(),id);assert.equal(p.ammo,Math.ceil(guns[id].cap*.375));
+}
+range(4);
+const line=[500,400,300,200,100,600].map(x=>target(1600+x));
+shoot();assert.equal(score,50);assert.equal(line[5].hp,4);
+assert.equal(fx.filter(f=>f.part).length,30);
+range(4);p.x=1460;p.y=1064;
+const front=target(1540,1064),back=target(1840,1064);
+shoot();assert(front.hp<=0);assert.equal(back.hp,4);
+range(6);
+const close=target(1970,925),far=target(1970,1040);
+shoot();assert.equal(grenades.length,1);assert.equal(close.hp,4);
+for(let i=0;i<32;i++)tick(1/60,input);
+assert.equal(grenades.length,0);assert(close.hp<=0);assert.equal(far.hp,4);assert.equal(p.hp,100);
+range(6);drums=[{x:1700,y:840,live:true},{x:1830,y:840,live:true}];
+shoot();for(let i=0;i<28;i++)tick(1/60,input);
+assert(drums.every(d=>!d.live));assert.equal(p.hp,60);
+range(7);shoot(35);assert.equal(p.ammo,300);assert(p.spin>.9);
+shoot(1,{dx:1});assert.equal(p.ammo,299);assert(p.x-1600<2.1);
+shoot(59);assert.equal(p.ammo,275);
+for(let i=0;i<22;i++)tick(1/60,input);
+assert.equal(p.spin,0);
+for(const id of [1,5,6,7]){
+ range(id);if(id===7)shoot(35);
+ shoot(1,{dx:1});
+ assert(Math.abs(p.x-1600-230*(guns[id].mobility||1)/60)<1e-6);
+}
+console.log('0.1.2 OK');
 `,sandbox);
