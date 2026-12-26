@@ -1,0 +1,200 @@
+import { Lobby } from './Lobby.js';
+import { CouchSession } from '../network/CouchSession.js';
+import { Scene } from '../render/Scene.js';
+import { LocalSession } from '../network/LocalSession.js';
+import { MapStore } from '../editor/Storage.js';
+import { Editor } from '../editor/Editor.js';
+import { $ } from '../editor/Palette.js';
+import { Sound } from '../audio/Sound.js';
+import { SCREEN } from '../config/rules.js';
+import { clamp } from '../core/math.js';
+
+export class GameApp {
+  constructor(canvas,sheet,createSession=(...args)=>new LocalSession(...args)){
+    this.createSession=createSession;
+    this.canvas=canvas;
+    this.mode='menu';this.best=0;this.last=null;
+    this.keys=new Set();this.mouse={x:930,y:420,down:false};
+    this.store=new MapStore();
+    this.audio=new Sound();
+    this.editor=new Editor(this,sheet,this.store);
+    this.scene=new Scene(canvas,sheet);
+    this.intro=$('#result').innerHTML;
+    this.waveNames=Array.from($('#startWave').options,o=>o.textContent);
+    try{this.best=Number(localStorage.infectionBest)||0}catch{}
+    this.lobby=new Lobby(this);
+    this.bind();this.menu('');this.soundLabel();
+    $('#launch').disabled=$('#editMap').disabled=false;
+    requestAnimationFrame(now=>this.frame(now));
+  }
+  clearInput(){
+    this.keys.clear();this.mouse.down=this.swap=this.tap=this.swap2=false;
+    this.editor.space=false;
+  }
+  selectMap(id,first=1){
+    const select=$('#mapSelect');
+    select.replaceChildren(new Option('Stick City',''));
+    for(const [key,map] of this.store.maps)select.add(new Option(map.name,key));
+    select.value=this.store.maps.has(id)?id:'';
+    const custom=Boolean(select.value),rules=this.store.get(select.value).settings;
+    if(this.mode==='menu'){
+      if(custom)$('#result').textContent=this.store.get(select.value).name+'  ·  Волн в цикле — '+rules.waves;
+      else $('#result').innerHTML=this.intro;
+    }
+    $('#deleteMap').hidden=!custom;
+    select.style.gridColumn=custom?'2':'2 / 4';
+    $('#rules').textContent=custom?'Своя карта · тренировка без рекорда':'Старт со второй волны и дальше — тренировка без рекорда';
+    const wave=$('#startWave');
+    wave.replaceChildren();
+    for(let i=1;i<=rules.waves;i++){
+      const label=custom?'Волна '+i+(rules.bossEvery&&i%rules.bossEvery===0?' · Босс':''):this.waveNames[i-1];
+      wave.add(new Option(label,String(i)));
+    }
+    wave.value=String(clamp(Math.trunc(first),1,rules.waves));
+  }
+  load(id,first,couch=false){
+    this.id=id;this.custom=Boolean(id);this.practice=couch||this.custom||first>1;
+    const args=[this.store.get(id),Math.floor(Math.random()*2**32),first];
+    this.session=couch?new CouchSession(...args):this.createSession(...args);
+    this.scene.bind(this.session.frame(),this);
+    this.scene.draw();
+  }
+  online(session){
+    this.clearInput();
+    this.session=session;this.practice=true;this.custom=true;
+    this.scene.bind(session.frame(),this);
+    this.resume();
+  }
+  menu(id){
+    this.session?.close?.();
+    $('#coopOpen').hidden=false;$('#coop').hidden=true;
+    this.mode='menu';this.clearInput();
+    $('#editor').hidden=true;$('section').hidden=false;
+    $('#setup').hidden=false;$('#mainMenu').hidden=true;
+    $('#result').innerHTML=this.intro;
+    $('h1').textContent='INFECTION.IO';$('#launch').textContent='Играть';
+    $('#editMap').hidden=false;$('#editMap').textContent='Редактор карт';
+    this.selectMap(id);this.load($('#mapSelect').value,1);
+  }
+  start(id=$('#mapSelect').value,first=Number($('#startWave').value),couch=false){
+    this.clearInput();
+    this.selectMap(id,first);this.audio.audioStart();
+    this.load($('#mapSelect').value,Number($('#startWave').value),couch);
+    $('#editor').hidden=true;this.resume();
+  }
+  resume(){
+    this.audio.audioStart();this.mode='play';this.last=null;
+    $('#launch').blur();$('#coop').hidden=true;$('section').hidden=true;
+  }
+  stop(dead=false){
+    this.mode=dead?'dead':'pause';this.clearInput();
+    const g=this.session.frame();
+    const {remote,couch}=this.session;
+    if(remote&&dead)this.session.close();
+    $('h1').textContent=dead?'ИГРА ОКОНЧЕНА':remote?'МАТЧ ИДЁТ':'ПАУЗА';
+    const extra=remote||couch?'Команда':'Рекорд '+this.best;
+    $('#result').textContent='Волна '+g.wave+' из '+g.rules.waves+'　·　Очки '+g.score+'　·　'+extra;
+    $('#setup').hidden=!dead||!!remote;
+    $('#mainMenu').hidden=!!remote&&dead;
+    $('#coopOpen').hidden=true;
+    $('#editMap').hidden=!!remote||!dead&&!this.custom;
+    $('#editMap').textContent=this.custom?'К редактору':'Редактор карт';
+    $('#launch').textContent=dead?(remote?'В меню':'Ещё раз · R'):'Продолжить';
+    $('section').hidden=false;
+  }
+  restart(){
+    if(this.session.remote)return this.menu($('#mapSelect').value);
+    this.start(undefined,undefined,this.session.couch);
+  }
+  soundLabel(){
+    this.muted=this.audio.muted;
+    $('#sound').textContent=this.muted?'Звук выкл.':'Звук вкл.';
+    $('#sound').setAttribute('aria-pressed',String(!this.muted));
+  }
+  readInput(){
+    const held=(a,b)=>Number(this.keys.has(a)||(!this.session.couch&&this.keys.has(b)));
+    const {view,p}=this.scene.g;
+    const input={dx:held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),
+      dy:held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),
+      swap:this.swap,trigger:this.mouse.down||this.tap,angle:this.scene.angleToCursor(),
+      distance:Math.hypot(this.mouse.x+view.x-p.x,this.mouse.y+view.y-SCREEN.top-p.y)};
+    if(this.session.couch)input.second={
+      dx:held('ArrowRight')-held('ArrowLeft'),dy:held('ArrowDown')-held('ArrowUp'),swap:this.swap2
+    };
+    this.tap=this.swap=this.swap2=false;
+    return input;
+  }
+  frame(now){
+    const dt=(now-(this.last??now))/1000;
+    this.last=now;
+    if(this.mode==='play'||this.mode==='pause'&&this.session.remote){
+      if(this.session.error){
+        const reason=this.session.error;
+        this.menu($('#mapSelect').value);
+        $('#result').textContent=reason;
+        requestAnimationFrame(t=>this.frame(t));return;
+      }
+      const listener=this.scene.g.p;
+      this.session.advance(dt,()=>this.readInput(),(events,clock)=>{
+        this.scene.effects.step(events,clock);
+        for(const e of events)if(e.kind==='sound')this.audio.soundAt(e.key,e,listener);
+      });
+      const g=this.session.frame();
+      if(!this.practice&&g.score>this.best){
+        this.best=g.score;
+        try{localStorage.infectionBest=this.best}catch{}
+      }
+      if(g.over)this.stop(true);
+      this.scene.draw(g);
+    }
+    requestAnimationFrame(t=>this.frame(t));
+  }
+  bind(){
+    $('#mapSelect').onchange=e=>{
+      this.selectMap(e.target.value);
+      if(this.mode==='menu')this.load(e.target.value,1);
+    };
+    $('#deleteMap').onclick=()=>{
+      const id=$('#mapSelect').value;
+      if(!id||!confirm('Удалить карту «'+this.store.get(id).name+'»?'))return;
+      this.store.remove(id);this.menu('');
+    };
+    $('#launch').onclick=()=>this.mode==='pause'?this.resume():this.mode==='dead'?this.restart():this.start();
+    $('#editMap').onclick=()=>this.editor.open($('#mapSelect').value);
+    $('#mainMenu').onclick=()=>{
+      if(this.mode==='pause'&&!confirm('Завершить текущую игру и выйти в меню?'))return;
+      this.menu($('#mapSelect').value);
+    };
+    $('#sound').onclick=()=>{this.audio.toggleSound();this.soundLabel();$('#sound').blur()};
+    window.onblur=()=>{if(this.mode==='play'&&!this.session.remote)this.stop();else this.clearInput()};
+    window.onpagehide=()=>{this.lobby.pending?.close();this.session?.close?.()};
+    window.onkeydown=e=>{
+      if(this.mode==='editor')return this.editor.key(e);
+      if(this.mode==='lobby'){
+        if(e.code==='Escape')this.lobby.cancel();
+        if(e.code==='Enter'&&e.target===$('#roomCode'))$('#join').click();
+        return;
+      }
+      if(e.repeat||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT'||e.target.tagName==='BUTTON'&&e.code==='Enter')return;
+      if(e.code==='KeyM')return $('#sound').click();
+      if(e.code==='KeyR'&&(this.mode==='dead'||this.mode==='pause'&&!this.session.remote))return this.restart();
+      if(e.code==='Escape'&&this.mode==='play')return this.stop();
+      if(this.mode!=='play'){
+        if(e.code==='Enter'||this.mode==='pause'&&e.code==='Escape')$('#launch').click();
+        return;
+      }
+      if(this.session.couch&&['Enter','NumpadEnter'].includes(e.code))this.swap2=true;
+      this.keys.add(e.code);if(e.code==='KeyE')this.swap=true;
+    };
+    window.onkeyup=e=>{this.keys.delete(e.code);if(e.code==='Space')this.editor.space=false};
+    const aim=e=>{
+      const b=this.canvas.getBoundingClientRect();
+      this.mouse.x=(e.clientX-b.left)*SCREEN.width/b.width;this.mouse.y=(e.clientY-b.top)*SCREEN.height/b.height;
+    };
+    this.canvas.onpointermove=aim;
+    this.canvas.onpointerdown=e=>{
+      if(!e.button&&this.mode==='play'){aim(e);this.mouse.down=this.tap=true;this.canvas.setPointerCapture(e.pointerId)}
+    };
+    window.onpointerup=window.onpointercancel=()=>this.mouse.down=false;
+  }
+}

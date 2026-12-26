@@ -1,0 +1,114 @@
+import { randomBytes,randomInt } from 'node:crypto';
+import { COOP,NET } from '../src/config/coop.js';
+import { command,PROTOCOL,snapshot } from '../src/network/protocol.js';
+import { Match } from '../src/simulation/Match.js';
+
+class Peer {
+  constructor(player,now){
+    this.player=player;
+    this.token=randomBytes(NET.tokenBytes).toString('hex');
+    this.events=[];
+    this.lastSeen=now;
+    this.seq=this.ack=0;
+  }
+  accept(input,now){
+    if(input?.version!==PROTOCOL||!Number.isSafeInteger(input.seq)||input.seq<=this.seq)
+      throw Error('Устаревшая команда');
+    const next=command(input.seq,input);
+    this.seq=next.seq;
+    this.swap ||= next.swap;
+    this.tap ||= next.trigger;
+    this.input=next;
+    this.lastSeen=now;
+  }
+  consume(now){
+    if(!this.input||now-this.lastSeen>NET.idleMs){
+      this.swap=this.tap=false;
+      return;
+    }
+    const input={...this.input,swap:this.swap,trigger:this.tap||this.input.trigger};
+    this.swap=this.tap=false;
+    this.ack=input.seq;
+    return input;
+  }
+}
+
+class Room {
+  constructor(code,layout,first){
+    this.code=code;
+    this.game=new Match(layout,randomInt(2**32),first);
+    this.peers=new Map();
+    this.started=false;
+  }
+  join(now){
+    if(this.game.over)throw Error('Матч окончен');
+    if(this.peers.size>=COOP.capacity)throw Error('В комнате уже четыре игрока');
+    let id=1;
+    while(this.game.players.some(p=>p.id===id))id++;
+    const p=this.peers.size?this.game.addPlayer(id):this.game.p;
+    const peer=new Peer(p,now);
+    this.peers.set(peer.token,peer);
+    if(this.peers.size>=2)this.started=true;
+    return {code:this.code,token:peer.token,id:p.id,layout:this.game.arena.layout,...this.state(peer)};
+  }
+  state(peer){
+    if(!this.started)return {waiting:true};
+    const packet=snapshot(this.game,peer.ack);
+    packet.events=peer.events;
+    peer.events=[];
+    return {packet};
+  }
+  leave(peer){
+    this.peers.delete(peer.token);
+    this.game.players=this.game.players.filter(a=>a!==peer.player);
+    this.game.follow();
+  }
+  step(now){
+    const inputs={};
+    for(const peer of this.peers.values()){
+      if(now-peer.lastSeen>NET.disconnectMs)this.leave(peer);
+      else inputs[peer.player.id]=peer.consume(now);
+    }
+    if(!this.started||this.game.over)return;
+    const events=this.game.stepTeam(inputs);
+    for(const peer of this.peers.values()){
+      peer.events.push(...events);
+      if(peer.events.length>NET.eventLimit)peer.events.splice(0,peer.events.length-NET.eventLimit);
+    }
+  }
+}
+
+export class Rooms {
+  constructor(){this.list=new Map()}
+  handle(data,now){
+    if(data?.version!==PROTOCOL)throw Error('Обновите страницу игры');
+    const {action,layout,first,token,input}=data;
+    if(action==='create'){
+      if(this.list.size>=NET.rooms)throw Error('Сервер заполнен');
+      let code;
+      do{code=randomBytes(NET.codeLength).toString('hex').slice(0,NET.codeLength).toUpperCase()}while(this.list.has(code));
+      const room=new Room(code,layout,Number.isInteger(first)?first:1);
+      this.list.set(code,room);
+      return room.join(now);
+    }
+    const room=this.list.get(data.code);
+    if(!room)throw Error('Комната не найдена. Проверьте код и адрес сервера');
+    if(action==='join')return room.join(now);
+    const peer=room.peers.get(token);
+    if(!peer)throw Error('Подключение завершено');
+    if(action==='leave'){
+      room.leave(peer);
+      if(!room.peers.size)this.list.delete(room.code);
+      return {};
+    }
+    if(action!=='poll')throw Error('Неизвестный запрос');
+    peer.accept(input,now);
+    return room.state(peer);
+  }
+  tick(now){
+    for(const room of this.list.values()){
+      room.step(now);
+      if(!room.peers.size)this.list.delete(room.code);
+    }
+  }
+}

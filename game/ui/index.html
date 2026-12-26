@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Infection.io • {{VERSION}}</title>
+<style>{{CSS}}</style>
+
+<main><canvas width="1400" height="840"></canvas>
+<section><article><small>STICK CITY　 /　 V {{VERSION}}</small><h1>INFECTION.IO</h1>
+<div id="result">Переживи 10 волн и встреть босса в финале<br>Стреляй поверх баррикад, подойдя вплотную</div>
+<p>WASD — движение　·　ЛКМ — огонь<br>E — взять оружие　·　Esc — пауза</p>
+<div id="setup"><label for="mapSelect">Карта</label><select id="mapSelect"><option value="">Stick City</option></select><button hidden id="deleteMap" data-icon="trash" title="Удалить карту"></button>
+<label for="startWave">Старт</label><select id="startWave">
+<option value="1">С начала · на рекорд</option>
+<option value="2">Волна 2 · Бегуны</option>
+<option value="3">Волна 3 · Плевуны</option>
+<option value="4">Волна 4 · Танки</option>
+<option value="5">Волна 5 · Толстяки</option>
+<option value="6">Волна 6 · Взрывники</option>
+<option value="7">Волна 7 · Прыгуны</option>
+<option value="8">Волна 8 · Золотой зомби</option>
+<option value="9">Волна 9</option>
+<option value="10">Волна 10 · Босс</option>
+</select><span id="rules">Старт со второй волны и дальше — тренировка без рекорда</span></div>
+<button id="launch" disabled>Загрузка…</button><button id="coopOpen">Кооператив</button><button id="editMap" disabled>Редактор карт</button><button id="mainMenu" hidden>В меню</button><button id="sound" title="Включить или выключить звук (M)">Звук вкл.</button></article></section>
+<div id="coop" hidden><article>
+  <small>INFECTION.IO　 /　 КОМАНДА</small>
+  <h2>КООПЕРАТИВ</h2>
+  <div id="coopMap"></div>
+  <div id="coopChoices">
+    <button id="couch">Вдвоём за компьютером</button>
+    <p>1　WASD · мышь · E &nbsp; / &nbsp; 2　Стрелки · автоогонь · Enter</p>
+    <div class="divider">ПО СЕТИ　 /　 2–4 ИГРОКА</div>
+    <div id="roomControls">
+      <button id="host">Создать комнату</button>
+      <input id="roomCode" aria-label="Код комнаты" maxlength="6" placeholder="Код" autocomplete="off" spellcheck="false">
+      <button id="join">Войти</button>
+    </div>
+    <p id="offlineHelp">Для игры по сети запусти <b>npm start</b> в папке исходников.<br>Открой адрес сервера в браузере на каждом устройстве.</p>
+  </div>
+  <div id="coopStatus" role="status"></div>
+  <button id="coopBack">Назад</button>
+</article></div>
+<div id="editor" hidden>
+ <header>
+  <button id="leave" data-icon="left">Меню</button>
+  <strong>РЕДАКТОР КАРТ</strong>
+  <label id="namebox"><input id="mapName" maxlength="28" aria-label="Название карты" autocomplete="off" placeholder="Название карты"><i data-icon="pen"></i></label>
+  <span id="saved" role="status"></span>
+  <button title="Запустить тест на своей карте" id="testMap" data-icon="play">Играть</button>
+ </header>
+ <aside>
+  <div class="row"><button id="moveTool" data-icon="move">Двигать</button><button id="eraseTool" data-icon="erase">Ластик</button></div>
+  <div id="groups"></div>
+  <div id="palette"></div>
+  <div id="brushOptions" hidden><label>Кисть <select id="brushSize"><option value="0">1 × 1</option><option value="1">3 × 3</option><option value="2">5 × 5</option></select></label>
+   <div class="note">Покрытия меняют вид земли. По воде можно ходить. ПКМ стирает мазок.</div></div>
+  <div id="matchOptions" hidden>
+   <label>Размер карты<select id="size"><option value="2">2 × 2</option><option value="3">3 × 3</option><option value="4">4 × 4</option></select></label>
+   <label>Волн в цикле<input type="number" min="1" max="10" id="waves"></label>
+   <label>Зомби на волну<input type="number" min="0" max="120" id="population"></label>
+   <label>Босс каждые N волн<input type="number" min="0" max="10" id="bossEvery"></label>
+   <label>Здоровье босса<input type="number" min="20" max="1000" step="10" id="bossHp"></label>
+   <label>Тест с волны<input type="number" min="1" max="10" value="1" id="waveTest"></label>
+   <div class="note">Зомби от 5 до 120. Ноль включает обычные волны. Для игры без босса поставьте 0 в его интервале.</div>
+  </div>
+  <div id="files">
+   <button id="emptyMap" data-icon="plus">Новая карта</button>
+   <div class="row"><button id="loadMap" data-icon="upload">Открыть</button><button id="saveMap" data-icon="download">Скачать</button></div>
+   <input type="file" id="filePick" accept=".json,application/json" hidden>
+  </div>
+ </aside>
+ <div id="desk">
+  <div id="tools">
+   <button id="undo" data-icon="undo" title="Отменить (Ctrl + Z)"></button>
+   <button id="redo" data-icon="redo" title="Повторить (Ctrl + Y)"></button>
+   <button id="grid" data-icon="grid" title="Сетка и привязка объектов">Сетка</button>
+   <button id="rotate" title="Поворот на 90° (R)">↻ 0°</button><button id="resize" title="Изменить размер объекта">Размер 100%</button><span id="count"></span>
+   <button id="minus" data-icon="minus" title="Отдалить"></button>
+   <button id="scale" title="Показать всю карту"></button>
+   <button id="plus" data-icon="plus" title="Приблизить"></button>
+  </div>
+  <div id="board"><canvas id="plan" width="2100" height="1260" aria-label="Поле редактора карты"></canvas></div>
+  <footer><span id="hint" role="status"></span><span id="tip">ПКМ — удалить　·　Колесо — масштаб</span></footer>
+ </div>
+</div>
+</main>
+<script>{{BUNDLE}}</script></html>

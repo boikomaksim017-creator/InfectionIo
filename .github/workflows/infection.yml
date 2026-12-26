@@ -1,0 +1,46 @@
+name: Infection.io
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: infection-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: game
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Test simulation, maps, co-op and server
+        run: npm run check
+      - name: Install browser test driver in runner temp
+        run: npm install --prefix "$RUNNER_TEMP/qa" --no-audit --no-fund --ignore-scripts playwright-core@1.55.0
+      - name: Play a match in two separate Chrome contexts
+        run: node ci/browser.cjs
+      - name: Save diagnostic images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: match-diagnostics
+          path: game/diagnostics/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Save tested release
+        uses: actions/upload-artifact@v4
+        with:
+          name: infection-${{ github.sha }}
+          path: game/dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

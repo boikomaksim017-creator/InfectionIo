@@ -1,0 +1,268 @@
+import { COOP } from '../config/coop.js';
+import { Hud,tiers,daylight } from './Hud.js';
+import { Effects } from './Effects.js';
+import { enemies } from '../config/enemies.js';
+import { guns } from '../config/weapons.js';
+import { catalog,isWall } from '../world/layout.js';
+import { clamp,dist,TAU } from '../core/math.js';
+import { SCREEN,GAME } from '../config/rules.js';
+
+export class Scene extends Hud {
+  bind(game,ui){
+    this.g=game;this.ui=ui;this.view=game.view;
+    this.effects=new Effects(this,game);
+  }
+  angleToCursor(){
+    const {p,view}=this.g,{mouse}=this.ui;
+    return Math.atan2(mouse.y+view.y-SCREEN.top-p.y,mouse.x+view.x-p.x);
+  }
+  street(){
+    this.ground(this.g.arena.layout);
+    this.effects.drawStains();
+    for(const o of this.g.arena.objects){
+      if(o.hp===0||!this.inView(o.x,o.y,300))continue;
+      if(o.id===this.g.coverId){
+        this.rect(o.x-o.w-5,o.y-o.h-5,2*o.w+10,2*o.h+10,9,'#79efff77','#1295af',4);
+      }
+      if(isWall(o)||catalog[o.t].prop!==undefined)this.object(o);
+    }
+  }
+  lightCity(){
+    const {c,view}=this,{night,warm}=daylight(this.g.clock);
+    c.save();
+    c.fillStyle='rgba(255,151,64,'+(warm*.22)+')';c.fillRect(view.x,view.y,view.w,view.h);
+    c.fillStyle='rgba(16,32,93,'+(night*.55)+')';c.fillRect(view.x,view.y,view.w,view.h);
+    for(const o of this.g.arena.objects){
+      if(!this.inView(o.x,o.y,320))continue;
+      const d=catalog[o.t];
+      if(o.t==='lamp'){
+        if(night){c.globalAlpha=night;this.glow(o.x,o.y,172,'#fff2aab5');c.globalAlpha=1}
+        this.drawLamp(o.x,o.y,night);
+      }else if(night&&['home','shop'].includes(d.kind)){
+        c.save();c.translate(o.x,o.y);c.rotate(o.turn*Math.PI/2);c.scale(o.scale,o.scale);
+        c.globalAlpha=night;
+        for(const sign of [-1,1]){
+          const x=sign*d.w*.63;
+          this.glow(x,34,75,'#ffd26299');
+          c.fillStyle='#ffe792';c.fillRect(x-22,19,20,32);c.fillRect(x+2,19,20,32);
+        }
+        c.restore();
+      }
+    }
+    c.restore();
+  }
+  specialFx(f){
+    const c=this.c,t=f.time/f.total;
+    c.save();c.globalAlpha=t;c.lineCap='round';c.lineJoin='round';
+    if(f.kind==='arc'){
+      c.beginPath();
+      f.points.forEach((q,i)=>{
+        if(!i){c.moveTo(q.x,q.y);return}
+        const a=f.points[i-1];
+        for(let j=1;j<10;j++){
+          c.lineTo(a.x+(q.x-a.x)*j/10+Math.sin(j*21+t*30)*9,a.y+(q.y-a.y)*j/10+Math.cos(j*11+t*30)*12);
+        }
+        c.lineTo(q.x,q.y);
+      });
+      c.strokeStyle='#1574f4';c.lineWidth=10;c.stroke();
+      c.strokeStyle='#bafcff';c.lineWidth=5;c.stroke();
+    }else{
+      const fire=f.kind==='fire';
+      if(fire){
+        c.beginPath();c.moveTo(f.x,f.y);
+        for(const q of f.points)c.lineTo(q.x,q.y);
+        c.closePath();c.fillStyle='#ff722953';c.fill();
+      }
+      f.points.forEach((q,i)=>{
+        const k=fire?.25+.7*(1-t)+.05*Math.cos(i*3):.85;
+        const x=f.x+(q.x-f.x)*k,y=f.y+(q.y-f.y)*k;
+        if(fire){
+          this.oval(x,y,21,21,'#ff6c14');this.oval(x-3,y,13,13,'#ffe23d');
+        }else if(i%2===0)this.oval(x,y,4,4,'#ffa31d');
+      });
+    }
+    c.restore();
+  }
+  drawWarning(z){
+    const def=enemies[z.type],r=def.radius,progress=1-z.windup/def.windup;
+    if(z.type==='spitter'||z.type==='jumper'){
+      this.c.save();this.c.lineWidth=4;this.c.setLineDash([9,7]);
+      this.c.strokeStyle=z.type==='jumper'?'#f7452e':'#63961b';
+      this.c.beginPath();this.c.moveTo(z.x,z.y);this.c.lineTo(z.aim.x,z.aim.y);this.c.stroke();
+      const radius=r||22;
+      this.c.beginPath();this.c.arc(z.aim.x,z.aim.y,radius,0,TAU);this.c.stroke();
+      this.c.globalAlpha=.35; this.c.fillStyle=this.c.strokeStyle;this.c.fill();this.c.restore();return;
+    }
+    this.c.save();
+    this.oval(z.x,z.y,r,r,'#ff43232b');
+    this.c.lineWidth=3;this.c.strokeStyle='#c9261d';this.c.setLineDash([9,6]);
+    this.c.beginPath();this.c.arc(z.x,z.y,r,0,Math.PI*2);this.c.stroke();
+    this.c.setLineDash([]);this.c.lineWidth=7;
+    this.c.beginPath();this.c.arc(z.x,z.y,r-5,-Math.PI/2,Math.PI*(progress*2-.5));this.c.stroke();
+    this.c.restore();
+  }
+  drawEnemy(z){
+    const def=enemies[z.type],flip=z.target?z.x>z.target.x:Math.cos(z.heading)<0;
+    const sway=def.icon?Math.sin(z.step*1.65):0;
+    const icon=def.icon||4+Math.floor(z.step)%4;
+    const size=(def.size||92)*(z.windup?1+.045*Math.sin(this.g.clock*31):1);
+    const bounce=z.windup?0:Math.abs(sway)*(z.type==='runner'?6:3);
+    this.oval(z.x,z.y+size*.34,def.space*1.1,def.space*.28,'#17191424');
+    this.c.globalAlpha=z.hit>0?.48:1;
+    const height=z.flight?Math.sin(Math.PI*z.flight/def.duration)*75:0;
+    if(z.burn>0){
+      for(let j=0;j<4;j++)this.oval(z.x-17+j*11,z.y-12+Math.sin(this.g.clock*20+j)*9,9,24,j%2?'#ff8b25':'#ffdf31');
+    }
+    if(z.type==='gold')this.glow(z.x,z.y,62,'#ffc500c0');
+    this.sprite(icon,z.x,z.y-bounce-3-height,size,flip,sway*.045);
+    this.c.globalAlpha=1;
+    if((z.type==='tank'||z.type==='brute')&&z.hp<z.maxHp){
+      this.rect(z.x-29,z.y-65,58,9,4,'#fff','#1b191e',2);
+      this.c.fillStyle='#b469e4';this.c.fillRect(z.x-27,z.y-63,54*z.hp/z.maxHp,5);
+    }
+    if(z.windup){
+      const y=z.y-size*.57-12;
+      this.oval(z.x,y,14,14,'#de2d20');this.text('!',z.x,y+8,22,'white');
+    }
+  }
+  showItem(item){
+    const gun=guns[item.gun],tier=tiers[gun.tier];
+    const x=clamp(this.g.p.x,this.view.x+194,this.view.x+1206);
+    const y=this.g.p.y-this.view.y<222?this.g.p.y+78:this.g.p.y-213;
+    const ready=dist(item,this.g.p)<GAME.exchange;
+    this.c.save();this.c.translate(x,y);
+    this.rect(-180,4,368,141,13,'#171914');
+    this.rect(-184,0,368,141,13,'#fffef9');
+    this.rect(-171,12,65,57,10,tier[1],'#171914',2);
+    this.sprite(gun.icon,-139,40,65);
+    this.text(gun.name,-93,31,20,'#141713','left');
+    this.text(tier[0]+'   ·   '+item.ammo+' / '+gun.cap,-93,56,16,tier[2],'left');
+    this.text(gun.perk,-170,87,16,'#222721','left');
+    this.text('Урон '+gun.power+(gun.pellets?' × '+gun.pellets:'')+'   ·   '+(1/gun.delay).toFixed(1).replace('.',',')+' выстр./с',-170,123,15,'#545a50','left');
+    const label=ready?(this.g.p.gun?'E   Обменять':'E   Поднять'):'Подойди';
+    this.rect(43,98,130,34,8,ready?'#ccf846':'#efefe7','#1b201c',2);
+    this.text(label,108,121,16);
+    this.c.restore();
+  }
+  drawEffects(){
+    for(const ball of this.g.acid){
+      this.oval(ball.x,ball.y,11,11,'#385e1e');this.oval(ball.x,ball.y,8,8,'#a8ff2b');this.oval(ball.x-3,ball.y-3,3,3,'white');
+    }
+    for(const g of this.g.grenades){
+      const icon=guns[g.type].icon;
+      if(icon==='bow'||icon==='rocket'){
+        const angle=Math.atan2(g.dy,g.dx);
+        this.c.save();this.c.translate(g.x,g.y);this.c.rotate(angle);
+        if(icon==='bow'){
+          this.rect(-23,-2,31,4,2,'#85eeae');this.c.rotate(Math.PI/4);this.rect(0,-6,10,10,1,'#329978');
+        }else{
+          this.oval(-23,0,21,6,'#ffb314');this.rect(-17,-6,30,12,5,'#546e39');this.oval(12,0,8,6,'#f3523e');
+        }
+        this.c.restore();continue;
+      }
+      const trail=Math.min(36,Math.hypot(this.g.p.x-g.x,this.g.p.y-g.y));
+      this.c.beginPath();this.c.moveTo(g.x-g.dx*trail,g.y-g.dy*trail);this.c.lineTo(g.x,g.y);
+      this.c.strokeStyle='#ff9f19';this.c.lineWidth=6;this.c.stroke();
+      this.oval(g.x,g.y,10,10,'#161916');this.oval(g.x,g.y,6,6,'#ffd03c');
+    }
+    for(const f of this.g.fx.concat(this.effects.parts)){
+      if(f.kind){this.specialFx(f);continue}
+      const t=f.total-f.time,life=f.time/f.total;
+      if(f.icon===45){
+        this.c.globalAlpha=1;this.effects.drawBlast(f,life);
+      }else if(f.ring){
+        this.c.globalAlpha=life;this.c.strokeStyle='#bc2f1e';this.c.lineWidth=10*life;
+        this.c.beginPath();this.c.arc(f.x,f.y,f.size*(1-life*.78),0,Math.PI*2);this.c.stroke();
+      }else if(f.part||f.casing){
+        const x=f.x+f.vx*t,y=f.y+f.vy*t+380*t*t;
+        this.c.save();this.c.globalAlpha=Math.min(1,life*2.7);
+        this.c.translate(x,y);this.c.rotate(f.angle+14*t);
+        if(f.casing)this.sprite(47,0,0,29);
+        else if(f.part===1){
+          this.oval(0,0,11,11,'#141810');this.oval(0,0,8,8,f.color);
+          this.oval(3,-2,2,2,'black');this.oval(7,-2,1.5,2,'black');
+        }else{
+          this.c.strokeStyle='#121412';this.c.lineWidth=4;this.c.lineCap='round';this.c.beginPath();
+          this.c.moveTo(-10,0);this.c.lineTo(1,-2);this.c.lineTo(11,2);this.c.stroke();
+        }
+        this.c.restore();
+      }else if(f.icon){
+        this.c.globalAlpha=Math.min(1,life*1.6);
+        this.sprite(f.icon,f.x,f.y,f.size*(1.2-.5*life));
+      }else{
+        this.c.globalAlpha=life;this.c.strokeStyle=f.sniper?'#a346e3':'#ffa60c';this.c.lineWidth=f.sniper?5:3;
+        this.c.beginPath();this.c.moveTo(f.x,f.y);this.c.lineTo(f.x+f.dx,f.y+f.dy);this.c.stroke();
+      }
+    }
+    this.c.globalAlpha=1;
+  }
+  drawPlayer(p){
+    const local=p===this.g.p,active=p.ammo?p.gun:0;
+    const color=COOP.colors[p.id-1],a=local?this.angleToCursor():p.angle,flip=Math.cos(a)<0;
+    if(p.energy>0){
+      this.oval(p.x,p.y+35,36,13,'#ffbf19');
+      for(let i=0;i<5;i++){
+        const phase=this.g.clock*2+i*1.257;
+        this.oval(p.x+33*Math.cos(phase),p.y+35+12*Math.sin(phase),3,3,'#ffcc11');
+      }
+    }
+    this.oval(p.x,p.y+35,29,9,color);this.oval(p.x,p.y+35,24,6,'white');
+    this.c.globalAlpha=p.hurt>0?.55:1;
+    this.sprite(p.walk?1:0,p.x+(flip?-22:22),p.y-5+(p.walk?Math.sin(this.g.clock*21)*3:0),106,flip);
+    const gun=guns[active],kick=p.kick,side=flip?-1:1;
+    const reach=(active?gun.spin?30:23:20)-kick;
+    this.sprite(gun.icon,p.x+Math.cos(a)*reach,p.y+Math.sin(a)*reach,
+      active?gun.spin||typeof gun.icon==='string'?91:74:49,flip,a+(flip?-Math.PI:0)-side*kick*.014);
+    if(gun.spin&&p.spin>0){
+      // Barrel tips turn around the muzzle as the motor comes up to speed.
+      this.c.save();this.c.translate(p.x+Math.cos(a)*reach,p.y+Math.sin(a)*reach);
+      this.c.rotate(a-side*kick*.014);
+      for(let j=0;j<3;j++){
+        const phase=p.rotor+2*Math.PI*j/3;
+        this.oval(35+Math.cos(phase)*3,Math.sin(phase)*8,2,2,'#121411');
+      }
+      this.c.restore();
+    }
+    this.c.globalAlpha=1;
+    if(this.g.players.length>1||this.ui.session?.remote){
+      this.rect(p.x-21,p.y-67,42,23,8,color,'#161c1a',2);
+      this.text('И'+p.id,p.x,p.y-50,16);
+    }else this.text('▼',p.x,p.y-44,22,'#1579ff');
+  }
+  draw(frame=this.g){
+    this.g=frame;this.view=frame.view;
+    this.c.save();this.c.translate(-this.view.x,80-this.view.y);if(this.g.flash>0)this.c.translate(Math.sin(this.g.clock*120)*5,Math.cos(this.g.clock*115)*4);
+    this.street();
+    this.lightCity();
+    for(const a of this.g.drums)if(a.live&&this.inView(a.x,a.y))this.sprite(36,a.x,a.y,a.fuse?96:78);
+    for(const a of this.g.supplies)if(a.cool<=0&&this.inView(a.x,a.y))this.sprite(catalog[a.kind].icon,a.x,a.y,catalog[a.kind].size);
+    this.drawCargo();
+    for(const a of this.g.loot){
+      if(!this.inView(a.x,a.y))continue;
+      const tier=tiers[guns[a.gun].tier];
+      this.c.globalAlpha=dist(a,this.g.p)<55?.28:1;
+      this.oval(a.x,a.y+13,45,13,tier[2]);
+      this.oval(a.x,a.y+11,42,11,tier[1]);
+      if(guns[a.gun].spin&&dist(this.g.p,a)>60)this.text('★',a.x,a.y-25,24,tier[2]);
+      this.c.globalAlpha=1;
+      this.sprite(guns[a.gun].icon,a.x,a.y+Math.sin(this.g.clock*4)*3,88);
+    }
+    for(const z of this.g.foes)if(z.windup||z.flight)this.drawWarning(z);
+    for(const z of this.g.foes)if(this.inView(z.x,z.y))this.drawEnemy(z);
+    for(const p of this.g.players)if(p.hp&&this.inView(p.x,p.y))this.drawPlayer(p);
+    this.drawEffects();this.effects.drawSpray();this.effects.drawRewards();
+    const item=this.g.nearItem;
+    if(item&&!this.ui.mouse.down&&!this.g.foes.some(z=>z.windup&&dist(this.g.p,z)<200))this.showItem(item);
+    this.c.restore();
+    if(this.g.p.hurt>.43&&this.g.p.hurt<=GAME.immunity){this.c.fillStyle=this.g.p.shieldHit?'#3294ff32':'#ff372628';this.c.fillRect(0,0,1400,840)}
+    this.hud();
+    if(this.ui.mode==='play'){
+      const gun=guns[this.g.activeGun];
+      if(gun.spin&&this.g.p.spin>0){
+        this.c.lineWidth=5;this.c.strokeStyle='#ff542f';this.c.beginPath();
+        this.c.arc(this.ui.mouse.x,this.ui.mouse.y,18,-Math.PI/2,this.g.p.spin*2*Math.PI-Math.PI/2);this.c.stroke();
+      }
+      this.c.lineWidth=2;this.c.strokeStyle='#111';this.c.beginPath();this.c.arc(this.ui.mouse.x,this.ui.mouse.y,10,0,7);this.c.stroke();this.oval(this.ui.mouse.x,this.ui.mouse.y,3,3,'#f33');
+    }
+  }
+}

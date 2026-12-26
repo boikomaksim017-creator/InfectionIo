@@ -1,0 +1,51 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { GameApp } from '../src/client/GameApp.js';
+
+// Headless controller contract. Pixel output and CSS require a separate visual pass.
+test('menu → brush → test match → pause → editor → stock city → restart',()=>{
+  const html=readFileSync(new URL('../ui/index.html',import.meta.url),'utf8');
+  const noop=()=>{};
+  const ctx=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(target,k)=>target[k]??noop});
+  const el=()=>({
+    options:[],value:'',classList:{toggle:noop},style:{},setAttribute:noop,
+    add(o){this.options.push(o)},replaceChildren(...args){this.options=args},
+    append(...args){this.options.push(...args)},blur:noop,click(){this.onclick?.({target:this})},
+    getContext:()=>ctx,setPointerCapture:noop,getBoundingClientRect:()=>({left:0,top:0,width:2100,height:1260})
+  });
+  const elements=new Map([['h1',el()],['section',el()]]);
+  for(const [,id] of html.matchAll(/\bid="([^"]+)"/g)){
+    assert(!elements.has('#'+id));elements.set('#'+id,el());
+  }
+  const get=id=>elements.get('#'+id);
+  get('startWave').options=Array.from({length:10},(_,i)=>({textContent:String(i+1)}));
+  get('plan').width=2100;get('plan').height=1260;
+  Object.assign(globalThis,{
+    document:{querySelector:q=>{assert(elements.has(q),q);return elements.get(q)},createElement:el,querySelectorAll:()=>[]},
+    window:{},localStorage:{getItem:()=>null,setItem:noop},requestAnimationFrame:noop,confirm:()=>true,
+    Option:class{constructor(label,value){this.textContent=label;this.value=value}}
+  });
+  const app=new GameApp(el(),{});
+  assert.equal(app.mode,'menu');
+  get('editMap').click();get('emptyMap').click();
+  const e=app.editor;
+  for(const group of get('groups').options)group.click();
+  e.choose('water');
+  const evt=x=>({clientX:x,clientY:120,button:0,isPrimary:true});
+  get('plan').onpointerdown(evt(100));get('plan').onpointerup(evt(800));
+  assert(Object.keys(e.map.ground).length>=20);
+  get('undo').click();assert.equal(Object.keys(e.map.ground).length,0);
+  get('redo').click();
+  e.choose('car0');get('resize').click();get('rotate').click();
+  get('plan').onpointerdown(evt(420));
+  assert.equal(e.map.items.at(-1).turn,1);
+  get('testMap').click();assert(app.practice);
+  app.frame(0);app.frame(50);app.stop();
+  get('editMap').click();assert.equal(app.mode,'editor');
+  get('leave').click();app.start('',8);
+  assert.equal(app.session.frame().wave,8);assert(app.practice);
+  app.frame(0);app.frame(50);app.stop(true);
+  window.onkeydown({code:'KeyR',target:{tagName:'BODY'}});
+  assert.equal(app.mode,'play');assert.equal(app.session.frame().score,0);
+});

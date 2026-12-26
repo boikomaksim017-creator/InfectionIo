@@ -1,0 +1,42 @@
+// Distances are world pixels. Durations are seconds. Size is districts per side.
+export const WORLD = Object.freeze({
+  districtW:1400, districtH:840, cell:70, sizes:[2,3,4], standard:3,
+  marginX:35, marginTop:48, marginBottom:45, clearance:14, corner:19,
+  maxObjects:600, maxWalls:96, maxBytes:250000, grid:20,
+  scales:[0.75,1,1.25,1.5], history:80, maxName:28, version:2
+});
+export const GAME = Object.freeze({
+  hz:60, maxFrame:0.1, speed:230, health:100, armor:50, immunity:0.65,
+  pickup:44, exchange:64, itemPreview:103, restore:35, supplyCooldown:18, gearCooldown:30,
+  ammoFraction:0.375, boost:1.3, boostTime:8, dropTime:6, dropLife:26, dropInterval:40,
+  waveTime:30, bossTime:60, rest:10, maxWaves:10, minCount:5, maxCount:120,
+  safeSpawn:255, spawnAttempts:160, nestRadius:235, maxChildren:30,
+  barrelRadius:174, barrelPower:10, chainDelay:0.16, comboBonus:10,
+  blastDamage:40, spinDecay:3, recoilDecay:85, projectileSpeed:810, pelletSpread:0.067,
+  boltSpeed:1170, rocketSpeed:680, knockback:270, limitLoot:72,
+  packRadius:95, spawnInterval:1.45, spawnReduction:0.065
+});
+export const SCREEN = Object.freeze({width:1400,height:840,top:80,viewport:720});
+export const STANDARD = Object.freeze({waves:10,count:0,bossEvery:10,bossHp:180});
+export const SURFACES = Object.freeze({road:'Асфальт',grass:'Трава',sand:'Песок',water:'Вода',clear:'Стереть'});
+export const DISTRICTS = Object.freeze({block:'Квартал',park:'Парк',parking:'Парковка',road:'Дорога'});
+export const AI = Object.freeze({
+  detect:345, detectPerWave:15, track:610, forgetDistance:1250,
+  alertSeconds:4, soundMemory:9, pathRefresh:.55, wanderSpeed:24,
+  contactPadding:15, stopDistance:22, rageSpeed:1.26,
+  packSeparation:830, packSafety:770, packMin:6,
+  nearAttempts:80, clusterAttempts:20, nestAttemptRatio:.7, firstReplacement:1,
+  bossRings:[438,365,550,300], samplesPerRing:36, bossClearance:65,
+  separationRate:6, pairDistance:92, recoilDecay:12, minPush:5, maxPush:520,
+  tankResistance:.31, acidHit:25, acidPadding:4, childOffset:27
+});
+export const COMBAT = Object.freeze({
+  barrelHitbox:25, noiseRadius:1030, shakeRange:720, shakeDuration:.15, bonusDuration:1.8,
+  coneSamples:13, pelletForce:171, sniperForce:465, rapidForce:125, lightForce:145,
+  explosionForce:480, flameForce:24, sawForce:90, slowLimit:.29, slowTail:.065
+});
+export const EDITOR = Object.freeze({
+  minZoom:1,maxZoom:4,zoomStep:1.25,clickTolerance:4,hitTolerance:30,
+  gap:40,clearance:36,decorClearance:20,spacing:48,
+  messageMs:2600,minBossHp:20,maxBossHp:1000
+});

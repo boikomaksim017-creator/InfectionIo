@@ -1,0 +1,48 @@
+
+*{box-sizing:border-box}body{margin:0;background:#e8e9df;display:grid;place-items:center;height:100dvh;font: bold 16px Arial;color:#141511}
+main{width:min(100vw,166.66dvh);position:relative;background:white;box-shadow:0 6px 40px #13181120}
+canvas{width:100%;display:block;cursor:crosshair}
+section{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#fffeef38}
+article{background:#fffffc;border:4px solid;border-radius:20px;box-shadow:7px 8px #111;padding:2vw 3vw;transform:rotate(-1deg);font-size:min(1.45vw,22px)}
+h1{font:italic 1000 min(5.2vw,80px)/1 Arial;letter-spacing:-.06em;margin:.22em 0}
+small{letter-spacing:.2em;color:#546049}button{background:#c2f435;border:3px solid;border-radius:12px;padding:.6em 2em;font:inherit;font-size:1.35em;box-shadow:3px 4px;cursor:pointer}
+button:hover{background:#daff70;transform:translateY(-2px)}
+p{line-height:1.6} #result{line-height:1.45} [hidden]{display:none}
+#setup{margin:0 auto 1.15em;font-size:.86em}
+select{font:inherit;background:#f3f5ea;border:2px solid #131412;padding:.45em .65em;border-radius:8px;cursor:pointer}
+#setup label{margin-right:.5em}
+#setup span{display:block;color:#546049;font-size:.86em;margin-top:.5em}
+main{container-type:inline-size}
+article{font-size:1.41cqw;padding:1.9cqw 3cqw}
+h1{font-size:5.2cqw}
+#setup{display:grid;grid-template-columns:auto 1fr auto;align-items:center;text-align:left;gap:.45em}
+#setup label{text-align:right}
+#setup select{width:100%;min-width:0;max-width:24em;text-overflow:ellipsis}
+#startWave{grid-column:2/4}
+#setup span{grid-column:1/4;text-align:center}
+#setup[hidden],#editor[hidden],#editor [hidden]{display:none}
+#deleteMap{padding:.37em .55em;border-width:2px;box-shadow:none;background:#fff2ed;font-size:1em;border-radius:8px;display:flex}
+#deleteMap[hidden]{display:none}
+#deleteMap:hover{background:#ff9482}
+#editMap,#mainMenu{font-size:1em;background:#fff;padding:.85em 1.15em;margin-left:.6em;vertical-align:.12em}
+#editMap:hover,#mainMenu:hover{background:#edf1df}
+#sound{font-size:.77em;display:block;margin:1.55em auto 0;padding:.36em 1.1em;background:#f3f5ea;border:2px solid;box-shadow:none;border-radius:20px}
+#sound:hover{background:#daff70}
+#coopOpen{margin-left:.6em;font-size:1em;padding:.85em 1.15em;background:#7de0fc;vertical-align:.12em}
+#coopOpen:hover,#host:hover{background:#a6f2ff}
+#coop{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#fffeef55}
+#coop[hidden],#coop [hidden]{display:none}
+#coop article{width:53cqw;padding:2.4cqw 3.4cqw}
+#coop h2{font:italic 1000 4cqw/1 Arial;letter-spacing:-.05em;margin:.3em 0}
+#coopMap{color:#485347}
+#coop p{font-size:.84em;margin:.9em 0 0}
+#couch{margin-top:1.15em;font-size:1.17em;width:100%}
+#coop .divider{margin:1.45em 0 1em;border-top:2px solid #d5dacd;padding-top:1.15em;font-size:.81em;letter-spacing:.11em}
+#roomControls{display:flex;gap:.65em}
+#roomControls button,#roomCode,#coopBack{font-size:.96em;padding:.68em .9em}
+#roomCode{border:3px solid #181915;border-radius:10px;font-weight:bold;width:7.6em;text-align:center;text-transform:uppercase;letter-spacing:.07em}
+#host{background:#7de0fc;flex:1}
+#coopBack{margin-top:1.4em;background:#fff;padding:.46em 1.4em}
+#coopStatus{white-space:pre-line;line-height:1.65;color:#425225;margin-top:.85em}
+#coopStatus:empty{display:none}
+#coopStatus::first-line{font-size:1.28em;color:#142113}
