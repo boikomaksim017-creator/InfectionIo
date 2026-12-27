@@ -1,3 +1,4 @@
+import { Controls } from '../src/client/Controls.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -48,4 +49,36 @@ test('menu → brush → test match → pause → editor → stock city → rest
   app.frame(0);app.frame(50);app.stop(true);
   window.onkeydown({code:'KeyR',target:{tagName:'BODY'}});
   assert.equal(app.mode,'play');assert.equal(app.session.frame().score,0);
+});
+
+test('movement and aim release independently, cancel loses queued shots and a new drag works',()=>{
+  const canvas=()=>({style:{},setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})});
+  const nodes=new Map();
+  globalThis.window={};
+  globalThis.document={};
+  document.querySelector=q=>{if(!nodes.has(q))nodes.set(q,canvas());return nodes.get(q)};
+  const app={mode:'play',mouse:{},canvas:canvas()};
+  const ui=new Controls(app);
+  const event=(pointerId,clientX,clientY)=>({pointerId,clientX,clientY,pointerType:'touch',buttons:1,button:0,preventDefault(){}});
+  ui.move.onpointerdown(event(1,85,50));
+  app.canvas.onpointerdown(event(2,90,50));
+  assert.equal(ui.dx,1);
+  assert.equal(app.mouse.down,true);
+  window.onpointerup(event(3,10,40));
+  assert.equal(app.mouse.down,true);
+  ui.move.onlostpointercapture(event(1,85,50));
+  assert.equal(ui.dx,0);
+  assert.equal(app.mouse.down,true);
+  window.onpointercancel(event(2,90,50));
+  assert(!app.tap&&!app.mouse.down);
+  ui.fire.onpointerdown(event(4,50,10));
+  ui.project({x:200,y:200},{x:0,y:0});
+  assert.equal(app.mouse.y,90);
+  assert(app.mouse.down);
+  ui.fire.onpointermove({...event(4,50,10),buttons:0});
+  assert(!app.mouse.down);
+  ui.move.onpointerdown(event(5,50,20));
+  assert.equal(ui.dy,-1);
+  ui.reset();
+  assert.equal(ui.dy,0);
 });

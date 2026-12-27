@@ -70,6 +70,8 @@ export class RemoteSession {
     }
     finally{this.inFlight--}
   }
+  clearPending(){this.pending={}}
+  cancelFire(){this.pending.trigger=false}
   advance(elapsed,readInput,onEvents){
     const raw=readInput();
     if(!this.animating){
@@ -79,7 +81,7 @@ export class RemoteSession {
     this.motion.step(elapsed,raw,this.seq+1);
     const prev=this.sent;
     const urgent=!prev||raw.dx!==prev.dx||raw.dy!==prev.dy||raw.swap||!!raw.trigger!==prev.trigger;
-    this.pending={...raw,swap:raw.swap||this.pending.swap,trigger:raw.trigger||this.pending.trigger};
+    this.pending={...raw,swap:raw.swap||this.pending.swap,trigger:raw.trigger||(!prev?.trigger&&this.pending.trigger)};
     onEvents(this.events,this.current.clock);
     this.events=[];
     this.elapsed+=elapsed*1000;

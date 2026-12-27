@@ -93,6 +93,7 @@ async function touchControls(browser,base,data){
       if(commands.length>=from+2&&check(commands.at(-1)))return;
     }
     const {dx,dy,trigger}=commands.at(-1)||{};
+    console.log('MOBILE events',await page.evaluate(()=>window.observed));
     assert.fail(label+' '+JSON.stringify({dx,dy,trigger}));
   }
   try{
@@ -100,6 +101,12 @@ async function touchControls(browser,base,data){
     await page.tap('#quick');
     await page.waitForSelector('#coop',{state:'hidden'});
     await expectInput('idle',c=>!c.trigger&&!c.dx);
+    await page.evaluate(()=>{
+      window.observed=[];
+      for(const type of ['pointerup','pointerdown','pointercancel','lostpointercapture']){
+        document.addEventListener(type,e=>window.observed.push([type,e.pointerId,e.target.id,e.clientX]));
+      }
+    });
     const center=await point('main > canvas',1);
     const aim={...center,x:center.x+70};
     await touch('touchStart',aim);
@@ -112,6 +119,28 @@ async function touchControls(browser,base,data){
     await expectInput('canvas drag stays active',c=>c.trigger&&c.angle<-.25);
     await touch('touchCancel');
     await expectInput('cancel stops fire',c=>!c.trigger);
+    const left=await point('#movePad',3),right=await point('#firePad',4);
+    const walk={...left,x:left.x+30},fire={...right,y:right.y-30};
+    await touch('touchStart',walk);
+    await touch('touchStart',walk,fire);
+    await expectInput('two sticks',c=>c.dx>.65&&c.trigger&&Math.sin(c.angle)<-.9);
+    await touch('touchCancel');
+    await expectInput('two releases',c=>!c.dx&&!c.dy&&!c.trigger);
+    await touch('touchStart',walk);
+    await expectInput('move again',c=>c.dx>.65&&!c.trigger);
+    await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+    await expectInput('blur',c=>!c.dx&&!c.trigger);
+    await touch('touchEnd');
+    await page.tap('#touchMenu');
+    await page.waitForSelector('#mainMenu');
+    await page.tap('#launch');
+    await page.waitForSelector('#touchControls');
+    await page.setViewportSize({width:748,height:393});
+    const stick=await point('#movePad',5);
+    await touch('touchStart',{...stick,y:stick.y+30});
+    await expectInput('landscape',c=>c.dy>.65&&!c.trigger);
+    await touch('touchEnd');
+    await expectInput('landscape release',c=>!c.dy);
     assert.deepEqual(errors,[]);
     console.log('MOBILE independent pointers and cancelled drag');
   }finally{

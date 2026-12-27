@@ -262,7 +262,7 @@ export class Scene extends Hud {
     this.c.restore();
     if(this.g.p.hurt>.43&&this.g.p.hurt<=GAME.immunity){this.c.fillStyle=this.g.p.shieldHit?'#3294ff32':'#ff372628';this.c.fillRect(0,0,1400,840)}
     this.hud();
-    if(this.ui.mode==='play'){
+    if(this.ui.mode==='play'&&!this.ui.controls?.hideCursor){
       const gun=guns[this.g.activeGun];
       if(gun.spin&&this.g.p.spin>0){
         this.c.lineWidth=5;this.c.strokeStyle='#ff542f';this.c.beginPath();

@@ -131,7 +131,7 @@ export class Hud extends Painter {
     }
     const zone=district(this.g.p.x,this.g.p.y,this.g.arena.layout.size);
     this.text((this.ui.custom?DISTRICTS[this.g.arena.layout.tiles[zone]]+'  ·  '+(zone+1):districts[zone]).toUpperCase(),24,827,17,'#41483a','left');
-    const keys=session?.couch?'И1   WASD · ЛКМ · E       И2   Стрелки · автоогонь · Enter':
+    const keys=this.ui.controls?.touch?'Слева движение     Справа огонь     Можно стрелять касанием по цели':session?.couch?'И1   WASD · ЛКМ · E       И2   Стрелки · автоогонь · Enter':
       'WASD   движение     ЛКМ   огонь     E   оружие     Esc   '+(session?.remote?'меню':'пауза')+'     M   '+(this.ui.muted?'звук выкл.':'звук');
     if(this.g.coverId!=null&&guns[this.g.activeGun].icon!=='saw'){
       this.rect(524,807,352,28,8,'#92ecfc','#152625',2);

@@ -4,9 +4,15 @@
 <style>{{CSS}}</style>
 
 <main><canvas width="1400" height="840"></canvas>
+<div id="touchControls" hidden>
+  <div class="pad" id="movePad" aria-label="Движение"><i id="moveKnob"></i><b>ХОД</b></div>
+  <div class="padActions"><button id="touchSwap">Оружие</button><button id="touchMenu">Меню</button></div>
+  <div class="pad" id="firePad" aria-label="Огонь"><i id="fireKnob"></i><b>ОГОНЬ</b></div>
+</div>
 <section><article><small>STICK CITY　 /　 V {{VERSION}}</small><h1>INFECTION.IO</h1>
 <div id="result">Переживи 10 волн и встреть босса в финале<br>Стреляй поверх баррикад, подойдя вплотную</div>
-<p>WASD — движение　·　ЛКМ — огонь<br>E — взять оружие　·　Esc — пауза</p>
+<p class="keyHelp">WASD — движение　·　ЛКМ — огонь<br>E — взять оружие　·　Esc — пауза</p>
+<p class="touchHelp">Слева ходи, справа целься и стреляй<br>Можно нажать прямо на цель</p>
 <div id="onlineBar" hidden>
 <input id="nickname" aria-label="Никнейм в сети" maxlength="12" placeholder="Твой ник" autocomplete="off" spellcheck="false">
 <button id="quick"><span>Играть онлайн</span><small>Stick City · до 6 игроков</small></button></div>

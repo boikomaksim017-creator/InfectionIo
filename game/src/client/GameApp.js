@@ -1,3 +1,4 @@
+import { Controls } from './Controls.js';
 import { Lobby } from './Lobby.js';
 import { CouchSession } from '../network/CouchSession.js';
 import { Scene } from '../render/Scene.js';
@@ -23,12 +24,15 @@ export class GameApp {
     this.waveNames=Array.from($('#startWave').options,o=>o.textContent);
     try{this.best=Number(localStorage.infectionBest)||0}catch{}
     try{$('#nickname').value=localStorage.getItem('infectionName')||''}catch{}
+    this.controls=new Controls(this);
     this.lobby=new Lobby(this);
     this.bind();this.menu('');this.soundLabel();
     $('#launch').disabled=$('#editMap').disabled=false;
     requestAnimationFrame(now=>this.frame(now));
   }
   clearInput(){
+    this.controls.reset();
+    this.session?.clearPending?.();
     this.keys.clear();this.showBoard=false;this.mouse.down=this.swap=this.tap=this.swap2=false;
     this.editor.space=false;
   }
@@ -86,6 +90,7 @@ export class GameApp {
   }
   resume(){
     this.audio.audioStart();this.mode='play';this.last=null;
+    this.controls.show();
     $('#launch').blur();$('#coop').hidden=true;$('section').hidden=true;
   }
   stop(dead=false){
@@ -121,8 +126,10 @@ export class GameApp {
   readInput(){
     const held=(a,b)=>Number(this.keys.has(a)||(!this.session.couch&&this.keys.has(b)));
     const {view,p}=this.scene.g;
-    const input={dx:held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),
-      dy:held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),
+    const controls=this.controls;
+    controls.project(p,view);
+    const input={dx:controls.dx||held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),
+      dy:controls.dy||held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),
       swap:this.swap,trigger:this.mouse.down||this.tap,angle:this.scene.angleToCursor(),
       distance:Math.hypot(this.mouse.x+view.x-p.x,this.mouse.y+view.y-SCREEN.top-p.y)};
     if(this.session.couch)input.second={
@@ -173,7 +180,15 @@ export class GameApp {
       this.menu($('#mapSelect').value);
     };
     $('#sound').onclick=()=>{this.audio.toggleSound();this.soundLabel();$('#sound').blur()};
-    window.onblur=()=>{if(this.mode==='play'&&!this.session.remote)this.stop();else this.clearInput()};
+    const interrupt=()=>{
+      if(this.mode==='play'&&!this.session.remote)this.stop();
+      else{this.clearInput();this.controls.show()}
+    };
+    window.onblur=interrupt;
+    document.onvisibilitychange=()=>{if(document.hidden)interrupt()};
+    window.onpageshow=e=>{
+      if(e.persisted&&this.session?.remote&&this.session.closed)this.menu($('#mapSelect').value);
+    };
     window.onpagehide=()=>{this.lobby.pending?.close();this.session?.close?.()};
     window.onkeydown=e=>{
       if(this.mode==='editor')return this.editor.key(e);
@@ -201,14 +216,5 @@ export class GameApp {
       this.keys.add(e.code);if(e.code==='KeyE')this.swap=true;
     };
     window.onkeyup=e=>{if(e.code==='Tab')this.showBoard=false;this.keys.delete(e.code);if(e.code==='Space')this.editor.space=false};
-    const aim=e=>{
-      const b=this.canvas.getBoundingClientRect();
-      this.mouse.x=(e.clientX-b.left)*SCREEN.width/b.width;this.mouse.y=(e.clientY-b.top)*SCREEN.height/b.height;
-    };
-    this.canvas.onpointermove=aim;
-    this.canvas.onpointerdown=e=>{
-      if(!e.button&&this.mode==='play'){aim(e);this.mouse.down=this.tap=true;this.canvas.setPointerCapture(e.pointerId)}
-    };
-    window.onpointerup=window.onpointercancel=()=>this.mouse.down=false;
   }
 }
