@@ -69,7 +69,10 @@ async function run(){
     const first=await enter(a);
     assert.equal(first.packet.players.length,1);
     assert.equal(first.packet.players[0].name,'Стрелок');
-    assert((await packet(a)).tick>0);
+    // A poll can finish within the same simulation tick as quick join.
+    let next=await packet(a);
+    for(let i=0;i<4&&next.tick===first.packet.tick;i++)next=await packet(a);
+    assert(next.tick>first.packet.tick,'public match must advance after joining');
     const second=await enter(b);
     assert.equal(first.code,second.code);
     assert.equal(second.packet.players.length,2);

@@ -64,6 +64,9 @@ module.exports=async function mobile(browser,base){
     await page.screenshot({path:'diagnostics/mobile-impact.png'}).catch(()=>{});
     await ctx.close();
   }
+  // Feed the real remote client a nearby weapon without entering a public match.
+  player.nearItem={x:player.x+22,y:player.y,gun:1,ammo:120};
+  data.packet.frame.loot=[player.nearItem];
   await touchControls(browser,base,data);
 };
 
@@ -101,6 +104,14 @@ async function touchControls(browser,base,data){
     await page.tap('#quick');
     await page.waitForSelector('#coop',{state:'hidden'});
     await expectInput('idle',c=>!c.trigger&&!c.dx);
+    const from=commands.length;
+    await page.tap('#takeGun');
+    for(let i=0;i<35&&!commands.slice(from).some(c=>c.swap);i++)await page.waitForTimeout(40);
+    await expectInput('pickup released',c=>!c.trigger&&!c.swap);
+    assert.equal(commands.slice(from).filter(c=>c.swap).length,1);
+    assert(!commands.slice(from).some(c=>c.trigger));
+    console.log('MOBILE card sent exactly one swap without firing');
+    await page.screenshot({path:'diagnostics/online-pickup.png',scale:'css'});
     await page.evaluate(()=>{
       window.observed=[];
       for(const type of ['pointerup','pointerdown','pointercancel','lostpointercapture']){
