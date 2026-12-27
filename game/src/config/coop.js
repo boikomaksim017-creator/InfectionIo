@@ -5,6 +5,7 @@ export const COOP=Object.freeze({
   colors:['#46deff','#ffbf44','#ce97ff','#ff8699','#8bed8a','#ffad75']
 });
 export const NET=Object.freeze({
+  reconnectMs:800,reconnectMaxMs:12800,stableReplies:3,
   port:8080,socketWindow:6,streamCheckpoint:12,openMs:850,streamTimeoutMs:1600,streamMs:33,saveMs:125,leaseMs:850,waitMs:20,claimWait:30,contactMs:1100,retryMs:1600,
   storageRetries:10,cloudPollMs:50,rooms:12,codeLength:6,tokenBytes:24,pollMs:33,lobbyMs:350,
   publicDisconnectMs:5000,awayMs:1800,profileLifetime:86400000,extraPlayerMs:9,

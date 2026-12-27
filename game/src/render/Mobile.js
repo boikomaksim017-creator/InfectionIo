@@ -64,9 +64,9 @@ export function mobileHud(hud,layout,timer){
   label(score,right-4,20,score.length>12?12:15,ink,'right');
   const status=session.remote?(session.publicMatch?
     g.players.filter(a=>!a.away).length+'/'+COOP.capacity:session.code)+'  ·  '+
-    (session.failures?'Связь…':(session.channel?.ready?'WS ':'')+(ms||'…')+' мс'):
+    (session.failures?'Связь…':(session.transport||'HTTP')+' '+(ms||'…')+' мс'):
     session.couch?'ВДВОЁМ':ui.practice?'ТРЕНИРОВКА':'РЕКОРД  '+ui.best;
-  label(status,right-4,bar-12,12,ms>180?'#aa3b24':sub,'right');
+  label(status,right-4,bar-12,compact&&status.length>18?10:12,ms>180?'#aa3b24':sub,'right');
   const mapWidth=compact?83:99;
   const mapLeft=(!compact&&p.x-view.x>view.w*.72&&p.y-view.y<view.h*.42);
   const mx=mapLeft?10:W-mapWidth-10,my=bar+9;

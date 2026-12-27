@@ -10,6 +10,8 @@ export class RemoteSession {
     this.endpoint=endpoint;
     this.seq=this.elapsed=this.failures=this.inFlight=0;
     this.limit=1;
+    this.retryAt=0;
+    this.retryDelay=NET.reconnectMs;
     this.motion=new Motion();
     this.pending={};
     this.events=[];
@@ -54,29 +56,61 @@ export class RemoteSession {
     if(packet.tick===this.decoder.tick&&packet.frame.over&&this.current)this.current.over=true;
     if(frame)for(const e of packet.events)if(e.tick>previous)this.events.push(e);
   }
+  retryLater(now){
+    this.channel=null;
+    this.retryAt=now+this.retryDelay;
+    this.retryDelay=Math.min(NET.reconnectMaxMs,this.retryDelay*2);
+  }
+  // HTTP keeps the same seat alive during backoff and the new socket handshake.
+  // Wait for outstanding HTTP commands before asking the Worker for its first lease.
+  prepareStream(now){
+    if(!this.stream||this.closed||this.current.over)return;
+    if(this.channel?.closed)this.retryLater(now);
+    if(!this.channel&&now>=this.retryAt){
+      try{this.channel=new Channel(this)}
+      catch{this.retryLater(now)}
+    }
+    if(!this.channel)return;
+    if(!this.channel.ready)return !this.retryAt;
+    return !!this.channel.seat&&this.inFlight>0;
+  }
+  get transport(){
+    if(this.channel?.ready&&this.channel.updates)return 'WS';
+    return this.stream&&!this.retryAt&&!this.channel?.closed?'…':'HTTP';
+  }
   async poll(){
     if(this.inFlight>=this.limit||this.closed)return;
     this.inFlight++;
     const input=this.sent=command(++this.seq,this.pending);
     this.pending={};
-    const start=performance.now();
+    let start=performance.now(),fallback=false;
+    const channel=this.channel?.ready?this.channel:null;
     try{
       let data;
-      if(this.channel?.ready){
-        try{data=await this.channel.send(input,this.decoder.tick)}
+      if(channel){
+        try{data=await channel.send(input,this.decoder.tick)}
         catch(error){
           if(!error.fallback)throw error;
           if(this.closed||input.seq<this.seq)return;
+          fallback=true;
+          start=performance.now();
         }
       }
       if(!data)data=await this.request({action:'poll',input,since:this.decoder.tick});
-      if(data.stale)return;
+      if(data.stale||this.closed)return;
+      const viaSocket=!!channel&&!fallback;
+      if(viaSocket&&channel.updates>=NET.stableReplies){
+        this.retryDelay=NET.reconnectMs;
+        this.retryAt=0;
+      }
       const ms=performance.now()-start;
-      this.rtt=this.rtt===undefined?ms:this.rtt*.75+ms*.25;
+      this.rtt=this.rtt===undefined||this.wasSocket!==viaSocket?ms:this.rtt*.75+ms*.25;
+      this.wasSocket=viaSocket;
       this.failures=0;
       this.receive(data);
     }catch(error){
-      if(this.closed||error.message==='Устаревшая команда'&&input.seq<this.seq)return;
+      // The final WS command may already be committed when its acknowledgement is lost.
+      if(this.closed||error.message==='Устаревшая команда'&&(fallback||input.seq<this.seq))return;
       if(!error.transient||!this.current||++this.failures>2)throw error;
     }
     finally{this.inFlight--}
@@ -87,9 +121,6 @@ export class RemoteSession {
     const raw=readInput();
     if(!this.animating){
       this.animating=true;
-      if(this.stream){
-        try{this.channel=new Channel(this)}catch{this.stream=false}
-      }
       this.motion.accept(this.current,0);
     }
     this.motion.step(elapsed,raw,this.seq+1);
@@ -99,6 +130,7 @@ export class RemoteSession {
     onEvents(this.events,this.current.clock);
     this.events=[];
     this.elapsed+=elapsed*1000;
+    if(this.prepareStream(performance.now()))return;
     // Bound traffic and overlap round trips only on the hosted transport.
     const companions=this.limit>1?this.current.players.filter(p=>!p.away&&p.id!==this.id).length:0;
     const streaming=this.channel?.ready;
@@ -106,8 +138,6 @@ export class RemoteSession {
     this.limit=streaming?NET.socketWindow:this.period===NET.cloudPollMs?NET.inFlight:1;
     const period=fast?NET.streamMs:this.period+companions*NET.extraPlayerMs;
     const interval=Math.max(period,(this.rtt||0)/this.limit);
-    // Never race the first socket lease against HTTP from the same player.
-    if(this.channel&&!streaming&&!this.channel.closed)return;
     if(this.inFlight<this.limit&&(this.elapsed>=interval||urgent)&&!this.closed&&!this.current.over){
       this.elapsed=0;
       this.poll().catch(e=>{this.error=e.message});
@@ -117,6 +147,7 @@ export class RemoteSession {
   close(){
     this.closed=true;
     this.channel?.close();
+    this.retryAt=0;
     for(const request of this.requests)request.abort();
     this.requests.clear();
     if(!this.token)return;
