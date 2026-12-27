@@ -122,6 +122,12 @@ async function touchControls(browser,base,data){
     await touch('touchCancel');
     await expectInput('cancel stops fire',c=>!c.trigger);
     const left=await point('#movePad',3),right=await point('#firePad',4);
+    await page.screenshot({path:'diagnostics/touch-portrait.png'});
+    await touch('touchStart',aim);
+    await touch('touchMove',{...aim,y:24});
+    await expectInput('drag outside canvas',c=>c.trigger&&c.angle<-.8);
+    await touch('touchEnd');
+    await expectInput('release outside canvas',c=>!c.trigger);
     const walk={...left,x:left.x+30},fire={...right,y:right.y-30};
     await touch('touchStart',walk);
     await touch('touchStart',walk,fire);
