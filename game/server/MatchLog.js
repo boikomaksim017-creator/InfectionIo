@@ -30,7 +30,7 @@ export class MatchLog {
   }
   add(g,kind,p,details={}){
     const events=this.data.events;
-    events.push({tick:g.tick,wave:g.wave,kind,serial:p?.serial,...details});
+    events.push({tick:g.tick,wave:g.wave,kind,serial:p?.serial??null,...details});
     if(events.length>limits.events)events.shift();
     if(kind!=='hit'&&kind!=='join')this.dirty=true;
   }
@@ -41,7 +41,7 @@ export class MatchLog {
   }
   departure(room,peer,now,why,client){
     const p=peer.player;
-    this.add(room.game,why,p,{hp:p.hp,silentMs:Math.max(0,Math.round(now-peer.lastSeen)),client:observation(client)});
+    this.add(room.game,why,p,{hp:p.hp,silentMs:Math.max(0,Math.round(now-peer.lastSeen)),client:observation(client)??null});
   }
   step(room,now,events,down){
     const g=room.game;
