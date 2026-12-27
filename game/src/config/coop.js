@@ -6,5 +6,5 @@ export const COOP=Object.freeze({
 });
 export const NET=Object.freeze({
   port:8080,storageRetries:10,cloudPollMs:50,rooms:12,codeLength:6,tokenBytes:24,pollMs:33,lobbyMs:350,
-  inFlight:3,catchupMs:500,predictMs:450,correctionMs:85,blendMs:100,snapDistance:110,timeoutMs:4500,disconnectMs:15000,idleMs:300,eventLimit:240,bodyExtra:2048
+  journalLimit:64,checkpointEvery:4,inFlight:3,catchupMs:500,predictMs:450,correctionMs:85,blendMs:180,snapDistance:110,timeoutMs:4500,disconnectMs:15000,idleMs:300,eventLimit:240,bodyExtra:2048
 });

@@ -45,8 +45,6 @@ export class Checkpoint {
       const player=g.players.find(p=>p.id===id);
       room.peers.set(item.token,Object.assign(Object.create(Peer.prototype),item,{player}));
     }
-    const inbox={};
-    for(const token of room.peers.keys())inbox[token]=s.inbox?.['p'+token];
-    return {room,at:s.at,inbox};
+    return {room,at:s.at,queue:s.queue||[]};
   }
 }

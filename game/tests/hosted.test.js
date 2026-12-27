@@ -162,3 +162,39 @@ test('six concurrent shooters on one arena: bounded round trips and advancing si
     assert(p95<300);
   }finally{db.close()}
 });
+
+test('background checkpoints preserve concurrent shots and personal scores after eviction',sql,async()=>{
+  const db=await database();
+  try{
+    const a=await new HostedRooms(db).handle(quick,0);
+    const b=await new HostedRooms(db).handle(quick,1);
+    const service=new HostedRooms(db);
+    const live=await service.read(a.code,1),g=live.room.game;
+    const target=g.horde.create('normal',g.p.x+48,g.p.y);
+    target.hp=1;g.foes=[target];g.drums=[];g.horde.nextSpawn=60;
+    await service.save(live);
+    const writes=[],tasks=[];
+    const deferred={prepare(query){
+      const stmt=db.prepare(query);
+      return {bind(...args){
+        const bound=stmt.bind(...args);
+        return {first:bound.first,run:()=>new Promise(resolve=>writes.push(()=>resolve(bound.run())))};
+      }};
+    }};
+    const send=(data,now)=>new HostedRooms(deferred,{}, {waitUntil:p=>tasks.push(p)}).handle(data,now);
+    const first=await send(poll(a,1,{trigger:true,angle:0}),50);
+    assert.equal(first.packet.players[0].kills,1);
+    assert.equal(writes.length,1);
+    await send(poll(b,1,{dy:1}),72);
+    await send(poll(a,2),101);
+    await assert.rejects(send(poll(a,2),102),/команда/);
+    const before=await service.read(a.code,112);
+    writes.shift()();await Promise.all(tasks);
+    const after=await new HostedRooms(db).read(a.code,112);
+    assert.equal(after.consumed,2);
+    assert.equal(after.room.game.players[0].kills,1);
+    assert.equal(after.room.game.players[0].points,first.packet.players[0].points);
+    assert.deepEqual(snapshot(before.room.game,0),snapshot(after.room.game,0));
+    assert(after.room.game.players[1].y>b.packet.players[1].y);
+  }finally{db.close()}
+});
