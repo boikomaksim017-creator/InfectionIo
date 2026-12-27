@@ -106,6 +106,10 @@ async function run(){
     assert.equal((await packet(tab)).players.length,1);
     await tab.close();
     await require('./mobile.cjs')(browser,base);
+    if(process.env.GITHUB_EVENT_NAME==='push'&&
+        JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')).head_commit?.message?.includes('[check-live]')){
+      await require('./mobile.cjs')(browser,'https://infection-io-coop.alikemeerkat256.chatgpt.site');
+    }
     assert.deepEqual(errors,[]);
   }finally{
     for(const [i,p] of pages.entries())await p.screenshot({path:'diagnostics/player-'+i+'.png'}).catch(console.error);

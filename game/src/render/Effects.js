@@ -1,4 +1,4 @@
-import { variation } from '../core/math.js';
+import { clamp,variation } from '../core/math.js';
 import { enemies } from '../config/enemies.js';
 
 const stainArt=[];
@@ -44,6 +44,7 @@ export class Effects {
     this.clock=0;this.splatterRandom=variation(192711);
   }
   step(events,clock){
+    clock=Number.isFinite(clock)?Math.max(this.clock,clock):this.clock;
     this.clock=clock;this.tickImpacts();
     this.parts=this.parts.filter(f=>(f.time=f.total-clock+f.born)>0);
     for(const ev of events){
@@ -114,7 +115,7 @@ export class Effects {
     this.painter.c.save();this.painter.c.beginPath();this.painter.c.rect(0,0,this.width,this.height);this.painter.c.clip();
     for(const s of this.pools){
       if(!this.painter.inView(s.x,s.y,s.r*2))continue;
-      const age=this.clock-s.born;
+      const age=Math.max(0,this.clock-s.born);
       const r=s.r*(.28+.72*(1-Math.pow(1-Math.min(1,age/.23),3)));
       this.painter.c.globalAlpha=Math.min(.96,(s.ttl-age)/4.5);
       this.painter.c.save();this.painter.c.translate(s.x,s.y);this.painter.c.scale(1,.73);this.painter.c.rotate(s.angle);
@@ -134,7 +135,7 @@ export class Effects {
     this.painter.c.save();
     for(const d of this.spray){
       if(!this.painter.inView(d.x,d.y,310))continue;
-      const t=(this.clock-d.born)/d.flight;
+      const t=clamp((this.clock-d.born)/d.flight,0,1);
       const x=d.x+d.ex*t,y=d.y+d.ey*t-(1-t)*(d.h+4*d.arc*t);
       const angle=Math.atan2(d.ey+d.h-4*d.arc*(1-2*t),d.ex);
       const r=d.r*(1-.35*t),long=r*(1.18+1.15*(1-t));
@@ -148,7 +149,7 @@ export class Effects {
     this.painter.c.save();this.painter.c.lineJoin='round';this.painter.c.textAlign='center';
     for(const f of this.popups){
       if(!this.painter.inView(f.x,f.y,130))continue;
-      const t=(this.clock-f.born)/.88,boost=f.value>=40;
+      const t=clamp((this.clock-f.born)/.88,0,1),boost=f.value>=40;
       const size=(boost?34:26)*(1+.28*Math.sin(Math.min(t*4,1)*Math.PI));
       const y=f.y-42-67*Math.sqrt(t);
       this.painter.c.font='italic 900 '+Math.round(size)+'px Arial';

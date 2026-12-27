@@ -24,7 +24,10 @@ export class Motion {
     this.span=clamp(this.age,.016,NET.blendMs/1000);
     this.age=0;
     this.frame=frame;
+    // A newer server tick can still trail our predicted display time.
+    // Keep the original baseline so corrections never accumulate as drift.
     this.baseClock=frame.clock;
+    frame.clock=Math.max(old?.clock??0,this.baseClock);
     this.correction={x:0,y:0};
     if(!old||frame.over||!p.hp||!old.p.hp||dist(old.p,p)>NET.snapDistance){
       this.history=[];this.flash=this.cooldown=0;
@@ -62,7 +65,7 @@ export class Motion {
     const dt=Math.max(0,Math.min(seconds,.05,NET.predictMs/1000-this.age));
     this.age+=dt;
     if(!dt)return;
-    frame.clock=this.baseClock+this.age;
+    frame.clock=Math.max(frame.clock,this.baseClock+this.age);
     const t=Math.min(1,this.age/this.span);
     for(const {next,x,y,dx,dy} of this.blends){next.x=x+dx*t;next.y=y+dy*t}
     const {p,arena}=frame;
