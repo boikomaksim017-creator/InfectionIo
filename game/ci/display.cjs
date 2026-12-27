@@ -8,6 +8,7 @@ module.exports=async function display(browser,base){
   const box=q=>p.locator(q).boundingBox();
   try{
     await p.goto(base);
+    assert.equal(await p.title(),'Infection.io • '+require('../package.json').version);
     await p.waitForSelector('#launch:enabled');
     await shot('phone-menu');
     await p.tap('#touchSettings summary');
@@ -26,7 +27,7 @@ module.exports=async function display(browser,base){
     assert.equal(await p.getAttribute('#expand','aria-pressed'),'true');
     await p.tap('#expand');
     await p.waitForFunction(()=>!document.fullscreenElement);
-    for(const [width,height] of [[320,568],[393,748],[430,932],[748,393],[850,360],[768,1024]]){
+    for(const [width,height] of [[320,568],[393,748],[430,932],[375,320],[568,320],[748,393],[850,360],[768,1024]]){
       await p.setViewportSize({width,height});
       await p.waitForTimeout(170);
       const [field,left,right,swap,menu,button]=await Promise.all(

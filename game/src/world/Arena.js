@@ -37,9 +37,12 @@ export class Arena {
     return best;
   }
   trace(a,dx,dy,limit,pad=0,passId=null){
+    return Arena.traceWalls(this.walls,a,dx,dy,limit,pad,passId);
+  }
+  static traceWalls(walls,a,dx,dy,limit,pad=0,passId=null){
     const ix=1/(dx||1e-10),iy=1/(dy||1e-10);
     let wall=null;
-    for(const b of this.walls){
+    for(const b of walls){
       if(b.id===passId&&b.t==='barricade')continue;
       const tx=(b.x-a.x)*ix,rx=(b.w+pad)*Math.abs(ix);
       if(tx-rx>limit||tx+rx<0)continue;

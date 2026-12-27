@@ -1,3 +1,4 @@
+import { Arena } from '../world/Arena.js';
 import { guns } from '../config/weapons.js';
 import { SCREEN } from '../config/rules.js';
 import { $ } from '../editor/Palette.js';
@@ -170,12 +171,7 @@ export function assistedTarget(p,view,foes,gun,walls,cover){
     if(z.hp<=0||z.x<view.x||z.x>view.x+view.w||z.y<view.y||z.y>view.y+view.h)continue;
     const dx=z.x-p.x,dy=z.y-p.y,d=Math.hypot(dx,dy);
     if(d>best||d<=(gun.radius||0))continue;
-    const blocked=walls.some(w=>{
-      if(cover!=null&&w.id===cover&&gun.icon!=='saw')return false;
-      const tx=(w.x-p.x)/(dx||1e-10),rx=w.w/Math.abs(dx||1e-10);
-      const ty=(w.y-p.y)/(dy||1e-10),ry=w.h/Math.abs(dy||1e-10);
-      return Math.max(0,tx-rx,ty-ry)<=Math.min(1,tx+rx,ty+ry);
-    });
+    const blocked=Arena.traceWalls(walls,p,dx,dy,1,0,gun.icon==='saw'?null:cover).wall;
     if(!blocked){target=z;best=d}
   }
   return target;

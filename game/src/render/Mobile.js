@@ -32,7 +32,7 @@ export function fitCanvas(canvas,ratio){
 export function mobileHud(hud,layout,timer){
   const {c,g,ui,view}=hud,{p}=g,{session}=ui;
   const W=layout.width/layout.ui,H=layout.height/layout.ui;
-  const compact=W<580,ink='#151914',paper='#fffff8',sub='#42493f';
+  const compact=W<640,ink='#151914',paper='#fffff8',sub='#42493f';
   const label=(s,x,y,size,color=ink,align='center')=>hud.text(s,x,y,size,color,align);
   const badge=(x,y,w,h,fill=paper,r=8)=>hud.rect(x,y,w,h,r,fill,ink,2);
   const right=W-50/layout.ui,mid=(right+5)/2;
@@ -50,8 +50,8 @@ export function mobileHud(hud,layout,timer){
   c.fillStyle='#58b7ff';c.fillRect(32,bar-17,(hpWidth-54)*p.armor/GAME.armor,4);
   label(p.armor,hpWidth+1,bar-11,12);
   const gun=guns[g.activeGun],ammo=g.activeGun?p.ammo+' / '+gun.cap:'∞';
-  const gy=compact?bar+9:6,gx=compact?10:138;
-  if(compact)badge(gx,gy,107,35,'#fffff8ee');
+  const gy=compact?bar+9:6,gx=compact?10:128;
+  if(compact)badge(gx,gy,121,35,'#fffff8ee');
   hud.sprite(gun.icon,gx+20,gy+18,36);
   label(gun.short||gun.name,gx+40,gy+15,11,ink,'left');
   label(gun.spin&&p.spin>0&&p.spin<1?Math.round(p.spin*100)+'%':ammo,gx+40,gy+29,13,
@@ -60,7 +60,8 @@ export function mobileHud(hud,layout,timer){
   badge(mid-34,21,68,bar-27,g.resting?'#a7eaff':'#c3f539',6);
   label(timer(g.left),mid,bar-12,18);
   const ms=Math.round(session.rtt||0);
-  label('ОЧКИ  '+g.score,right-4,20,15,ink,'right');
+  const score=(session.remote?(ui.showBoard?'▴  ':'▾  '):'')+'ОЧКИ  '+g.score;
+  label(score,right-4,20,score.length>12?12:15,ink,'right');
   const status=session.remote?(session.publicMatch?
     g.players.filter(a=>!a.away).length+'/'+COOP.capacity:session.code)+'  ·  '+
     (session.failures?'Связь…':(session.channel?.ready?'WS ':'')+(ms||'…')+' мс'):

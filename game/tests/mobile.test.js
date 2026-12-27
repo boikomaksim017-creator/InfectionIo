@@ -32,13 +32,14 @@ test('retina resolution is capped and a temporarily hidden surface is safe',()=>
   assert.equal(fitCanvas(canvas,3),null);
 });
 test('optional aim respects cover, weapon range, explosion radius and the visible field',()=>{
-  const p={x:100,y:100},camera={x:0,y:0,w:300,h:500},wall={id:1,x:140,y:100,w:10,h:20};
+  const p={x:100,y:100},camera={x:0,y:0,w:300,h:500},wall={id:1,t:'barricade',x:140,y:100,w:10,h:20};
   const front={x:180,y:100,hp:10},side={x:100,y:245,hp:10};
   const targets=[front,side,{x:111,y:100,hp:0},{x:-1,y:100,hp:10}];
   const aim=(gun,cover=null)=>assistedTarget(p,camera,targets,gun,[wall],cover);
   assert.equal(aim({range:400}),side);
   assert.equal(aim({range:400},1),front);
   assert.equal(aim({range:400,icon:'saw'},1),side);
+  assert.equal(assistedTarget(p,camera,targets,{range:400},[{...wall,t:'home'}],1),side);
   assert.equal(aim({range:120}),null);
   assert.equal(aim({range:400,radius:180}),null);
 });

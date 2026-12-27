@@ -120,7 +120,10 @@ main:has(#touchControls:not([hidden])) #expand:active{background:#c9f642}
 @media (max-height:375px) and (orientation:landscape){
   #touchControls:not([hidden]){position:absolute;inset:auto 3.5% calc(8px + var(--bottom));border:0;background:none;padding:0}
   .padActions{display:flex;align-self:end}
-  .padActions button{padding:0 6px;font-size:12px}
+  .padActions button{min-width:0;padding:0 6px;font-size:12px}
+}
+@media (max-width:380px) and (orientation:landscape){
+  .padActions{display:grid;align-self:center;gap:6px}
 }
 @media (pointer:coarse){
   .keyHelp{display:none}

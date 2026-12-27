@@ -24,6 +24,10 @@ async function run(){
     await a.click('#coopOpen');
     assert(await a.isVisible('#offlineHelp'));
     await a.click('#couch');
+    await a.keyboard.press('f');
+    await a.waitForFunction(()=>!!document.fullscreenElement);
+    await a.click('#expand');
+    await a.waitForFunction(()=>!document.fullscreenElement);
     await a.keyboard.down('ArrowLeft');
     await a.waitForTimeout(300);
     await a.keyboard.up('ArrowLeft');

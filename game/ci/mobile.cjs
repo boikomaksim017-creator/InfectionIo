@@ -125,6 +125,19 @@ async function touchControls(browser,base,data){
     await expectInput('cancel stops fire',c=>!c.trigger);
     const left=await point('#movePad',3),right=await point('#firePad',4);
     await page.screenshot({path:'diagnostics/touch-portrait.png'});
+    await page.evaluate(()=>{
+      const draw=CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText=function(text,...args){
+        if(text==='ИГРОК')window.rankSeen=true;
+        return draw.call(this,text,...args);
+      };
+    });
+    await page.tap('#touchRank');
+    await page.waitForFunction(()=>window.rankSeen);
+    await page.tap('#touchRank');
+    await page.evaluate(()=>window.rankSeen=false);
+    await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(()=>window.rankSeen),false);
     await touch('touchStart',aim);
     await touch('touchMove',{...aim,y:24});
     await expectInput('drag outside canvas',c=>c.trigger&&c.angle<-.8);
