@@ -111,6 +111,7 @@ async function run(){
     await tab.close();
     await require('./mobile.cjs')(browser,base);
     await require('./display.cjs')(browser,base);
+    await require('./feedback.cjs')(browser,base,file);
     if(process.env.GITHUB_EVENT_NAME==='push'&&
         JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')).head_commit?.message?.includes('[check-live]')){
       await require('./mobile.cjs')(browser,'https://infection-io-coop.alikemeerkat256.chatgpt.site');
