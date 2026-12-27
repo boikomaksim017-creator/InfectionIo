@@ -1,3 +1,4 @@
+import { Feedback } from './Feedback.js';
 import { COOP } from '../config/coop.js';
 import { fitCanvas,mobileView,mobileHud } from './Mobile.js';
 import { Hud,tiers,daylight,timer } from './Hud.js';
@@ -12,6 +13,7 @@ export class Scene extends Hud {
   bind(game,ui){
     this.g=game;this.ui=ui;this.view=game.view;
     this.effects=new Effects(this,game);
+    this.feedback=new Feedback(this);
   }
   resize(frame=this.g){
     const canvas=this.c.canvas;
@@ -114,13 +116,12 @@ export class Scene extends Hud {
     const size=(def.size||92)*(z.windup?1+.045*Math.sin(this.g.clock*31):1);
     const bounce=z.windup?0:Math.abs(sway)*(z.type==='runner'?6:3);
     this.oval(z.x,z.y+size*.34,def.space*1.1,def.space*.28,'#17191424');
-    this.c.globalAlpha=z.hit>0?.48:1;
     const height=z.flight?Math.sin(Math.PI*z.flight/def.duration)*75:0;
     if(z.burn>0){
       for(let j=0;j<4;j++)this.oval(z.x-17+j*11,z.y-12+Math.sin(this.g.clock*20+j)*9,9,24,j%2?'#ff8b25':'#ffdf31');
     }
     if(z.type==='gold')this.glow(z.x,z.y,62,'#ffc500c0');
-    this.sprite(icon,z.x,z.y-bounce-3-height,size,flip,sway*.045);
+    this.feedback.enemy(z,icon,size,z.y-bounce-3-height,flip,sway*.045);
     this.c.globalAlpha=1;
     if((z.type==='tank'||z.type==='brute')&&z.hp<z.maxHp){
       this.rect(z.x-29,z.y-65,58,9,4,'#fff','#1b191e',2);
@@ -162,6 +163,11 @@ export class Scene extends Hud {
         if(icon==='bow'){
           this.rect(-23,-2,31,4,2,'#85eeae');this.c.rotate(Math.PI/4);this.rect(0,-6,10,10,1,'#329978');
         }else{
+          for(let j=1;j<=(this.ui.prefs.light?3:7);j++){
+            this.c.globalAlpha=.52-j*.06;
+            this.oval(-22-j*14,Math.sin(j*3+this.g.clock*12)*j,5+j*1.6,5+j,'#797563');
+          }
+          this.c.globalAlpha=1;
           this.oval(-23,0,21,6,'#ffb314');this.rect(-17,-6,30,12,5,'#546e39');this.oval(12,0,8,6,'#f3523e');
         }
         this.c.restore();continue;
@@ -171,7 +177,8 @@ export class Scene extends Hud {
       this.c.strokeStyle='#ff9f19';this.c.lineWidth=6;this.c.stroke();
       this.oval(g.x,g.y,10,10,'#161916');this.oval(g.x,g.y,6,6,'#ffd03c');
     }
-    for(const f of this.g.fx.concat(this.effects.parts)){
+    for(const f of this.g.fx){
+      this.c.globalAlpha=1;
       if(f.kind){this.specialFx(f);continue}
       const t=f.total-f.time,life=f.time/f.total;
       if(f.icon===45){
@@ -179,25 +186,17 @@ export class Scene extends Hud {
       }else if(f.ring){
         this.c.globalAlpha=life;this.c.strokeStyle='#bc2f1e';this.c.lineWidth=10*life;
         this.c.beginPath();this.c.arc(f.x,f.y,f.size*(1-life*.78),0,Math.PI*2);this.c.stroke();
-      }else if(f.part||f.casing){
-        const x=f.x+f.vx*t,y=f.y+f.vy*t+380*t*t;
-        this.c.save();this.c.globalAlpha=Math.min(1,life*2.7);
-        this.c.translate(x,y);this.c.rotate(f.angle+14*t);
-        if(f.casing)this.sprite(47,0,0,29);
-        else if(f.part===1){
-          this.oval(0,0,11,11,'#141810');this.oval(0,0,8,8,f.color);
-          this.oval(3,-2,2,2,'black');this.oval(7,-2,1.5,2,'black');
-        }else{
-          this.c.strokeStyle='#121412';this.c.lineWidth=4;this.c.lineCap='round';this.c.beginPath();
-          this.c.moveTo(-10,0);this.c.lineTo(1,-2);this.c.lineTo(11,2);this.c.stroke();
-        }
-        this.c.restore();
       }else if(f.icon){
         this.c.globalAlpha=Math.min(1,life*1.6);
         this.sprite(f.icon,f.x,f.y,f.size*(1.2-.5*life));
       }else{
-        this.c.globalAlpha=life;this.c.strokeStyle=f.sniper?'#a346e3':'#ffa60c';this.c.lineWidth=f.sniper?5:3;
-        this.c.beginPath();this.c.moveTo(f.x,f.y);this.c.lineTo(f.x+f.dx,f.y+f.dy);this.c.stroke();
+        const c=this.c,len=Math.hypot(f.dx,f.dy);
+        if(len<12)continue;
+        const start=Math.min(.92,Math.max(28/len,(1-life)*.42));
+        c.save();c.lineCap='round';c.globalAlpha=Math.min(1,life*1.45);
+        c.beginPath();c.moveTo(f.x+f.dx*start,f.y+f.dy*start);c.lineTo(f.x+f.dx,f.y+f.dy);
+        c.strokeStyle=f.sniper?'#9442dd':'#e47a12';c.lineWidth=f.sniper?8:4;c.stroke();
+        c.strokeStyle=f.sniper?'#fceaff':'#fff89c';c.lineWidth=f.sniper?3:2;c.stroke();c.restore();
       }
     }
     this.c.globalAlpha=1;
@@ -214,15 +213,17 @@ export class Scene extends Hud {
     }
     this.oval(p.x,p.y+35,29,9,color);this.oval(p.x,p.y+35,24,6,'white');
     this.c.globalAlpha=p.hurt>0?.55:1;
-    this.sprite(p.walk?1:0,p.x+(flip?-22:22),p.y-5+(p.walk?Math.sin(this.g.clock*21)*3:0),106,flip);
-    const gun=guns[active],kick=p.kick,side=flip?-1:1;
+    const gun=guns[active],kick=this.feedback.kick(p),side=flip?-1:1;
+    const dx=Math.cos(a),dy=Math.sin(a);
+    this.sprite(p.walk?1:0,p.x+(flip?-22:22)-dx*kick*.24,p.y-5-dy*kick*.22+(p.walk?Math.sin(this.g.clock*21)*3:0),106,flip,-side*kick*.005);
+    this.c.save();this.c.lineWidth=3.5;this.c.strokeStyle='#151914';this.c.lineCap='round';
+    this.c.beginPath();this.c.moveTo(p.x,p.y-4);
+    this.c.lineTo(p.x+dx*6-dy*7-dx*kick*.55,p.y+6+dy*6);
+    this.c.lineTo(p.x+dx*(17-kick),p.y+dy*(17-kick)+2);this.c.stroke();this.c.restore();
     const reach=(active?gun.spin?30:23:20)-kick;
     this.sprite(gun.icon,p.x+Math.cos(a)*reach,p.y+Math.sin(a)*reach,
       active?gun.spin||typeof gun.icon==='string'?91:74:49,flip,a+(flip?-Math.PI:0)-side*kick*.014);
-    if(local&&this.ui.session?.motion?.flash>0){
-      const reach=active?55:36;
-      this.sprite(44,p.x+Math.cos(a)*reach,p.y+Math.sin(a)*reach,active?46:30);
-    }
+    this.feedback.muzzle(p,a);
     if(gun.spin&&p.spin>0){
       // Barrel tips turn around the muzzle as the motor comes up to speed.
       this.c.save();this.c.translate(p.x+Math.cos(a)*reach,p.y+Math.sin(a)*reach);
@@ -246,9 +247,10 @@ export class Scene extends Hud {
     const c=this.c,top=this.mobile?0:SCREEN.top;
     c.save();
     if(this.mobile)c.scale(c.canvas.width/this.view.w,c.canvas.height/this.view.h);
-    c.save();c.translate(-this.view.x,top-this.view.y);if(this.g.flash>0)this.c.translate(Math.sin(this.g.clock*120)*5,Math.cos(this.g.clock*115)*4);
+    c.save();c.translate(-this.view.x,top-this.view.y);this.feedback.camera();
     this.street();
     this.lightCity();
+    this.effects.drawParts();
     for(const a of this.g.drums)if(a.live&&this.inView(a.x,a.y))this.sprite(36,a.x,a.y,a.fuse?96:78);
     for(const a of this.g.supplies)if(a.cool<=0&&this.inView(a.x,a.y))this.sprite(catalog[a.kind].icon,a.x,a.y,catalog[a.kind].size);
     this.drawCargo();
@@ -266,6 +268,10 @@ export class Scene extends Hud {
     for(const z of this.g.foes)if(this.inView(z.x,z.y))this.drawEnemy(z);
     for(const p of this.g.players)if(p.hp&&this.inView(p.x,p.y))this.drawPlayer(p);
     this.drawEffects();this.effects.drawSpray();this.effects.drawRewards();
+    if(this.ui.controls?.hideCursor&&this.feedback.target){
+      const {x,y}=this.feedback.target;
+      this.feedback.marker(x,y);
+    }
     const item=this.g.nearItem;
     if(item&&!this.ui.mouse.down&&!this.g.foes.some(z=>z.windup&&dist(this.g.p,z)<200))this.showItem(item);
     this.c.restore();
@@ -282,6 +288,7 @@ export class Scene extends Hud {
         this.c.arc(this.ui.mouse.x,this.ui.mouse.y,18,-Math.PI/2,this.g.p.spin*2*Math.PI-Math.PI/2);this.c.stroke();
       }
       this.c.lineWidth=2;this.c.strokeStyle='#111';this.c.beginPath();this.c.arc(this.ui.mouse.x,this.ui.mouse.y,10,0,7);this.c.stroke();this.oval(this.ui.mouse.x,this.ui.mouse.y,3,3,'#f33');
+      this.feedback.marker(this.ui.mouse.x,this.ui.mouse.y);
       c.restore();
     }
   }

@@ -26,21 +26,22 @@ export class Combat {
     loot.splice(loot.indexOf(item),1);
     if(old.gun)loot.push(old);
   }
-  hurt(n,p=this.g.p){
+  hurt(n,p=this.g.p,cause='contact',source=null){
     if(!p.hp||p.hurt>0)return;
-    const shield=Math.min(p.armor,n);
+    const shield=Math.min(p.armor,n),loss=Math.min(p.hp,n-shield);
+    const dir=source?(cause==='acid'?Math.atan2(source.dy,source.dx):
+      Math.atan2(p.y-source.y,p.x-source.x)):0;
     p.armor-=shield;
     p.hp=Math.max(0,p.hp-(n-shield));
     p.hurt=GAME.immunity;p.shieldHit=shield>0;
     if(!p.hp)p.respawn=COOP.respawn;
-    this.g.sound('hurt',p);
+    this.g.emit('wound',{x:p.x,y:p.y,serial:p.serial,loss,shield,cause,dir,dead:!p.hp});
   }
   hit(z,damage,dx=1,dy=0,force=GAME.knockback,explosive=false,extra=0,owner=this.owner){
     if(z.hp<=0)return false;
     const g=this.g;
     z.hp-=damage;z.hit=.1;
-    g.emit('blood',{x:z.x,y:z.y,type:z.type,dx,dy,lethal:z.hp<=0,explosive});
-    g.sound(z.hp<=0?'splat':'hit',z);
+    g.emit('blood',{x:z.x,y:z.y,type:z.type,id:z.id,owner,dx,dy,lethal:z.hp<=0,explosive,scatter:this.scatter||undefined});
     if(z.hp>0){
       if(!z.windup&&!z.flight&&z!==g.boss){
         const speed=force*(z.type==='tank'?AI.tankResistance:1);
@@ -70,7 +71,7 @@ export class Combat {
     g.effect(45,origin,radius*2.15,.46);
     if(dist(g.p,origin)<COMBAT.shakeRange)g.flash=COMBAT.shakeDuration;
     g.horde.noise(origin,COMBAT.noiseRadius);
-    for(const p of g.players)if(dist(p,origin)<radius&&(origin.type!=='bomber'||g.arena.clear(origin,p)))this.hurt(GAME.blastDamage,p);
+    for(const p of g.players)if(dist(p,origin)<radius&&(origin.type!=='bomber'||g.arena.clear(origin,p)))this.hurt(GAME.blastDamage,p,'blast',origin);
     for(const z of g.foes){
       const d=dist(z,origin);
       if(d>=radius||z.hp<=0)continue;
@@ -161,9 +162,9 @@ export class Combat {
     fx.push({kind:'arc',points,time:.19,total:.19});
   }
   fire(angle,distance,p=this.g.p){
-    this.owner=p.serial;
+    this.owner=p.serial;this.scatter=!!guns[this.active(p)].pellets;
     try{return this.shoot(angle,distance,p)}
-    finally{this.owner=undefined}
+    finally{this.owner=undefined;this.scatter=false}
   }
   shoot(angle,distance,p){
     const g=this.g,type=this.active(p),gun=guns[type],dx=Math.cos(angle),dy=Math.sin(angle);
@@ -171,7 +172,8 @@ export class Combat {
     p.kick=gun.kick;p.lastShot=type;
     if(gun.mobility)p.slow=Math.min(COMBAT.slowLimit,gun.delay+COMBAT.slowTail);
     if(type)p.ammo--;
-    g.sound(type,p);g.horde.noise(p,gun.noise);
+    g.emit('sound',{key:type,x:p.x,y:p.y,angle,owner:p.serial,spin:p.spin});
+    g.horde.noise(p,gun.noise);
     if(gun.cone)return this.sweep(gun,angle,p);
     if(gun.links)return this.arc(gun,dx,dy,p);
     if(gun.offset)p.hand=-(p.hand||1);
@@ -187,12 +189,6 @@ export class Combat {
       const offset=gun.spread?(g.random()*2-1)*gun.spread:0;
       for(let i=-half;i<=half;i++)this.bullet(gun,angle+offset+i*GAME.pelletSpread,origin);
     }
-    if(gun.icon==='bow')return;
-    const muzzle=!type?36:gun.spin?66:55;
-    g.effect(44,{x:origin.x+dx*muzzle,y:origin.y+dy*muzzle},type?46:30,.066);
-    const side=dx<0?-1:1;
-    g.fx.push({casing:true,x:p.x+dx*15,y:p.y+dy*15,vx:-dy*side*135-dx*76,
-      vy:dx*side*85-dy*80-180,angle:g.clock*13,time:.49,total:.49});
   }
   projectile(b,dt){
     const gun=guns[b.type],speed=gun.pierce?GAME.boltSpeed:gun.icon==='rocket'?GAME.rocketSpeed:GAME.projectileSpeed;

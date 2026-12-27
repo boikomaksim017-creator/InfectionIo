@@ -6,10 +6,10 @@ const shotVoices=[
  [.17,80,.51,.08],[.1,126,.23,.55],[.13,368,.28,.41],
  [.27,650,.26,.4],[.16,245,.56,.47],[.46,88,.78,.61]
 ];
-function makeSound(key){
+export function makeSound(audioCtx,key){
  const rate=24000,rnd=variation(10009+String(key).charCodeAt(0)*31);
  const shot=shotVoices[key],boom=key==='boom',wet=key==='splat'||key==='hit';
- const duration=shot?shot[0]:boom?.77:key==='splat'?.23:.14;
+ const duration=shot?shot[0]:boom?.77:key==='splat'||key==='streak'?.23:.14;
  const buffer=audioCtx.createBuffer(1,Math.ceil(rate*duration),rate);
  const samples=buffer.getChannelData(0);
  let low=0,mid=0,phase=0;
@@ -21,13 +21,24 @@ function makeSound(key){
      phase+=6.283*shot[1]*(.47+1.6*Math.exp(-t*58))/rate;
      v=shot[3]*Math.sin(phase)*Math.exp(-u*8)+shot[2]*(
        n*Math.exp(-t*150)+(mid*1.35+low*1.6)*Math.exp(-u*5.8));
+     const tail=Math.max(0,t-.021);
+     v+=shot[3]*(.55*Math.sin(phase*.51)*Math.exp(-u*5)+
+       (t>.021?.45*mid*Math.exp(-tail*42):0));
+     if(key===11)v+=.28*Math.sin(phase*3.1+n*.45)*Math.exp(-u*4);
+   }else if(key==='brass'||key==='shield'){
+     const pitch=key==='shield'?922:3550;
+     v=(.24*Math.sin(t*6.283*pitch)+.12*Math.sin(t*6.283*pitch*1.41)+.13*n)*Math.exp(-u*5);
+   }else if(key==='streak'){
+     v=(.39*Math.sin(6.283*(480*t+1700*t*t))+.23*mid)*Math.exp(-u*3.7);
    }else if(boom){
      phase+=6.283*(43+112*Math.exp(-t*21))/rate;
      v=(.9*Math.sin(phase)+2.5*low)*Math.exp(-u*4.2)+mid*Math.exp(-u*10)+n*.53*Math.exp(-t*57);
    }else if(wet){
-     phase+=6.283*(240+550*Math.exp(-u*17)+130*Math.sin(24*u))/rate;
+     phase+=6.283*((key==='splat'?148:400)+550*Math.exp(-u*17)+130*Math.sin(24*u))/rate;
      const squish=.53+.47*Math.cos(49*u+2*Math.sin(20*u));
      v=((mid-low)*.89*squish+.22*Math.sin(phase)*squish+low)*Math.exp(-3.9*u);
+     if(key==='splat')v+=.52*low*Math.exp(-u*3)+.29*Math.sin(phase*.42)*Math.exp(-u*5);
+     else v+=.3*n*Math.exp(-u*35);
    }else{
      phase+=6.283*(75+184*Math.exp(-u*9))/rate;
      v=(Math.sin(phase)*.64+low)*Math.exp(-5*u);
@@ -63,20 +74,21 @@ export class Sound {
     if(this.soundBus)this.soundBus.gain.setTargetAtTime(this.muted?0:.54,this.audioCtx.currentTime,.009);
 
   }
-  soundAt(key,where,p){
+  soundAt(key,where,p,delay=0){
     if(!this.soundBus||this.muted)return;
     const distance=dist(where,p);
     if(distance>1250)return;
-    const now=this.audioCtx.currentTime,gate=typeof key==='number'?.023:key==='boom'?.07:.048;
-    if(now-(this.soundStamp.get(key)??-1)<gate)return;
-    this.soundStamp.set(key,now);
+    const now=this.audioCtx.currentTime,gate=typeof key==='number'?.023:key==='brass'?.09:key==='boom'?.07:.048;
+    const nearby=distance<80,stamp=String(key)+(nearby?'+':'-');
+    if(now-(this.soundStamp.get(stamp)??-1)<gate)return;
+    this.soundStamp.set(stamp,now);
     try{
-      if(!this.soundBank.has(key))this.soundBank.set(key,makeSound(key));
+      if(!this.soundBank.has(key))this.soundBank.set(key,makeSound(this.audioCtx,key));
       const src=this.audioCtx.createBufferSource(),gain=this.audioCtx.createGain();
       src.buffer=this.soundBank.get(key);
       src.playbackRate.value=.965+.07*(.5+.5*Math.sin(now*71));
-      gain.gain.value=(1-distance/1450)*(key==='boom'?.9:key==='splat'?1.18:.82);
-      src.connect(gain);gain.connect(this.soundBus);src.start();
+      gain.gain.value=(1-distance/1450)**2*(key==='boom'?.9:key==='splat'?1.18:.82);
+      src.connect(gain);gain.connect(this.soundBus);src.start(now+delay);
     }catch{} // A missing audio output must not interrupt a wave.
   }
 }

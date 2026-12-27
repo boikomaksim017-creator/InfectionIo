@@ -1,3 +1,4 @@
+import { Preferences } from './Preferences.js';
 import { Display } from './Display.js';
 import { Controls } from './Controls.js';
 import { Lobby } from './Lobby.js';
@@ -25,6 +26,7 @@ export class GameApp {
     this.waveNames=Array.from($('#startWave').options,o=>o.textContent);
     try{this.best=Number(localStorage.infectionBest)||0}catch{}
     try{$('#nickname').value=localStorage.getItem('infectionName')||''}catch{}
+    this.prefs=new Preferences();
     this.controls=new Controls(this);
     this.display=new Display(this);
     this.lobby=new Lobby(this);
@@ -151,10 +153,10 @@ export class GameApp {
         $('#result').textContent=reason;
         requestAnimationFrame(t=>this.frame(t));return;
       }
-      const listener=this.scene.g.p;
+      this.prefs.sample(dt);
       this.session.advance(dt,()=>this.readInput(),(events,clock)=>{
         this.scene.effects.step(events,clock);
-        for(const e of events)if(e.kind==='sound')this.audio.soundAt(e.key,e,listener);
+        this.scene.feedback.step(events,this.session.frame(),this.session.motion?.shot);
       });
       const g=this.session.frame();
       if(!this.practice&&g.score>this.best){

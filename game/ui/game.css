@@ -69,7 +69,15 @@ button,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent
 .gameTools #sound,#fullMenu{display:block;margin:0;font:inherit;font-size:.81em;padding:.5em 1em;
   background:#f3f5ea;border:2px solid;box-shadow:none;border-radius:20px}
 .gameTools button:hover{background:#d7f58c}
-#expand,#touchRank,.touchHelp,#touchSettings{display:none}
+#expand,#touchRank,.touchHelp,.touchOption{display:none}
+#touchSettings{font-size:.92em;margin-top:.7em}
+#touchSettings summary{cursor:pointer;color:#395041}
+#touchSettings>div{display:flex;justify-content:center;gap:1em;font-size:.86em;margin-top:.6em}
+#touchSettings label{cursor:pointer}
+#touchSettings input{accent-color:#45620e;vertical-align:middle}
+@media (pointer:fine){
+  section:has(#touchSettings[open]){overflow:auto;place-content:safe center}
+}
 main:has(>section[hidden]):has(#editor[hidden]):has(#coop[hidden]) #expand{
   display:grid;place-items:center;position:absolute;top:calc(50% - 22px);right:6px;z-index:2;
   width:44px;height:44px;border:0;padding:0;box-shadow:none;border-radius:12px;background:#fffef9ca;transform:none}
@@ -133,6 +141,7 @@ main:has(#touchControls:not([hidden])) #expand:active{background:#c9f642}
 }
 @media (pointer:coarse){
   .keyHelp{display:none}
+  .touchOption{display:block}
   .touchHelp{display:block;margin:.5em 0}
   #touchSettings{display:block;text-align:center;margin-top:.85em}
   #touchSettings summary{cursor:pointer;font-size:.95em;color:#364636}

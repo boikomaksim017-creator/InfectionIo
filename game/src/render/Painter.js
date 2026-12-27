@@ -10,12 +10,12 @@ export class Painter {
     this.view={x:0,y:0,w:canvas.width,h:canvas.height};
   }
   inView(x,y,r){return visible(this.view,x,y,r)}
-  sprite(i,x,y,s,flip=false,angle=0){
-    this.c.save();this.c.translate(x,y);this.c.rotate(angle);if(flip)this.c.scale(-1,1);
+  sprite(i,x,y,s,flip=false,angle=0,ctx=this.c){
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);if(flip)ctx.scale(-1,1);
     if(typeof i==='string'){
-      this.c.scale(s/100,s/100);vector(this.c,i);this.c.restore();return;
+      ctx.scale(s/100,s/100);vector(ctx,i);ctx.restore();return;
     }
-    this.c.drawImage(this.sheet,i%8*256,Math.floor(i/8)*256,256,256,-s/2,-s/2,s,s);this.c.restore();
+    ctx.drawImage(this.sheet,i%8*256,Math.floor(i/8)*256,256,256,-s/2,-s/2,s,s);ctx.restore();
   }
   text(str,x,y,size,color='#151716',align='center'){
     this.c.textAlign=align;this.c.font='italic 900 '+size+'px Arial';this.c.fillStyle=color;this.c.fillText(str,x,y);

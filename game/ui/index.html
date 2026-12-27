@@ -37,9 +37,12 @@
 <option value="10">Волна 10 · Босс</option>
 </select><span id="rules">Старт со второй волны и дальше — тренировка без рекорда</span></div>
 <button id="launch" disabled>Загрузка…</button><button id="coopOpen">Кооператив</button><button id="editMap" disabled>Редактор карт</button><button id="mainMenu" hidden>В меню</button><div class="gameTools"><button id="sound" title="Включить или выключить звук (M)">Звук вкл.</button><button type="button" id="fullMenu">На весь экран</button></div>
-<details id="touchSettings"><summary>Управление</summary>
-  <div><label>Размер стиков <select id="padSize"><option value="small">Меньше</option><option value="medium" selected>Обычный</option><option value="large">Больше</option></select></label>
-  <label><input id="assist" type="checkbox"> Автоприцел в направлении стика</label></div>
+<details id="touchSettings"><summary>Управление и эффекты</summary>
+  <div><label class="touchOption">Размер стиков <select id="padSize"><option value="small">Меньше</option><option value="medium" selected>Обычный</option><option value="large">Больше</option></select></label>
+  <label class="touchOption"><input id="assist" type="checkbox"> Автоприцел в направлении стика</label>
+  <label><input id="shake" type="checkbox"> Тряска камеры</label>
+  <label id="hapticRow"><input id="vibration" type="checkbox"> Вибрация при стрельбе</label>
+  <label><input id="reduced" type="checkbox"> Меньше частиц</label></div>
 </details></article></section>
 <div id="coop" hidden><article>
   <small>INFECTION.IO　 /　 КОМАНДА</small>

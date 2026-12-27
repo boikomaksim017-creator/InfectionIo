@@ -60,6 +60,7 @@ export class Motion {
     view.y=clamp(p.y-view.h/2,-52,arena.height-view.h+52);
   }
   step(seconds,raw,seq){
+    this.shot=null;
     const frame=this.frame;
     if(!frame||frame.over)return;
     const dt=Math.max(0,Math.min(seconds,.05,NET.predictMs/1000-this.age));
@@ -81,7 +82,9 @@ export class Motion {
     this.flash=Math.max(0,this.flash-dt);
     this.cooldown=Math.max(0,this.cooldown-dt);
     const gun=guns[frame.activeGun];
-    if(raw.trigger&&!this.cooldown&&!gun.cone&&!gun.spin&&gun.icon!=='bow'){
+    if(this.weapon!==frame.activeGun){this.weapon=frame.activeGun;this.cooldown=Math.max(0,p.wait||0)}
+    if(raw.trigger&&!this.cooldown&&(!gun.spin||p.spin>=.99)){
+      this.shot={key:frame.activeGun,angle:raw.angle,x:p.x,y:p.y,owner:p.serial,spin:p.spin};
       this.flash=.046;
       this.cooldown=gun.delay;
     }
