@@ -85,7 +85,8 @@ export class Controls {
     }
     if(this.shot?.id===id){
       const {app}=this;
-      this.shot=null;this.centerFire=false;
+      if(this.shot.el===this.fire)this.setFiring(false);
+      this.shot=null;
       app.mouse.down=false;
       if(cancel){
         app.tap=false;
@@ -94,6 +95,14 @@ export class Controls {
       this.hideCursor=this.touch;
       $('#fireKnob').style.transform='';
     }
+  }
+  setFiring(active){
+    const {app}=this;
+    if(this.firing===active)return;
+    this.firing=app.mouse.down=active;
+    this.fire.setAttribute?.('data-firing',String(active));
+    // A stick is continuous input. Never enqueue a tap or leave a pending shot on return.
+    if(!active)app.session?.cancelFire?.();
   }
   aim(e){
     const b=this.app.canvas.getBoundingClientRect();
@@ -109,9 +118,9 @@ export class Controls {
   project(p,view){
     if(this.direction===null)return;
     const mouse=this.app.mouse;
-    if(this.assist&&this.centerFire){
+    if(this.assist&&this.shot?.el===this.fire){
       const game=this.app.scene.g;
-      const target=assistedTarget(p,view,game.foes,guns[game.activeGun],game.arena.walls,game.coverId);
+      const target=assistedTarget(p,view,game.foes,guns[game.activeGun],game.arena.walls,game.coverId,this.direction);
       if(target){
         mouse.x=target.x-view.x;mouse.y=target.y-view.y+SCREEN.top;
         return;
@@ -133,10 +142,12 @@ export class Controls {
       this.dx=length<range*.16?0:dx;
       this.dy=length<range*.16?0:dy;
     }else{
-      this.centerFire=length<=range*.25;
+      // A touch on the rim is still a tap. Require a deliberate drag and full travel.
+      const shot=this.shot;
+      if(Math.hypot(e.clientX-shot.startX,e.clientY-shot.startY)>=6)shot.dragged=true;
+      this.setFiring(!!shot.dragged&&length>=range);
       if(length>range*.16)this.direction=Math.atan2(y,x);
-      else if(this.direction===null)this.direction=this.app.scene.angleToCursor();
-      this.hideCursor=false;
+      this.hideCursor=length<=range*.16;
     }
   }
   bind(el,kind){
@@ -149,9 +160,9 @@ export class Controls {
       this.syncSize();
       if(this[slot])return;
       try{el.setPointerCapture(e.pointerId)}catch{return}
-      this[slot]={id:e.pointerId,el};
+      this[slot]={id:e.pointerId,el,startX:e.clientX,startY:e.clientY};
       this.drag(e,kind,el);
-      if(kind!=='move')app.mouse.down=app.tap=true;
+      if(kind==='aim')app.mouse.down=app.tap=true;
     };
     el.onpointermove=e=>{
       if(app.mode!=='play')return;
@@ -165,12 +176,13 @@ export class Controls {
 }
 
 // Aim assistance is optional and only selects an angle. Server collision and damage stay unchanged.
-export function assistedTarget(p,view,foes,gun,walls,cover){
+export function assistedTarget(p,view,foes,gun,walls,cover,direction=null){
   let target=null,best=gun.range;
   for(const z of foes){
     if(z.hp<=0||z.x<view.x||z.x>view.x+view.w||z.y<view.y||z.y>view.y+view.h)continue;
     const dx=z.x-p.x,dy=z.y-p.y,d=Math.hypot(dx,dy);
     if(d>best||d<=(gun.radius||0))continue;
+    if(direction!==null&&Math.cos(Math.atan2(dy,dx)-direction)<Math.cos(Math.PI/12))continue;
     const blocked=Arena.traceWalls(walls,p,dx,dy,1,0,gun.icon==='saw'?null:cover).wall;
     if(!blocked){target=z;best=d}
   }

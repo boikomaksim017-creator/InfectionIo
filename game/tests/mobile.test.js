@@ -37,6 +37,8 @@ test('optional aim respects cover, weapon range, explosion radius and the visibl
   const targets=[front,side,{x:111,y:100,hp:0},{x:-1,y:100,hp:10}];
   const aim=(gun,cover=null)=>assistedTarget(p,camera,targets,gun,[wall],cover);
   assert.equal(aim({range:400}),side);
+  assert.equal(assistedTarget(p,camera,targets,{range:400},[],null,Math.PI/2),side);
+  assert.equal(assistedTarget(p,camera,targets,{range:400},[],null,Math.PI),null);
   assert.equal(aim({range:400},1),front);
   assert.equal(aim({range:400,icon:'saw'},1),side);
   assert.equal(assistedTarget(p,camera,targets,{range:400},[{...wall,t:'home'}],1),side);

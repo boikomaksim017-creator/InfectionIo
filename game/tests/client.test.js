@@ -71,7 +71,9 @@ test('movement and aim release independently, cancel loses queued shots and a ne
   assert.equal(app.mouse.down,true);
   window.onpointercancel(event(2,90,50));
   assert(!app.tap&&!app.mouse.down);
-  ui.fire.onpointerdown(event(4,50,10));
+  ui.fire.onpointerdown(event(4,50,50));
+  assert(!app.mouse.down&&!app.tap);
+  ui.fire.onpointermove(event(4,50,10));
   ui.project({x:200,y:200},{x:0,y:0});
   assert.equal(app.mouse.y,90);
   assert(app.mouse.down);
@@ -103,7 +105,8 @@ test('resizing releases capture and queued input, duplicate notifications preser
   controls.show();
   const down=pointerId=>({pointerId,pointerType:'touch',clientX:60,clientY:120,button:0,preventDefault(){}});
   controls.move.onpointerdown(down(1));
-  controls.fire.onpointerdown(down(2));
+  controls.fire.onpointerdown({...down(2),clientX:200});
+  controls.fire.onpointermove({...down(2),buttons:1});
   assert(controls.dx<0&&app.mouse.down);
   window.visualViewport.height=600;
   visual();
@@ -122,4 +125,41 @@ test('resizing releases capture and queued input, duplicate notifications preser
   assert.equal(clears,3);
   app.mode='editor';width=440;observe();
   assert.equal(clears,3);
+});
+
+test('right stick requires full travel after a drag, even with aim assist',()=>{
+  const el=()=>({style:{},setPointerCapture(){},getBoundingClientRect:()=>({width:200,height:200,left:0,top:0})});
+  const nodes=new Map();
+  globalThis.window={};
+  globalThis.document={querySelector(q){if(!nodes.has(q))nodes.set(q,el());return nodes.get(q)}};
+  let pending=false;
+  const app={mode:'play',canvas:el(),mouse:{down:false},session:{cancelFire(){pending=false}}};
+  const ui=new Controls(app);
+  const event=(x,y=0)=>({clientX:100+x,clientY:100+y,pointerId:1,button:0,buttons:1,pointerType:'touch',preventDefault(){}});
+  for(const assist of [false,true]){
+    ui.assist=assist;
+    for(const x of [0,59,60,85]){
+      ui.fire.onpointerdown(event(x));
+      ui.fire.onpointermove(event(x+1));
+      assert(!app.mouse.down&&!app.tap);
+      window.onpointerup(event(x+1));
+      assert(!app.mouse.down&&!app.tap);
+    }
+    ui.fire.onpointerdown(event(0));
+    ui.fire.onpointermove(event(0,59));
+    assert.equal(ui.direction,Math.PI/2);
+    assert(!app.mouse.down&&!app.tap);
+    ui.fire.onpointermove(event(0,60));
+    assert(app.mouse.down&&!app.tap);
+    pending=true;
+    ui.fire.onpointermove(event(0,59));
+    assert(!app.mouse.down&&!app.tap&&!pending);
+    ui.fire.onpointermove(event(36,-48));
+    assert(app.mouse.down);
+    ui.fire.onpointermove(event(180,0));
+    assert(app.mouse.down);
+    pending=true;
+    window.onpointerup(event(180));
+    assert(!app.mouse.down&&!app.tap&&!pending);
+  }
 });

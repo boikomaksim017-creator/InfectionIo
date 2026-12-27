@@ -37,6 +37,9 @@ module.exports=async function display(browser,base){
         assert(b.x>=0&&b.y>=0&&b.x+b.width<=width+1&&b.y+b.height<=height+1);
       }
       assert(left.x+left.width<=swap.x&&menu.x+menu.width<=right.x);
+      assert(Math.abs(left.width-left.height)<1&&Math.abs(right.width-right.height)<1);
+      if(width===393)assert(left.width>145&&right.width>145);
+      if(width===748)assert(left.width>160&&right.width>160);
       if(height>width)assert(left.y>=field.y+field.height);
       assert(button.y<55&&button.x>width-68);
       console.log('DISPLAY '+width+'x'+height+' field='+Math.round(field.height)+' stick='+Math.round(left.width));
