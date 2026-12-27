@@ -9,6 +9,7 @@ module.exports=async function checkSocket(browser,url){
        m.ws>0&&m.up>0&&m.down>0&&m.decode>=0&&m.jitter>=0&&m.draw>=0&&m.server>=0)
       measured.add(i);
   }
+  const packed=[0,0],packedBytes=[0,0];
   const reports=[new Set(),new Set()];
   let initialRoster,restored=false,reconnectedFrames=0,cut=false,httpReplies=0;
   try{
@@ -41,6 +42,11 @@ module.exports=async function checkSocket(browser,url){
         socket.on('framereceived',({payload})=>{
           const msg=JSON.parse(String(payload)),packet=msg.packet||msg.changes;
           if(!packet)return;
+          if(Array.isArray(msg.horde)){
+            packed[i]++;
+            packedBytes[i]+=Buffer.byteLength(payload);
+            if(msg.changes?.foes)errors.push('duplicate foe payload');
+          }
           for(const e of packet.events||[]){
             if(e.kind==='sound'&&typeof e.key==='number'&&Number.isInteger(e.owner)&&Number.isFinite(e.angle)){
               reports[i].add(e.owner+'/'+e.tick);
@@ -94,6 +100,8 @@ module.exports=async function checkSocket(browser,url){
     for(let n=0;n<40&&measured.size<2;n++)await a.waitForTimeout(100);
     assert.equal(measured.size,2,'missing per-player performance window on wave 7');
     console.log('PERF live wave 7 samples from both players before exit');
+    assert(packed.every(n=>n>4),'no compact horde stream');
+    console.log('LIVE packed updates='+packed+' average bytes='+packed.map((n,i)=>Math.round(packedBytes[i]/n)));
     const ids=[];
     for(const page of pages){
       await page.keyboard.press('Escape');
