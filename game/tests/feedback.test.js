@@ -138,3 +138,14 @@ test('actual enemy attacks and barrels tag player wounds at their source',()=>{
     assert.equal(hit.loss,100-p.hp);
   }
 });
+test('ordinary and shotgun impacts remain identical after a JSON checkpoint',()=>{
+  const {g}=setup();
+  for(const scatter of [false,true]){
+    const z=g.horde.create('normal',g.p.x+30,g.p.y);
+    g.combat.scatter=scatter;
+    g.combat.hit(z,1,1,0,1,false,0,g.p.serial);
+    const hit=g.events.filter(e=>e.kind==='blood').at(-1);
+    assert.equal(!!hit.scatter,scatter);
+    assert.deepEqual(JSON.parse(JSON.stringify(hit)),hit);
+  }
+});

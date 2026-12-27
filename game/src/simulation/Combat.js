@@ -41,7 +41,11 @@ export class Combat {
     if(z.hp<=0)return false;
     const g=this.g;
     z.hp-=damage;z.hit=.1;
-    g.emit('blood',{x:z.x,y:z.y,type:z.type,id:z.id,owner,dx,dy,lethal:z.hp<=0,explosive,scatter:this.scatter||undefined});
+    // Match the JSON checkpoint even when a hit has no scatter or owner.
+    const impact={x:z.x,y:z.y,type:z.type,id:z.id,dx,dy,lethal:z.hp<=0,explosive};
+    if(owner!==undefined)impact.owner=owner;
+    if(this.scatter)impact.scatter=true;
+    g.emit('blood',impact);
     if(z.hp>0){
       if(!z.windup&&!z.flight&&z!==g.boss){
         const speed=force*(z.type==='tank'?AI.tankResistance:1);
