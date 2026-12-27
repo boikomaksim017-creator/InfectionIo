@@ -10,6 +10,10 @@ const event=process.env.GITHUB_ACTIONS&&process.env.GITHUB_EVENT_NAME==='push'&&
 if(event?.head_commit?.message?.includes('[check-live]')){
   test('published Sites Worker: two real clients, input acknowledgements and latency',async()=>{
     const origin='https://infection-io-coop.alikemeerkat256.chatgpt.site';
+    const page=await fetch(origin+'/',{signal:AbortSignal.timeout(6000)});
+    assert(page.ok);
+    const {version}=JSON.parse(readFileSync(new URL('../package.json',import.meta.url)));
+    assert((await page.text()).includes('Infection.io • '+version));
     async function post(data){
       const res=await fetch(origin+'/api',{method:'POST',redirect:'error',
         signal:AbortSignal.timeout(6000),headers:{'Content-Type':'application/json',Origin:origin},
