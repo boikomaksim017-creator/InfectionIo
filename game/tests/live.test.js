@@ -81,4 +81,51 @@ if(event?.head_commit?.message?.includes('[check-live]')){
       await a.close();await b.close();
     }
   });
+  test('published Sites Worker: three shooters, reconnect and clean departure',async()=>{
+    const {RemoteSession}=await import('../src/network/RemoteSession.js');
+    const endpoint='https://infection-io-coop.alikemeerkat256.chatgpt.site/api';
+    const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    const sessions=Array.from({length:3},()=>new RemoteSession(endpoint));
+    const [a,b,c]=sessions;
+    const profile=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('');
+    const back=new RemoteSession(endpoint);
+    try{
+      await a.connect({action:'create',layout:stockCity,name:'A',first:1});
+      await b.connect({action:'join',code:a.code,name:'B'});
+      await c.connect({action:'join',code:a.code,name:'C',profile});
+      await Promise.all([a.poll(),b.poll()]);
+      const start=performance.now(),gaps=[];
+      let previous=start,seen=a.decoder.tick,updated=start;
+      while(performance.now()-start<4600){
+        const now=performance.now(),dt=(now-previous)/1000;
+        previous=now;
+        sessions.forEach((s,i)=>{
+          s.advance(dt,()=>({dx:0,dy:Math.floor((now-start)/650)%2?1:-1,trigger:true,angle:i*2}),()=>{});
+          assert(!s.error);
+          assert.equal(s.frame().players.length,3);
+        });
+        if(a.decoder.tick>seen){
+          gaps.push(now-updated);seen=a.decoder.tick;updated=now;
+        }
+        await pause(16);
+      }
+      gaps.sort((x,y)=>x-y);
+      console.log('LIVE trio frames='+gaps.length+' median gap='+Math.round(gaps[Math.floor(gaps.length/2)])+
+        'ms p95 gap='+Math.round(gaps[Math.floor(gaps.length*.95)])+'ms rtt='+sessions.map(s=>Math.round(s.rtt)).join('/')+'ms');
+      assert(gaps.length>=5);
+      await back.connect({action:'join',code:a.code,name:'C',profile});
+      assert.equal(back.id,c.id);
+      assert.equal(back.frame().players.length,3);
+      await c.close();
+      await pause(80);
+      await back.poll();
+      assert.equal(back.frame().players.length,3);
+      await back.close();
+      await pause(100);
+      await a.poll();
+      assert.equal(a.frame().players.length,2);
+    }finally{
+      for(const s of [back,c,b,a])await s.close();
+    }
+  });
 }
