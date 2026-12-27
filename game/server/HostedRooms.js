@@ -180,13 +180,21 @@ export class HostedRooms {
       ).first();
     if(!row){
       // Reordered requests need no physics replay or full checkpoint transfer.
-      const status=await this.db.prepare(
-        "SELECT json_extract(state,'$.lease') AS lease,json_array_length(state,'$.queue') AS pending, EXISTS(SELECT 1 FROM json_each(rooms.state,'$.peers') WHERE json_extract(value,'$.token')=? AND json_extract(value,'$.lastSeen')>=?) AS present FROM rooms WHERE code=? AND expires>?"
-      ).bind(token,now-ttl,code,now).first();
+      const status=await this.db.prepare(`SELECT json_extract(state,'$.lease') AS lease,
+        coalesce(json_array_length(state,'$.queue'),0) AS pending,
+        (SELECT json_extract(value,'$.seq') FROM json_each(rooms.state,'$.peers')
+          WHERE json_extract(value,'$.token')=? AND json_extract(value,'$.lastSeen')>=?) AS applied,
+        EXISTS(SELECT 1 FROM json_each(rooms.state,'$.queue')
+          WHERE json_extract(value,'$.token')=? AND json_extract(value,'$.input.seq')>=?) AS queued
+        FROM rooms WHERE code=? AND expires>?`
+      ).bind(token,now-ttl,token,clean.seq,code,now).first();
       if(!status)throw Error('Комната закрыта');
-      if(!status.present)throw Error('Подключение завершено');
-      if(status.lease&&retry){
-        await this.handoff(code,status.lease);
+      if(status.applied==null)throw Error('Подключение завершено');
+      if(status.queued||status.applied>=clean.seq)throw Error('Устаревшая команда');
+      // The socket may release its lease between our rejected UPDATE and this SELECT.
+      // Retry the same sequence once, retaining all atomic admission checks.
+      if(retry&&status.pending<NET.journalLimit){
+        if(status.lease)await this.handoff(code,status.lease);
         return this.poll({code,token,input,since,perf},Math.max(Date.now(),now),false);
       }
       if(status.pending>=NET.journalLimit){
@@ -194,7 +202,7 @@ export class HostedRooms {
         if(live)await this.save(live);
         throw Error('Очередь заполнена. Войди снова');
       }
-      throw Error('Устаревшая команда');
+      throw Object.assign(Error('Передача комнаты ещё не завершена'),{transient:true});
     }
     const latest=this.replica;
     if(latest&&latest.key[1]===row.generation&&latest.key[2]>row.revision)return {stale:true};

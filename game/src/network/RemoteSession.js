@@ -35,7 +35,11 @@ export class RemoteSession {
         result.parseMs=performance.now()-start;
         stats.traffic(false,text);
       }else result=await response.json();
-      if(!response.ok)throw Error(result.error||'Ошибка сервера');
+      if(!response.ok){
+        const err=Error(result.error||'Ошибка сервера');
+        if(result.retry)err.transient=true;
+        throw err;
+      }
       return result;
     }catch(error){
       if(error instanceof TypeError||error.name==='AbortError'||error instanceof SyntaxError)
