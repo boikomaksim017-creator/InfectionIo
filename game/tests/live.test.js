@@ -189,7 +189,14 @@ if(event?.head_commit?.message?.includes('[check-live]')){
     const a=new RemoteSession(endpoint),b=new RemoteSession(endpoint);
     const delay=ms=>new Promise(r=>setTimeout(r,ms));
     try{
-      await a.connect({action:'create',layout:stockCity,first:1});
+      // A dead player intentionally stops reconnecting. Keep the full stock
+      // scene and enemy count but spawn this transport fixture's wave far away.
+      const {Arena}=await import('../src/world/Arena.js');
+      const layout=structuredClone(stockCity),arena=new Arena(layout);
+      const far=arena.sites.filter(q=>Math.hypot(q.x-arena.start.x,q.y-arena.start.y)>1600);
+      assert(far.length>=8);
+      for(let i=0;i<8;i++)layout.items.push({t:'nest',...far[Math.floor(i*far.length/8)]});
+      await a.connect({action:'create',layout,first:1});
       await b.connect({action:'join',code:a.code});
       await a.poll();
       await b.close();
@@ -238,6 +245,7 @@ if(event?.head_commit?.message?.includes('[check-live]')){
       }
       console.log('LIVE solo reconnect transport='+a.transport+' memory='+!!a.channel?.memory+
         ' ticks gained='+(a.decoder.tick-atFallback)+' rtt='+Math.round(a.rtt)+'ms');
+      assert(!a.frame().over,'match ended before completing socket recovery');
       assert(a.channel!==old&&a.channel?.memory&&a.channel.updates>=5);
       assert.equal(a.transport,'WS');
       assert(a.decoder.tick>atFallback&&a.frame().p.serial===serial&&a.frame().players.length===1);
