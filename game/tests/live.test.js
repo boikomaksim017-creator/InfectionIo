@@ -75,6 +75,7 @@ if(event?.head_commit?.message?.includes('[check-live]')){
         await pause(16);
       }
       gaps.sort((a,b)=>a-b);
+      console.log('LIVE pair transport='+[a,b].map(s=>s.channel?.ready?(s.channel.memory?'RAM':'WS'):'HTTP').join('/'));
       console.log('LIVE pipeline frames='+gaps.length+' median update gap='+Math.round(gaps[Math.floor(gaps.length/2)])+
         'ms server ticks='+seen+' rtt='+Math.round(a.rtt)+'ms');
       assert(gaps.length>=4);
@@ -113,6 +114,7 @@ if(event?.head_commit?.message?.includes('[check-live]')){
         await pause(16);
       }
       gaps.sort((x,y)=>x-y);
+      console.log('LIVE trio transport='+sessions.map(s=>s.channel?.ready?(s.channel.memory?'RAM':'WS'):'HTTP').join('/'));
       console.log('LIVE trio frames='+gaps.length+' median gap='+Math.round(gaps[Math.floor(gaps.length/2)])+
         'ms p95 gap='+Math.round(gaps[Math.floor(gaps.length*.95)])+'ms rtt='+sessions.map(s=>Math.round(s.rtt)).join('/')+'ms');
       assert(gaps.length>=5);
@@ -174,5 +176,41 @@ if(event?.head_commit?.message?.includes('[check-live]')){
       socket.close();
       for(const {code,token} of clients.reverse())await post({action:'leave',code,token}).catch(()=>{});
     }
+  });
+}
+
+if(event?.head_commit?.message?.includes('[check-live]')){
+  test('private match continues in memory after teammate leaves, then resumes over HTTP',async()=>{
+    const {RemoteSession}=await import('../src/network/RemoteSession.js');
+    const endpoint='https://infection-io-coop.alikemeerkat256.chatgpt.site/api';
+    const a=new RemoteSession(endpoint),b=new RemoteSession(endpoint);
+    const delay=ms=>new Promise(r=>setTimeout(r,ms));
+    try{
+      await a.connect({action:'create',layout:stockCity,first:1});
+      await b.connect({action:'join',code:a.code});
+      await a.poll();
+      await b.close();
+      let previous=performance.now(),seen=a.decoder.tick,at=previous;
+      const start=previous,times=[],gaps=[];
+      while(performance.now()-start<4200){
+        const now=performance.now();
+        a.advance((now-previous)/1000,()=>({dx:0,dy:Math.sin(now/500),trigger:true,angle:0}),()=>{});
+        previous=now;
+        if(a.decoder.tick>seen){
+          if(a.channel?.memory){times.push(a.rtt);gaps.push(now-at)}
+          at=now;seen=a.decoder.tick;
+        }
+        assert(!a.error);
+        await delay(16);
+      }
+      const median=arr=>Math.round(arr.sort((x,y)=>x-y)[Math.floor(arr.length/2)]);
+      console.log('LIVE solo RAM frames='+times.length+' median smoothed rtt='+median(times)+'ms gap='+median(gaps)+'ms connected='+!!a.channel?.ready);
+      assert(times.length>4);
+      const id=a.id;
+      a.channel.socket.close();
+      await delay(200);
+      await a.poll();
+      assert.equal(a.id,id);assert.equal(a.frame().players.length,1);assert(a.decoder.tick>seen);
+    }finally{await a.close();await b.close()}
   });
 }
