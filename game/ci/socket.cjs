@@ -77,6 +77,17 @@ module.exports=async function checkSocket(browser,url){
     const shared=[...reports[0]].filter(shot=>reports[1].has(shot)).length;
     console.log('FEEL live matching shot events across clients='+shared);
     assert(shared>0);
+    const ids=[];
+    for(const page of pages){
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#result');
+      const match=(await page.textContent('#result')).match(/Матч № ([0-9A-F]{12})/);
+      assert(match,'match report number missing after reconnect');
+      ids.push(match[1]);
+      await page.click('#launch');
+    }
+    assert.equal(ids[0],ids[1]);
+    console.log('LIVE shared diagnostic reference='+ids[0]);
     assert.deepEqual(errors,[]);
   }finally{
     for(const page of pages){
