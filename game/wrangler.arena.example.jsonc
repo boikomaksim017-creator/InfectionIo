@@ -2,6 +2,10 @@
   "name": "infection-io-arena",
   "main": "dist/arena/index.js",
   "compatibility_date": "2025-10-01",
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  },
   "build": { "command": "npm run build:arena" },
   "d1_databases": [
     {

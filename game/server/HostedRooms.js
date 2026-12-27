@@ -9,6 +9,13 @@ import { PROTOCOL,command } from '../src/network/protocol.js';
 // A Worker may be evicted between any two requests. All authoritative state lives in D1.
 export class HostedRooms {
   constructor(db,geometry,ctx){this.db=db;this.geometry=geometry;this.ctx=ctx}
+  // Deliver only a committed snapshot over the private Worker → object binding.
+  prepare(room,key,state){
+    if(!this.onAdmission||!room.started||room.game.over)return;
+    const job=Promise.resolve().then(()=>this.onAdmission(room.log.data.id,{key,state}))
+      .catch(()=>console.warn('Arena preparation unavailable'));
+    try{this.ctx?.waitUntil(job)}catch{}
+  }
   performance(room,peer,now,perf,final=false){
     if(!perf)return;
     const task=recordPerformance(this.db,room,peer,now,perf,final)
@@ -22,9 +29,12 @@ export class HostedRooms {
     else await task;
   }
   async insert(room,now){
-    return (await this.db.prepare(
+    const generation=crypto.randomUUID(),state=Checkpoint.encode(room,now);
+    const changed=(await this.db.prepare(
       'INSERT OR IGNORE INTO rooms (code,generation,revision,expires,state) SELECT ?,?,0,?,? WHERE (SELECT COUNT(*) FROM rooms) < ?'
-    ).bind(room.code,crypto.randomUUID(),now+timeoutFor(room.code),Checkpoint.encode(room,now),NET.rooms).run()).meta.changes;
+    ).bind(room.code,generation,now+timeoutFor(room.code),state,NET.rooms).run()).meta.changes;
+    if(changed)this.prepare(room,[room.code,generation,0],state);
+    return changed;
   }
   async create(data,now){
     const rooms=new Rooms();
@@ -89,7 +99,7 @@ export class HostedRooms {
     tickAt=this.advance(room,tickAt,time);
     return {room,time,tickAt,consumed:queue.length,key:[code,row.generation,row.revision]};
   }
-  async save({room,time,tickAt,key,consumed}){
+  async save({room,time,tickAt,key,consumed},admit=false){
     const report=room.log.capture(room,time,key[2]+1);
     if(!room.peers.size){
       const op=this.db.prepare('DELETE FROM rooms WHERE code=? AND generation=? AND revision=?').bind(...key);
@@ -97,13 +107,17 @@ export class HostedRooms {
       if(changed)await this.report(report);
       return changed;
     }
+    const state=Checkpoint.encode(room,tickAt);
     // Trim only this checkpoint's prefix. Later commands must survive a slow writer.
     const op=this.db.prepare(`UPDATE rooms SET state=json_set(?, '$.queue',
       json((SELECT json_group_array(json(value)) FROM json_each(rooms.state,'$.queue') WHERE key>=?))),
       expires=max(expires,?),revision=revision+1 WHERE code=? AND generation=? AND revision=?`)
-      .bind(Checkpoint.encode(room,tickAt),consumed,time+timeoutFor(room.code),...key);
+      .bind(state,consumed,time+timeoutFor(room.code),...key);
     const changed=(await op.run()).meta.changes;
-    if(changed)await this.report(report);
+    if(changed){
+      if(admit)this.prepare(room,[key[0],key[1],key[2]+1],state);
+      await this.report(report);
+    }
     return changed;
   }
   async quick(now,name,key){
@@ -119,7 +133,7 @@ export class HostedRooms {
         const live=await this.read(code,now);
         if(!live||live.room.game.over||(live.room.peers.size>=COOP.capacity&&!live.room.previous(key)))continue;
         const result=live.room.join(live.time,name,key);
-        if(await this.save(live))return {...result,period:NET.cloudPollMs,reportId:live.room.log.data.id};
+        if(await this.save(live,true))return {...result,period:NET.cloudPollMs,reportId:live.room.log.data.id};
         conflict=true;
         break;
       }
@@ -231,7 +245,7 @@ export class HostedRooms {
         this.performance(live.room,leaving,live.time,data.perf,true);
         return result;
       }
-      if(await this.save(live))return data.action==='join'?{...result,period:NET.cloudPollMs,reportId:live.room.log.data.id}:result;
+      if(await this.save(live,data.action==='join'))return data.action==='join'?{...result,period:NET.cloudPollMs,reportId:live.room.log.data.id}:result;
     }
     throw Error('Комната перегружена. Войди снова');
   }

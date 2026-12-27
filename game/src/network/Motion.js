@@ -7,6 +7,7 @@ import { clamp,dist } from '../core/math.js';
 export class Motion {
   constructor(){
     this.history=[];
+    this.authority=new WeakMap();
     this.age=0;
     this.correction={x:0,y:0};
     this.blends=[];
@@ -21,7 +22,14 @@ export class Motion {
   accept(frame,ack){
     const old=this.frame,p=frame.p;
     this.blends=[];
-    this.span=clamp(this.age,.016,NET.blendMs/1000);
+    const interval=frame.clock-this.baseClock;
+    this.correctionMs=this.age*1000>NET.blendMs?NET.lateCorrectionMs:NET.correctionMs;
+    this.span=clamp(this.age,1/GAME.hz,NET.blendMs/1000);
+    // Keep originals outside both the render frame and the delta baseline.
+    if(p.hp&&!frame.over){
+      for(const z of frame.foes)this.authority.set(z,{x:z.x,y:z.y});
+      for(const a of frame.players)if(a!==p)this.authority.set(a,{x:a.x,y:a.y});
+    }
     this.age=0;
     this.frame=frame;
     // A newer server tick can still trail our predicted display time.
@@ -29,13 +37,19 @@ export class Motion {
     this.baseClock=frame.clock;
     frame.clock=Math.max(old?.clock??0,this.baseClock);
     this.correction={x:0,y:0};
-    if(!old||frame.over||!p.hp||!old.p.hp||dist(old.p,p)>NET.snapDistance){
+    if(!old||frame.over||!p.hp||!old.p.hp||p.serial!==old.p.serial||dist(old.p,p)>NET.snapDistance){
       this.history=[];this.flash=this.cooldown=0;
       return;
     }
     const blend=(next,prev)=>{
-      if(!prev||dist(next,prev)>NET.snapDistance)return;
-      this.blends.push({next,x:prev.x,y:prev.y,dx:next.x-prev.x,dy:next.y-prev.y});
+      if(!prev||next.away||prev.away||next.flight||prev.flight||dist(next,prev)>NET.snapDistance)return;
+      const base=this.authority.get(prev);
+      let vx=0,vy=0;
+      if(base&&interval>0&&interval<=NET.blendMs/1000&&dist(next,base)<=NET.coastSpeed*interval){
+        vx=(next.x-base.x)/interval;
+        vy=(next.y-base.y)/interval;
+      }
+      this.blends.push({next,x:prev.x,y:prev.y,dx:next.x-prev.x,dy:next.y-prev.y,vx,vy});
       next.x=prev.x;next.y=prev.y;
     };
     const enemies=new Map(old.foes.map(z=>[z.id,z]));
@@ -68,13 +82,24 @@ export class Motion {
     if(!dt)return;
     frame.clock=Math.max(frame.clock,this.baseClock+this.age);
     const t=Math.min(1,this.age/this.span);
-    for(const {next,x,y,dx,dy} of this.blends){next.x=x+dx*t;next.y=y+dy*t}
     const {p,arena}=frame;
+    // Integrate a linearly decaying velocity after interpolation runs out.
+    // After 90 ms the result stays put regardless of how late the next packet is.
+    const limit=NET.coastMs/1000;
+    const tail=age=>{const s=clamp(age-this.span,0,limit);return s*(1-s/(2*limit))};
+    const extra=tail(this.age)-tail(this.age-dt);
+    for(const {next,x,y,dx,dy,vx,vy} of this.blends){
+      if(this.age-dt<this.span){next.x=x+dx*t;next.y=y+dy*t}
+      if(extra>0&&(vx||vy)){
+        const n=Math.ceil(Math.hypot(vx,vy)*extra/NET.coastStep);
+        for(let i=0;i<n;i++)arena.move(next,vx*extra/n,vy*extra/n);
+      }
+    }
     if(!p.hp)return;
     const keys={dx:raw.dx||0,dy:raw.dy||0,seq,dt};
     this.history.push(keys);
     if(this.history.length>120)this.history.shift();
-    const k=1-Math.exp(-dt*1000/NET.correctionMs),c=this.correction;
+    const k=1-Math.exp(-dt*1000/this.correctionMs),c=this.correction;
     arena.move(p,c.x*k,c.y*k);c.x*=1-k;c.y*=1-k;
     this.move(arena,p,keys,dt);
     p.walk=!!(keys.dx||keys.dy);

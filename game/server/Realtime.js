@@ -1,3 +1,4 @@
+import { Timing } from './Timing.js';
 import { Checkpoint } from './Checkpoint.js';
 import { timeoutFor,profileKey } from './Rooms.js';
 import { PROTOCOL } from '../src/network/protocol.js';
@@ -13,7 +14,21 @@ export class Realtime {
     this.pending=new Map();
     this.retry=new Map();
   }
-  async handle(service,data,now){
+  prepare(route,key,state,geometry){
+    const {room,at,queue}=Checkpoint.decode(state,geometry);
+    if(room.log.data.id!==route||key[0]!==room.code||!room.started||room.game.over||queue.length)return;
+    const prev=this.warm;
+    if(prev&&prev.key[1]===key[1]&&prev.key[2]>=key[2])return;
+    // Never serve this copy until the generation, revision, queue and lease
+    // have been checked together by persist(). Only one candidate per actor.
+    this.warm={room,key,tickAt:at,time:at,consumed:0,expires:Date.now()+NET.warmMs};
+    this.retry.delete(room.code);
+  }
+  known(route,{code,token},now){
+    return [this.active.get(code),this.warm].some(c=>c&&(c.expires??c.until)>now&&
+      c.room.code===code&&c.room.log.data.id===route&&c.room.peers.has(token));
+  }
+  async handle(service,data,now,timer=new Timing(),route=null){
     const {code,token,input,since}=data;
     if(typeof code!=='string'||code.length!==NET.codeLength||!profileKey(token)||
        input?.version!==PROTOCOL||!Number.isSafeInteger(input.seq)||input.seq<1)throw Error('Недопустимый ввод');
@@ -23,38 +38,54 @@ export class Realtime {
     for(const [key,last] of contacts)if(now-last>NET.contactMs)contacts.delete(key);
     if(contacts.size<NET.rooms*NET.socketWindow||contacts.has(token))contacts.set(token,now);
     for(const [key,until] of this.retry)if(until<=now)this.retry.delete(key);
-    // Another message can be acquiring the lease. Never await another request's IO.
-    for(let n=0;this.claims.has(code)&&n<NET.claimWait;n++)await new Promise(r=>setTimeout(r,NET.waitMs));
+    const dedicated=!!route;
+    const attempts=dedicated?NET.actorClaimWait:NET.claimWait;
+    const delay=dedicated?NET.actorWaitMs:NET.waitMs;
+    // No cross-request promises. Drain prior journal writers before the CAS.
+    const waitFor=async set=>{
+      for(let i=0;set.has(code)&&i<attempts;i++)await new Promise(r=>setTimeout(r,delay));
+    };
+    if(this.claims.has(code))await timer.measure('wait',()=>waitFor(this.claims));
     let live=this.active.get(code);
     if(live&&Date.now()>=live.until){this.active.delete(code);live=null}
+    const together=room=>[...room.peers.values()].every(p=>contacts.has(p.token)||
+      (dedicated&&p.seq===0&&now-p.lastSeen<=NET.warmMs));
     const known=service.replica?.room;
-    const colocated=!known||[...known.peers.keys()].every(t=>contacts.has(t));
+    const colocated=!known||together(known)||(dedicated&&!!this.warm);
     let reason=!colocated?1:this.retry.has(code)?2:3;
     if(!live&&colocated&&!this.claims.has(code)&&!this.retry.has(code)&&this.claims.size<NET.rooms){
       this.claims.add(code);
       try{
-        // Drain already admitted journal operations before attempting CAS.
-        // Never await an IO object owned by another request.
-        for(let i=0;this.pending.has(code)&&i<NET.claimWait;i++)await new Promise(r=>setTimeout(r,NET.waitMs));
-        const candidate=await service.read(code,now,false);
-        if(candidate?.room.started&&candidate.room.peers.has(token)&&
-            [...candidate.room.peers.keys()].every(t=>contacts.has(t))){
-          candidate.until=Date.now()+NET.leaseMs;
-          if(await this.persist(service,candidate,true)){
-            live=candidate;
+        if(this.pending.has(code))await timer.measure('wait',()=>waitFor(this.pending));
+        if(this.warm&&this.warm.expires<=Date.now())this.warm=null;
+        let candidate;
+        if(dedicated&&this.warm&&this.known(route,data,Date.now())){
+          candidate=this.warm;this.warm=null;
+          timer.parts.warm=1;
+        }else{
+          candidate=await timer.measure('read',()=>service.read(code,now,false));
+        }
+        if(candidate&&dedicated&&candidate.room.log.data.id!==route)throw Error('Матч недоступен');
+        if(candidate?.room.started&&candidate.room.peers.has(token)&&together(candidate.room)){
+          if(await timer.measure('claim',()=>this.persist(service,candidate,true))){
+            live=candidate;delete live.expires;live.dedicated=dedicated;
             service.replica=null;
             this.active.set(code,live);
           }else{
             reason=2;
-            this.retry.set(code,Date.now()+NET.retryMs);
+            if(timer.parts.warm)timer.parts.warm=2;
+            this.retry.set(code,Date.now()+(dedicated?NET.actorRetryMs:NET.retryMs));
           }
-        }else if(candidate)reason=1;
+        }else if(candidate){
+          delete timer.parts.warm;
+          reason=1;
+        }
       }finally{this.claims.delete(code)}
     }
     if(!live||!live.room.peers.has(token)||live.stopping||Date.now()>=live.until){
       this.pending.set(code,(this.pending.get(code)||0)+1);
       try{
-        const result=await service.handle(data,now);
+        const result=await timer.measure('journal',()=>service.handle(data,now));
         return {...result,reason:live?3:reason};
       }finally{
         const left=this.pending.get(code)-1;
@@ -105,6 +136,7 @@ export class Realtime {
     const changed=(await query.bind(Checkpoint.encode(room,live.tickAt),until,
       live.time+timeoutFor(room.code),...key,live.consumed,now,Number(claim)).run()).meta.changes;
     if(!changed)return false;
+    if(this.warm?.key[1]===key[1]&&this.warm.key[2]<=key[2])this.warm=null;
     live.consumed=0;
     key[2]++;
     live.until=until;live.nextWrite=now+NET.saveMs;
@@ -125,7 +157,8 @@ export class Realtime {
         live.writing=false;
         if(live.stopping&&this.active.get(code)===live){
           this.active.delete(code);
-          this.retry.set(code,Date.now()+NET.retryMs);
+          if(!live.dedicated||!this.warm)
+            this.retry.set(code,Date.now()+(live.dedicated?NET.actorRetryMs:NET.retryMs));
         }
       }
     };

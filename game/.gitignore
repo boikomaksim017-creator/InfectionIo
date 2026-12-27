@@ -6,3 +6,4 @@ diagnostics/
 .wrangler/
 
 wrangler.arena.jsonc
+wrangler.session-*.jsonc

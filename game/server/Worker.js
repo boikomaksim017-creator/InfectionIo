@@ -1,3 +1,4 @@
+import { Timing } from './Timing.js';
 import { Realtime } from './Realtime.js';
 import { openStream } from './Stream.js';
 import { HostedRooms } from './HostedRooms.js';
@@ -31,9 +32,16 @@ export function worker(html){
         const raw=await request.arrayBuffer();
         if(raw.byteLength>limit)throw Error('Карта слишком большая');
         const data=JSON.parse(new TextDecoder().decode(raw));
-        const start=Date.now();
-        const result=await new HostedRooms(env.DB,geometry,ctx).handle(data,start);
-        if(data.action==='poll')result.serverMs=Date.now()-start;
+        const service=new HostedRooms(env.DB,geometry,ctx);
+        if(env.ARENAS)service.onAdmission=async(route,payload)=>{
+          const actor=env.ARENAS.get(env.ARENAS.idFromName(route));
+          const ack=await actor.fetch('https://arena.internal/prepare',{
+            method:'POST',body:JSON.stringify({route,...payload})});
+          if(!ack.ok)throw Error('Arena unavailable');
+        };
+        const timer=new Timing();
+        const result=await service.handle(data,timer.start);
+        if(data.action==='poll')Object.assign(result,timer.finish());
         if(result.token&&typeof WebSocketPair!=='undefined'){
           result.stream=1;
           if(env.ARENAS)result.actor=1;

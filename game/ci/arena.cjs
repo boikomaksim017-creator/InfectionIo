@@ -37,7 +37,21 @@ module.exports=async function arena(){
         last=now;await wait(16);
       }
     }
+    // All seats have been admitted, but no socket has sent gameplay yet.
+    // Wait only in the fixture, to exercise the asynchronous preparation deterministically.
+    await wait(150);
     await play(3600,clients);
+    const warm=clients.reduce((n,s)=>n+s.metrics.warm,0);
+    console.log('ARENA successful prepared claims='+warm);
+    assert(warm>0,'no prepared snapshot claimed through the object binding');
+    const m=clients[0].metrics;
+    m.queue.push({clientTick:clients[0].decoder.tick,frames:240,avg:60,ms:4000,spikeCount:1,
+      spikes:[[14,201.3,1,167,0,5,12,50,100,2,2,.5,.5,184,3700,1]]});
+    await play(500,clients);
+    const diagnostic=await db.prepare(fs.readFileSync('tools/cloudflare-spikes.sql','utf8')).first();
+    assert.equal(diagnostic.ms,201.3);assert.equal(diagnostic.srv,167);
+    await db.prepare(fs.readFileSync('tools/cloudflare-summary.sql','utf8')).all();
+    console.log('ARENA D1 slow command and summary queries OK');
     const report=clients.map(s=>[s.metrics.actor,s.metrics.ram,s.metrics.pushes,s.decoder.tick]);
     console.log('ARENA six sockets [actor, RAM, pushed, tick] '+JSON.stringify(report));
     assert(report.every(([a,m,p,t])=>a>=10&&m>=8&&p>0&&t>50));
@@ -61,6 +75,31 @@ module.exports=async function arena(){
     assert(s.metrics.http>0&&s.channel?.memory&&s.decoder.tick>tick&&s.frame().p.serial===id);
     assert.equal(s.frame().players.length,6);
     console.log('ARENA reconnect via HTTP and back to the same actor');
+
+    // The full first arena stays allocated. Two fresh profiles meet in a new one.
+    const add=async()=>{
+      const session=new RemoteSession(new URL('/api',address).href);
+      await session.connect({action:'quick'});
+      clients.push(session);
+      session.metrics=new FrameMonitor(true);session.metrics.active=true;
+      return session;
+    };
+    const host=await add();
+    assert.notEqual(host.reportId,original.reportId);
+    await play(650,[host]);
+    assert(host.channel?.memory);
+    const before=host.decoder.tick,serial=host.frame().p.serial;
+    const [guest]=await Promise.all([add(),play(450,[host])]);
+    assert.equal(host.reportId,guest.reportId);
+    await play(1400,[host,guest]);
+    for(const c of [host,guest]){
+      assert(c.channel?.memory&&c.decoder.tick>before);
+      assert.equal(c.frame().players.length,2);
+      assert.equal(c.metrics.errors,0);
+    }
+    assert.equal(host.frame().p.serial,serial);
+    console.log('ARENA late join [actor, RAM, journal, HTTP, warm] '+JSON.stringify(
+      [host,guest].map(({metrics:m})=>[m.actor,m.ram,m.ws-m.ram,m.http,m.warm])));
   }finally{
     await Promise.allSettled(clients.map(s=>s.close()));
     await mf.dispose();
