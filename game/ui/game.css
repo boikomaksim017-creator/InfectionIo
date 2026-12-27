@@ -79,7 +79,7 @@ main>canvas,#touchControls,#touchControls *{touch-action:none;user-select:none;-
 #touchMenu{background:#fffef4}
 .padActions button:active{transform:translateY(2px);box-shadow:none}
 @media (orientation:portrait) and (min-height:410px){
-  #touchControls:not([hidden]){bottom:auto;top:calc(100% + clamp(6px,12dvh - 7vw,72px))}
+  #touchControls:not([hidden]){bottom:auto;top:min(calc(100% + clamp(6px,12dvh - 7vw,72px)),calc(50% + 57dvh - max(var(--size),96px) - 8px))}
   .pad,.padActions{opacity:1}
   .padActions button{min-height:44px}
   main:has(#touchControls:not([hidden])){transform:translateY(-7dvh)}

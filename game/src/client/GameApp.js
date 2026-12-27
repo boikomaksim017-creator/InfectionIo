@@ -202,6 +202,7 @@ export class GameApp {
         return;
       }
       if(e.repeat||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT'||e.target.tagName==='BUTTON'&&e.code==='Enter')return;
+      if(this.mode==='play')this.controls.syncSize();
       if(e.code==='Tab'&&this.mode==='play'&&this.session.remote){
         e.preventDefault();this.showBoard=true;return;
       }

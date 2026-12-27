@@ -82,3 +82,44 @@ test('movement and aim release independently, cancel loses queued shots and a ne
   ui.reset();
   assert.equal(ui.dy,0);
 });
+
+test('resizing releases capture and queued input, duplicate notifications preserve new gestures',()=>{
+  let width=400,observe,visual,clears=0;
+  const captured=new Set();
+  const element=()=>({
+    style:{},getBoundingClientRect:()=>({width,height:240,left:0,top:0}),
+    setPointerCapture:id=>captured.add(id),hasPointerCapture:id=>captured.has(id),
+    releasePointerCapture:id=>captured.delete(id)
+  });
+  const nodes=new Map();
+  globalThis.document={querySelector(q){if(!nodes.has(q))nodes.set(q,element());return nodes.get(q)}};
+  globalThis.window={innerWidth:400,innerHeight:740,
+    visualViewport:{height:740,addEventListener(type,fn){visual=fn}},
+    ResizeObserver:class{constructor(fn){observe=fn}observe(){}}
+  };
+  const app={mode:'play',canvas:element(),mouse:{},editor:{},keys:new Set(['KeyW']),swap:true,
+    session:{clearPending(){clears++}},clearInput:GameApp.prototype.clearInput};
+  const controls=app.controls=new Controls(app);
+  controls.show();
+  const down=pointerId=>({pointerId,pointerType:'touch',clientX:60,clientY:120,button:0,preventDefault(){}});
+  controls.move.onpointerdown(down(1));
+  controls.fire.onpointerdown(down(2));
+  assert(controls.dx<0&&app.mouse.down);
+  window.visualViewport.height=600;
+  visual();
+  assert.equal(captured.size,0);
+  assert(!app.keys.size&&!app.swap&&!app.tap&&!app.mouse.down&&!controls.dx&&!controls.dy);
+  assert.equal(controls.direction,null);
+  assert.equal(controls.panel.hidden,false);
+  assert.equal(clears,1);
+  width=320;
+  app.canvas.onpointerdown(down(3));
+  observe();window.onresize();visual();
+  assert.equal(clears,2);
+  assert(app.mouse.down&&captured.has(3));
+  width=300;observe();
+  assert(!app.mouse.down&&!captured.size);
+  assert.equal(clears,3);
+  app.mode='editor';width=440;observe();
+  assert.equal(clears,3);
+});

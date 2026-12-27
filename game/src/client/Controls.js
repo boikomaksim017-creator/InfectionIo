@@ -17,13 +17,39 @@ export class Controls {
     window.onpointerup=e=>this.release(e.pointerId,false);
     window.onpointercancel=e=>this.release(e.pointerId,true);
     this.reset();
+    const resize=()=>this.syncSize();
+    window.onresize=resize;
+    window.visualViewport?.addEventListener('resize',resize);
+    if(window.ResizeObserver)new window.ResizeObserver(resize).observe(app.canvas);
+  }
+  size(){
+    const b=this.app.canvas.getBoundingClientRect(),v=window.visualViewport;
+    return [window.innerWidth,window.innerHeight,v?.width,v?.height,v?.scale,b.width,b.height].join('/');
+  }
+  syncSize(){
+    if(this.app.mode!=='play')return;
+    const size=this.size();
+    if(this.layout===size)return;
+    // Resizing an embedded page can leave pointers captured without a cancel.
+    // Compare actual sizes so a late observer cannot cancel a fresh press.
+    if(this.layout!==undefined){
+      this.app.clearInput();
+      this.show();
+      this.hideCursor=true;
+    }else this.layout=size;
   }
   show(){
     this.panel.hidden=!this.touch||this.app.mode!=='play';
+    if(this.app.mode==='play')this.layout=this.size();
   }
   reset(){
     this.panel.hidden=true;
-    for(const slot of [this.walk,this.shot])if(slot)this.release(slot.id,true);
+    for(const slot of [this.walk,this.shot]){
+      if(!slot)continue;
+      const {id,el}=slot;
+      this.release(id,true);
+      if(el.hasPointerCapture?.(id))el.releasePointerCapture(id);
+    }
     this.dx=this.dy=0;
     this.direction=null;
     this.hideCursor=this.touch;
@@ -86,9 +112,10 @@ export class Controls {
       if(app.mode!=='play'||e.button!==0)return;
       e.preventDefault();
       if(e.pointerType==='touch'&&!this.touch){this.touch=true;this.show()}
+      this.syncSize();
       if(this[slot])return;
       try{el.setPointerCapture(e.pointerId)}catch{return}
-      this[slot]={id:e.pointerId};
+      this[slot]={id:e.pointerId,el};
       this.drag(e,kind,el);
       if(kind!=='move')app.mouse.down=app.tap=true;
     };
@@ -97,7 +124,7 @@ export class Controls {
       if(this[slot]?.id===e.pointerId){
         if(!(e.buttons&1)){this.release(e.pointerId,true);return}
         this.drag(e,kind,el);
-      }else if(kind==='aim'&&!this.shot&&e.pointerType==='mouse')this.aim(e);
+      }else if(kind==='aim'&&!this.shot&&!e.buttons&&e.pointerType==='mouse')this.aim(e);
     };
     el.onlostpointercapture=e=>this.release(e.pointerId,true);
   }
