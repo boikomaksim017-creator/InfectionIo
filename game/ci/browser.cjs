@@ -105,6 +105,7 @@ async function run(){
     await b.waitForSelector('#quick');
     assert.equal((await packet(tab)).players.length,1);
     await tab.close();
+    await require('./mobile.cjs')(browser,base);
     assert.deepEqual(errors,[]);
   }finally{
     for(const [i,p] of pages.entries())await p.screenshot({path:'diagnostics/player-'+i+'.png'}).catch(console.error);
