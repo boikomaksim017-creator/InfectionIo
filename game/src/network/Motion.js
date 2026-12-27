@@ -26,8 +26,10 @@ export class Motion {
     this.correctionMs=this.age*1000>NET.blendMs?NET.lateCorrectionMs:NET.correctionMs;
     this.span=clamp(this.age,1/GAME.hz,NET.blendMs/1000);
     // Keep originals outside both the render frame and the delta baseline.
-    for(const z of frame.foes)this.authority.set(z,{x:z.x,y:z.y});
-    for(const a of frame.players)if(a!==p)this.authority.set(a,{x:a.x,y:a.y});
+    if(p.hp&&!frame.over){
+      for(const z of frame.foes)this.authority.set(z,{x:z.x,y:z.y});
+      for(const a of frame.players)if(a!==p)this.authority.set(a,{x:a.x,y:a.y});
+    }
     this.age=0;
     this.frame=frame;
     // A newer server tick can still trail our predicted display time.
