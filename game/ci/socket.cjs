@@ -48,6 +48,8 @@ module.exports=async function checkSocket(browser,url){
       });
       await page.goto(url);
       await page.waitForSelector('#launch:enabled');
+      assert.equal(await page.locator('#takeGun').count(),1);
+      assert(await page.isHidden('#pickupCard'),'no pickup overlay in the online menu');
       assert.equal(await page.title(),'Infection.io • '+require('../package.json').version);
       if(!i)await page.selectOption('#startWave','7');
       await page.click('#coopOpen');
