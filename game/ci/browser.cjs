@@ -13,7 +13,8 @@ async function run(){
   try{
     browser=await chromium.launch({channel:'chrome',headless:true});
     for(let i=0;i<2;i++){
-      const p=await browser.newPage({viewport:{width:1400,height:840}});
+      const context=await browser.newContext({viewport:{width:1400,height:840}});
+      const p=await context.newPage();
       pages.push(p);p.setDefaultTimeout(10000);
       p.on('pageerror',err=>{errors.push(err.message);console.error(err)});
     }
