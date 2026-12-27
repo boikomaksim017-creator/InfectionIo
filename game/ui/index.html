@@ -7,6 +7,7 @@
 <section><article><small>STICK CITY　 /　 V {{VERSION}}</small><h1>INFECTION.IO</h1>
 <div id="result">Переживи 10 волн и встреть босса в финале<br>Стреляй поверх баррикад, подойдя вплотную</div>
 <p>WASD — движение　·　ЛКМ — огонь<br>E — взять оружие　·　Esc — пауза</p>
+<button id="quick" hidden><span>Играть онлайн</span><small>Stick City · до 4 игроков · без кода</small></button>
 <div id="setup"><label for="mapSelect">Карта</label><select id="mapSelect"><option value="">Stick City</option></select><button hidden id="deleteMap" data-icon="trash" title="Удалить карту"></button>
 <label for="startWave">Старт</label><select id="startWave">
 <option value="1">С начала · на рекорд</option>
@@ -23,12 +24,12 @@
 <button id="launch" disabled>Загрузка…</button><button id="coopOpen">Кооператив</button><button id="editMap" disabled>Редактор карт</button><button id="mainMenu" hidden>В меню</button><button id="sound" title="Включить или выключить звук (M)">Звук вкл.</button></article></section>
 <div id="coop" hidden><article>
   <small>INFECTION.IO　 /　 КОМАНДА</small>
-  <h2>КООПЕРАТИВ</h2>
+  <h2 id="coopTitle">КООПЕРАТИВ</h2>
   <div id="coopMap"></div>
   <div id="coopChoices">
     <button id="couch">Вдвоём за компьютером</button>
     <p>1　WASD · мышь · E &nbsp; / &nbsp; 2　Стрелки · автоогонь · Enter</p>
-    <div class="divider">ПО СЕТИ　 /　 2–4 ИГРОКА</div>
+    <div class="divider">ПО КОДУ　 /　 2–4 ИГРОКА</div>
     <div id="roomControls">
       <button id="host">Создать комнату</button>
       <input id="roomCode" aria-label="Код комнаты" maxlength="6" placeholder="Код" autocomplete="off" spellcheck="false">

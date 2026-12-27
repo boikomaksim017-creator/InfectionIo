@@ -5,6 +5,8 @@ import { $ } from '../editor/Palette.js';
 export class Lobby {
   constructor(app){
     this.app=app;
+    this.online=['http:','https:'].includes(globalThis.location?.protocol);
+    $('#quick').onclick=()=>this.quick();
     $('#coopOpen').onclick=()=>this.open();
     $('#coopBack').onclick=()=>this.cancel();
     $('#couch').onclick=()=>this.app.start(undefined,undefined,true);
@@ -16,12 +18,20 @@ export class Lobby {
     };
   }
   status(text){$('#coopStatus').textContent=text}
+  quick(){
+    if(!this.online||this.pending)return;
+    this.open();
+    $('#coopTitle').textContent='ОБЩАЯ АРЕНА';
+    $('#coopMap').textContent='Stick City · до 4 игроков';
+    return this.connect({action:'quick'});
+  }
   open(){
+    $('#coopTitle').textContent='КООПЕРАТИВ';
     this.app.mode='lobby';this.app.clearInput();
     this.map=this.app.store.get($('#mapSelect').value);
     this.wave=Number($('#startWave').value);
     $('section').hidden=true;$('#coop').hidden=false;
-    const online=['http:','https:'].includes(globalThis.location?.protocol);
+    const online=this.online;
     $('#roomControls').hidden=!online;
     $('#offlineHelp').hidden=online;
     $('#coopChoices').hidden=false;
@@ -29,6 +39,7 @@ export class Lobby {
     this.status('');
   }
   cancel(){
+    if(this.app.mode!=='lobby')return;
     clearTimeout(this.timer);
     this.pending?.close();this.pending=null;
     this.app.mode='menu';
@@ -39,7 +50,7 @@ export class Lobby {
     this.app.audio.audioStart();
     const session=this.pending=new RemoteSession();
     $('#coopChoices').hidden=true;
-    this.status('Подключение…');
+    this.status(options.action==='quick'?'Ищем свободное место…':'Подключение…');
     try{
       await session.connect(options);
       if(this.pending!==session)return;
@@ -49,8 +60,10 @@ export class Lobby {
   failed(session,error){
     if(this.pending!==session)return;
     session.close();this.pending=null;
-    $('#coopChoices').hidden=false;
-    this.status(error.message);
+    if(session.publicMatch)this.cancel();
+    else $('#coopChoices').hidden=false;
+    if(session.publicMatch)$('#result').textContent=error.message;
+    else this.status(error.message);
   }
   watch(session){
     if(this.pending!==session)return;

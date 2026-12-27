@@ -88,7 +88,7 @@ export class Hud extends Painter {
     this.rect(762,17,100,45,12,this.g.resting?'#9bdcff':'#c7f640');
     this.text(timer(this.g.left),812,49,27);
     this.text('ОЧКИ  '+this.g.score,1090,48,24);const session=this.ui.session;
-    const label=session?.remote?'КОД  '+session.code:session?.couch?'ВДВОЁМ':this.ui.practice?'ТРЕНИРОВКА':'РЕКОРД  '+this.ui.best;
+    const label=session?.publicMatch?'ОНЛАЙН  '+this.g.players.length+' / '+COOP.capacity:session?.remote?'КОД  '+session.code:session?.couch?'ВДВОЁМ':this.ui.practice?'ТРЕНИРОВКА':'РЕКОРД  '+this.ui.best;
     this.text(label,1290,48,18);
     let slot=0;
     for(const a of this.g.players)if(a!==this.g.p){

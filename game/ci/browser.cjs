@@ -19,6 +19,7 @@ async function run(){
     }
     const [a,b]=pages;
     await a.goto(pathToFileURL(file).href);
+    assert(await a.isHidden('#quick'));
     await a.click('#coopOpen');
     assert(await a.isVisible('#offlineHelp'));
     await a.click('#couch');
@@ -48,6 +49,42 @@ async function run(){
     await b.keyboard.press('Escape');
     await b.waitForSelector('#mainMenu');
     assert.equal(await b.textContent('h1'),'МАТЧ ИДЁТ');
+    const base='http://127.0.0.1:'+server.address().port;
+    const enter=async p=>{
+      await p.goto(base);
+      await p.waitForSelector('#quick');
+      const response=p.waitForResponse(r=>r.url().endsWith('/api')&&r.request().postDataJSON().action==='quick');
+      await p.click('#quick');
+      const reply=await response;
+      assert(reply.ok());
+      await p.waitForSelector('#coop',{state:'hidden'});
+      return reply.json();
+    };
+    const first=await enter(a);
+    assert.equal(first.packet.players.length,1);
+    assert((await packet(a)).tick>0);
+    const second=await enter(b);
+    assert.equal(first.code,second.code);
+    assert.equal(second.packet.players.length,2);
+    assert(second.packet.tick>0);
+    let joined;
+    for(let i=0;i<8;i++){
+      joined=await packet(a);
+      if(joined.players.length===2)break;
+    }
+    assert.equal(joined.players.length,2);
+    await a.keyboard.press('Escape');
+    a.once('dialog',d=>d.accept());
+    await a.click('#mainMenu');
+    await a.waitForSelector('#quick');
+    let after;
+    for(let i=0;i<8;i++){
+      after=await packet(b);
+      if(after.players.length===1)break;
+    }
+    assert.equal(after.players.length,1);
+    assert.equal(after.players[0].id,second.id);
+    assert(after.tick>joined.tick);
     assert.deepEqual(errors,[]);
   }finally{
     for(const [i,p] of pages.entries())await p.screenshot({path:'diagnostics/player-'+i+'.png'}).catch(console.error);

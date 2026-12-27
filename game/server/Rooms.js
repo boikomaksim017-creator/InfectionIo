@@ -1,9 +1,25 @@
 import { COOP,NET } from '../src/config/coop.js';
 import { command,PROTOCOL,snapshot } from '../src/network/protocol.js';
+import { stockCity } from '../src/world/layout.js';
 import { Match } from '../src/simulation/Match.js';
 
 function randomHex(bytes){
   return Array.from(crypto.getRandomValues(new Uint8Array(bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+// Private codes are hexadecimal. Public identifiers never appear in the code lobby.
+export function isPublic(code){return typeof code==='string'&&code.startsWith('Q')}
+export function freeArena(taken){
+  for(let n=1;n<=NET.rooms;n++){
+    const code='Q'+String(n).padStart(NET.codeLength-1,'0');
+    if(!taken.has(code))return code;
+  }
+  throw Error('Все арены заняты. Попробуй чуть позже');
+}
+export function publicArena(code){
+  const room=new Room(code,stockCity,1);
+  room.started=true;
+  return room;
 }
 
 export class Peer {
@@ -83,9 +99,19 @@ export class Room {
 
 export class Rooms {
   constructor(){this.list=new Map()}
+  quick(now){
+    for(const room of this.list.values()){
+      if(isPublic(room.code)&&!room.game.over&&room.peers.size<COOP.capacity)return room.join(now);
+    }
+    if(this.list.size>=NET.rooms)throw Error('Все арены заняты. Попробуй чуть позже');
+    const room=publicArena(freeArena(this.list));
+    this.list.set(room.code,room);
+    return room.join(now);
+  }
   handle(data,now){
     if(data?.version!==PROTOCOL)throw Error('Обновите страницу игры');
     const {action,layout,first,token,input}=data;
+    if(action==='quick')return this.quick(now);
     if(action==='create'){
       if(this.list.size>=NET.rooms)throw Error('Сервер заполнен');
       let code;
@@ -96,7 +122,10 @@ export class Rooms {
     }
     const room=this.list.get(data.code);
     if(!room)throw Error('Комната не найдена. Проверьте код и адрес сервера');
-    if(action==='join')return room.join(now);
+    if(action==='join'){
+      if(isPublic(room.code))throw Error('Для общей арены нажми «Играть онлайн»');
+      return room.join(now);
+    }
     const peer=room.peers.get(token);
     if(!peer)throw Error('Подключение завершено');
     if(action==='leave'){

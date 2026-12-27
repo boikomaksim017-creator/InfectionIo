@@ -67,12 +67,13 @@ export class GameApp {
   }
   menu(id){
     this.session?.close?.();
+    $('#quick').hidden=!this.lobby.online;
     $('#coopOpen').hidden=false;$('#coop').hidden=true;
     this.mode='menu';this.clearInput();
     $('#editor').hidden=true;$('section').hidden=false;
     $('#setup').hidden=false;$('#mainMenu').hidden=true;
     $('#result').innerHTML=this.intro;
-    $('h1').textContent='INFECTION.IO';$('#launch').textContent='Играть';
+    $('h1').textContent='INFECTION.IO';$('#launch').textContent=this.lobby.online?'Соло':'Играть';
     $('#editMap').hidden=false;$('#editMap').textContent='Редактор карт';
     this.selectMap(id);this.load($('#mapSelect').value,1);
   }
@@ -95,15 +96,20 @@ export class GameApp {
     const extra=remote||couch?'Команда':'Рекорд '+this.best;
     $('#result').textContent='Волна '+g.wave+' из '+g.rules.waves+'　·　Очки '+g.score+'　·　'+extra;
     $('#setup').hidden=!dead||!!remote;
-    $('#mainMenu').hidden=!!remote&&dead;
-    $('#coopOpen').hidden=true;
+    $('#mainMenu').hidden=!!remote&&dead&&!this.session.publicMatch;
+    $('#quick').hidden=$('#coopOpen').hidden=true;
     $('#editMap').hidden=!!remote||!dead&&!this.custom;
     $('#editMap').textContent=this.custom?'К редактору':'Редактор карт';
-    $('#launch').textContent=dead?(remote?'В меню':'Ещё раз · R'):'Продолжить';
+    $('#launch').textContent=dead?(remote&&!this.session.publicMatch?'В меню':'Ещё раз · R'):'Продолжить';
     $('section').hidden=false;
   }
   restart(){
-    if(this.session.remote)return this.menu($('#mapSelect').value);
+    if(this.session.remote){
+      const quick=this.session.publicMatch;
+      this.menu($('#mapSelect').value);
+      if(quick)this.lobby.quick();
+      return;
+    }
     this.start(undefined,undefined,this.session.couch);
   }
   soundLabel(){

@@ -27,6 +27,7 @@ export class RemoteSession {
     }finally{clearTimeout(timer)}
   }
   async connect(options){
+    this.publicMatch=options.action==='quick';
     const data=await this.request(options);
     this.period=data.period||NET.pollMs;
     this.code=data.code;this.token=data.token;this.id=data.id;

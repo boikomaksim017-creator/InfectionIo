@@ -63,3 +63,56 @@ test('packaged Worker serves the release HTML and runs multiplayer on a fresh DB
     assert.equal((await post({...poll(b,1),token:'bad'})).status,400);
   }finally{DB.close()}
 });
+
+const quick={version:PROTOCOL,action:'quick'};
+test('public arenas start solo, preserve live waves, isolate codes and skip finished runs',()=>{
+  const rooms=new Rooms();
+  const privateGame=rooms.handle(create,0);
+  const a=rooms.handle({...quick,layout:{},first:10,code:privateGame.code},1);
+  assert.notEqual(a.code,privateGame.code);
+  assert.equal(a.packet.players.length,1);
+  assert.equal(a.packet.frame.wave,1);
+  assert.equal(a.layout.name,stockCity.name);
+  assert.throws(()=>rooms.handle(join(a.code),2),/арены/);
+  const room=rooms.list.get(a.code);
+  room.game.horde.begin();
+  rooms.tick(18);
+  const b=rooms.handle(quick,19);
+  assert.equal(b.code,a.code);
+  assert.equal(b.packet.frame.wave,2);
+  assert.equal(b.packet.tick,1);
+  assert(rooms.handle(poll(privateGame,1),20).waiting);
+  for(const p of room.game.players)p.hp=0;
+  assert.notEqual(rooms.handle(quick,21).code,a.code);
+});
+
+test('D1 concurrent public arrivals share one arena, spill over, refill and expire',sql,async()=>{
+  const DB=await database();
+  try{
+    const send=(data,now)=>new HostedRooms(DB).handle(data,now);
+    const privateGame=await send(create,1);
+    const arrivals=await Promise.all(Array.from({length:4},()=>send(quick,2)));
+    const [a,b]=arrivals;
+    assert.equal(new Set(arrivals.map(p=>p.code)).size,1);
+    assert.equal(new Set(arrivals.map(p=>p.id)).size,4);
+    assert.equal(new Set(arrivals.map(p=>p.token)).size,4);
+    assert.notEqual(a.code,privateGame.code);
+    assert.equal(a.period,NET.cloudPollMs);
+    assert((await send(poll(privateGame,1),3)).waiting);
+    await assert.rejects(send(join(a.code),4),/арены/);
+    const fifth=await send(quick,5);
+    assert.notEqual(fifth.code,a.code);
+    assert.equal(fifth.packet.players.length,1);
+    await send({version:PROTOCOL,action:'leave',code:a.code,token:a.token},7);
+    const replacement=await send(quick,52);
+    assert.equal(replacement.code,b.code);
+    assert.equal(replacement.packet.players.length,4);
+    assert(replacement.packet.tick>0);
+    await assert.rejects(send(poll(a,1),53),/завершено/);
+    const fresh=await send(quick,NET.disconnectMs+100);
+    assert.equal(fresh.packet.players.length,1);
+    assert.equal(fresh.packet.tick,0);
+    await assert.rejects(send(poll(b,1),NET.disconnectMs+101));
+    await assert.rejects(send({...quick,version:PROTOCOL-1},NET.disconnectMs+102),/Обновите/);
+  }finally{DB.close()}
+});
