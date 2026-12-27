@@ -29,7 +29,7 @@ export const recordPerformance=async(db,room,peer,now,raw,final=false)=>{
   const metrics=JSON.stringify(m);
   const write=db.prepare(`INSERT OR IGNORE INTO match_performance
     (match_id,serial,player,bucket,updated_ms,build,wave,cycle,tick,players,zombies,metrics)
-    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?
+    SELECT ?,?,?,?, ?,?,?,?, ?,?,?,?
     WHERE ?=0 OR NOT EXISTS (
       SELECT 1 FROM match_performance WHERE match_id=? AND serial=?
         AND updated_ms>=? AND metrics=?
