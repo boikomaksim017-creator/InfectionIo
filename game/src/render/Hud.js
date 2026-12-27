@@ -117,7 +117,7 @@ export class Hud extends Painter {
     this.text(label,1290,session?.remote?34:48,18);
     if(session?.remote){
       const ms=Math.round(session.rtt||0);
-      this.text(session.failures?'Связь…':ms?'Пинг '+ms+' мс':'Пинг …',1290,59,16,ms>180?'#a43320':'#415032');
+      this.text(session.failures?'Связь…':ms?(session.channel?.ready?'WS ':'Пинг ')+ms+' мс':'Пинг …',1290,59,16,ms>180?'#a43320':'#415032');
     }
     let slot=0;
     if(!session?.remote)for(const a of this.g.players)if(a!==this.g.p){

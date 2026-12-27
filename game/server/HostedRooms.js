@@ -37,10 +37,28 @@ export class HostedRooms {
     }
     return start+steps*dt;
   }
-  async read(code,now){
+  async handoff(code,until){
+    const clock=Date.now();
+    if(until<=clock)return;
+    await this.db.prepare("UPDATE rooms SET state=json_set(state,'$.stop',1) WHERE code=? AND json_extract(state,'$.lease')>?").bind(code,clock).run();
+    for(let i=0;i<=Math.ceil(NET.leaseMs/NET.waitMs)&&Date.now()<until;i++){
+      await new Promise(resolve=>setTimeout(resolve,NET.waitMs));
+      const row=await this.db.prepare("SELECT json_extract(state,'$.lease') AS lease FROM rooms WHERE code=?").bind(code).first();
+      if(!row?.lease||row.lease<=Date.now())return;
+      until=row.lease;
+    }
+  }
+  async read(code,now,interrupt=true){
     const row=await this.db.prepare('SELECT generation,revision,state FROM rooms WHERE code=? AND expires>?')
       .bind(code,now).first();
-    return row?this.restore(code,now,row):null;
+    if(!row)return null;
+    const lease=JSON.parse(row.state).lease;
+    if(lease>Date.now()){
+      if(!interrupt)return null;
+      await this.handoff(code,lease);
+      return this.read(code,Math.max(now,Date.now()),false);
+    }
+    return this.restore(code,now,row);
   }
   restore(code,now,row){
     const {room,at,queue}=Checkpoint.decode(row.state,this.geometry);
@@ -96,7 +114,7 @@ export class HostedRooms {
     throw Error('Арены заняты. Попробуй подключиться ещё раз');
   }
   // The input is committed before the response. Full snapshot writes are not on the critical path.
-  async poll({code,token,input,since},now){
+  async poll({code,token,input,since},now,retry=true){
     if(typeof token!=='string'||token.length!==NET.tokenBytes*2||!/^[a-f0-9]+$/.test(token))
       throw Error('Подключение завершено');
     if(input?.version!==PROTOCOL||!Number.isSafeInteger(input.seq)||input.seq<1)
@@ -108,7 +126,7 @@ export class HostedRooms {
       UPDATE rooms SET state=json_set(state,'$.queue',
         json_insert(coalesce(json_extract(state,'$.queue'),'[]'),'$[#]',json(?))),
         expires=max(expires,?)
-      WHERE code=? AND expires>? AND EXISTS (
+      WHERE code=? AND expires>? AND coalesce(json_extract(state,'$.lease'),0)<=? AND EXISTS (
         SELECT 1 FROM json_each(rooms.state,'$.peers')
         WHERE json_extract(value,'$.token')=? AND json_extract(value,'$.lastSeen')>=?
           AND json_extract(value,'$.seq')<?
@@ -117,16 +135,20 @@ export class HostedRooms {
         WHERE json_extract(value,'$.token')=? AND json_extract(value,'$.input.seq')>=?
       ) AND coalesce(json_array_length(state,'$.queue'),0)<?
       RETURNING state,generation,revision`).bind(
-        JSON.stringify(entry),now+ttl,code,now,token,now-ttl,
+        JSON.stringify(entry),now+ttl,code,now,now,token,now-ttl,
         clean.seq,token,clean.seq,NET.journalLimit
       ).first();
     if(!row){
       // Reordered requests need no physics replay or full checkpoint transfer.
       const status=await this.db.prepare(
-        "SELECT json_array_length(state,'$.queue') AS pending, EXISTS(SELECT 1 FROM json_each(rooms.state,'$.peers') WHERE json_extract(value,'$.token')=? AND json_extract(value,'$.lastSeen')>=?) AS present FROM rooms WHERE code=? AND expires>?"
+        "SELECT json_extract(state,'$.lease') AS lease,json_array_length(state,'$.queue') AS pending, EXISTS(SELECT 1 FROM json_each(rooms.state,'$.peers') WHERE json_extract(value,'$.token')=? AND json_extract(value,'$.lastSeen')>=?) AS present FROM rooms WHERE code=? AND expires>?"
       ).bind(token,now-ttl,code,now).first();
       if(!status)throw Error('Комната закрыта');
       if(!status.present)throw Error('Подключение завершено');
+      if(status.lease&&retry){
+        await this.handoff(code,status.lease);
+        return this.poll({code,token,input,since},Math.max(Date.now(),now),false);
+      }
       if(status.pending>=NET.journalLimit){
         const live=await this.read(code,now);
         if(live)await this.save(live);

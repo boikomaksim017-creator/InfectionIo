@@ -11,7 +11,7 @@ export function channel(socket,service){
     ended=true;
     try{socket.close(4001,'Stream closed')}catch{}
   };
-  socket.addEventListener('close',()=>{ended=true});
+  socket.addEventListener('close',()=>{ended=true;if(seat)service.disconnect?.(seat)});
   socket.addEventListener('error',close);
   socket.addEventListener('message',async event=>{
     if(ended)return;
@@ -30,7 +30,7 @@ export function channel(socket,service){
       const packet=reply.packet;
       const update=packet&&(!delta.last||packet.tick>delta.last.tick||packet.frame.over)?
         delta.encode(packet):{};
-      socket.send(JSON.stringify({seq:input.seq,...update}));
+      socket.send(JSON.stringify({seq:input.seq,memory:!!reply.memory,...update}));
     }catch(error){
       if(!ended&&error.message==='Устаревшая команда')socket.send(JSON.stringify({seq:number,stale:true}));
       else close();

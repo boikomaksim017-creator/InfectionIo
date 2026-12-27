@@ -1,3 +1,4 @@
+import { Realtime } from './Realtime.js';
 import { channel } from './Channel.js';
 import { HostedRooms } from './HostedRooms.js';
 import { NET } from '../src/config/coop.js';
@@ -5,7 +6,7 @@ import { WORLD } from '../src/config/rules.js';
 
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 export function worker(html){
-  const geometry={};
+  const geometry={},realtime=new Realtime();
   return {
     async fetch(request,env,ctx){
       const url=new URL(request.url);
@@ -18,7 +19,11 @@ export function worker(html){
         if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Upgrade required',{status:426});
         const [client,socket]=Object.values(new WebSocketPair());
         socket.accept();
-        channel(socket,new HostedRooms(env.DB,geometry,ctx));
+        const service=new HostedRooms(env.DB,geometry,ctx);
+        channel(socket,{
+          handle:(data,now)=>realtime.handle(service,data,now),
+          disconnect:seat=>realtime.disconnect(service,seat)
+        });
         return new Response(null,{status:101,webSocket:client});
       }
       if(request.method!=='POST'||url.pathname!=='/api')return new Response('Not found',{status:404});
@@ -32,6 +37,7 @@ export function worker(html){
         if(raw.byteLength>limit)throw Error('Карта слишком большая');
         const data=JSON.parse(new TextDecoder().decode(raw));
         const result=await new HostedRooms(env.DB,geometry,ctx).handle(data,Date.now());
+        if(result.token&&typeof WebSocketPair!=='undefined')result.stream=1;
         return Response.json(result,{headers});
       }catch(error){
         const internal=error instanceof TypeError||error.message.startsWith('D1_');

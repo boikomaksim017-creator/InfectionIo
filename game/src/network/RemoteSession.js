@@ -1,3 +1,4 @@
+import { Channel } from './Channel.js';
 import { command,PROTOCOL } from './protocol.js';
 import { FrameDecoder } from './Frame.js';
 import { Motion } from './Motion.js';
@@ -34,6 +35,7 @@ export class RemoteSession {
   async connect(options){
     this.publicMatch=options.action==='quick';
     const data=await this.request(options);
+    this.stream=data.stream===1&&typeof WebSocket==='function';
     this.period=data.period||NET.pollMs;
     if(data.period)this.limit=NET.inFlight;
     this.code=data.code;this.token=data.token;this.id=data.id;
@@ -59,7 +61,16 @@ export class RemoteSession {
     this.pending={};
     const start=performance.now();
     try{
-      const data=await this.request({action:'poll',input,since:this.decoder.tick});
+      let data;
+      if(this.channel?.ready){
+        try{data=await this.channel.send(input,this.decoder.tick)}
+        catch(error){
+          if(!error.fallback)throw error;
+          if(this.closed||input.seq<this.seq)return;
+        }
+      }
+      if(!data)data=await this.request({action:'poll',input,since:this.decoder.tick});
+      if(data.stale)return;
       const ms=performance.now()-start;
       this.rtt=this.rtt===undefined?ms:this.rtt*.75+ms*.25;
       this.failures=0;
@@ -76,6 +87,9 @@ export class RemoteSession {
     const raw=readInput();
     if(!this.animating){
       this.animating=true;
+      if(this.stream){
+        try{this.channel=new Channel(this)}catch{this.stream=false}
+      }
       this.motion.accept(this.current,0);
     }
     this.motion.step(elapsed,raw,this.seq+1);
@@ -87,7 +101,11 @@ export class RemoteSession {
     this.elapsed+=elapsed*1000;
     // Bound traffic and overlap round trips only on the hosted transport.
     const companions=this.limit>1?this.current.players.filter(p=>!p.away&&p.id!==this.id).length:0;
-    const interval=Math.max(this.period+companions*NET.extraPlayerMs,(this.rtt||0)/this.limit);
+    const streaming=this.channel?.ready;
+    const fast=streaming&&this.channel.memory;
+    this.limit=streaming?NET.socketWindow:this.period===NET.cloudPollMs?NET.inFlight:1;
+    const period=fast?NET.streamMs:this.period+companions*NET.extraPlayerMs;
+    const interval=Math.max(period,(this.rtt||0)/this.limit);
     if(this.inFlight<this.limit&&(this.elapsed>=interval||urgent)&&!this.closed&&!this.current.over){
       this.elapsed=0;
       this.poll().catch(e=>{this.error=e.message});
@@ -96,6 +114,7 @@ export class RemoteSession {
   frame(){return this.current}
   close(){
     this.closed=true;
+    this.channel?.close();
     for(const request of this.requests)request.abort();
     this.requests.clear();
     if(!this.token)return;
