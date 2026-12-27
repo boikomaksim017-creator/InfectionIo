@@ -62,59 +62,65 @@ export class Arena {
   }
   rebuild(){
     this.dirty=false;
+    const cache=this.geometry;
+    const key=cache&&JSON.stringify([this.width,this.height,...this.walls.map(b=>[b.x,b.y,b.w,b.h])]);
+    if(cache&&cache.key===key){
+      this.links=cache.links;
+      this.sites=cache.sites;
+      this.corners=cache.corners;
+      return;
+    }
     this.sites=[];
     for(let x=100;x<this.width-85;x+=80)for(let y=100;y<this.height-85;y+=80){
       if(!this.solid(x,y,74))this.sites.push({x,y});
     }
-    // Lazy single-target shortest paths. Avoid a cubic rebuild after each broken fence.
     this.corners=[];
     for(const b of this.walls)for(const u of [-1,1])for(const v of [-1,1]){
       const x=b.x+(b.w+WORLD.corner)*u,y=b.y+(b.h+WORLD.corner)*v;
       if(x>=WORLD.marginX&&x<=this.width-WORLD.marginX&&y>=WORLD.marginTop&&y<=this.height-WORLD.marginBottom&&!this.solid(x,y))
         this.corners.push({x,y});
     }
-    // Only reusable static visibility indices live in the worker cache.
-    // Every match owns its wall health, corner costs and paths.
-    this.edges=new Map();
-    if(this.geometry){
-      const key=JSON.stringify([this.width,this.height,...this.walls.map(b=>[b.x,b.y,b.w,b.h])]);
-      if(this.geometry.key!==key){this.geometry.key=key;this.geometry.links=[]}
-      this.links=this.geometry.links;
-      this.corners.forEach((q,i)=>q.index=i);
-    }
-    this.target=null;
+    this.corners.forEach((q,i)=>q.index=i);
+    this.links=[];
+    // Cache immutable geometry only, never per-match costs, entities or destinations.
+    if(cache)Object.assign(cache,{key,links:this.links,sites:this.sites,corners:this.corners});
   }
   neighbors(a){
-    if(!this.edges.has(a)){
-      let indices=this.links?.[a.index];
-      if(!indices){
-        indices=[];
-        this.corners.forEach((b,i)=>{if(a!==b&&this.clear(a,b,WORLD.clearance))indices.push(i)});
-        if(this.links)this.links[a.index]=indices;
+    if(!this.links[a.index]){
+      const edges=[];
+      for(const b of this.corners){
+        if(a!==b&&this.clear(a,b,WORLD.clearance))edges.push([b,dist(a,b)]);
       }
-      this.edges.set(a,indices.map(i=>[this.corners[i],dist(a,this.corners[i])]));
+      this.links[a.index]=edges;
     }
-    return this.edges.get(a);
+    return this.links[a.index];
   }
   waypoint(a,target){
     if(this.clear(a,target,WORLD.clearance))return target;
-    if(!this.target||dist(this.target,target)>10){
-      this.target={...target};
-      const pending=new Set(this.corners);
-      for(const q of pending)q.cost=this.clear(q,target,WORLD.clearance)?dist(q,target):Infinity;
-      while(pending.size){
-        let best;
-        for(const q of pending)if(!best||q.cost<best.cost)best=q;
-        if(!Number.isFinite(best.cost))break;
-        pending.delete(best);
-        for(const [q,d] of this.neighbors(best))q.cost=Math.min(q.cost,best.cost+d);
+    // A* explores only corners that can improve the route to this destination.
+    // The heuristic is straight-line distance. The first visible exit is optimal.
+    const n=this.corners.length;
+    const costs=new Float64Array(n).fill(Infinity),rank=new Float64Array(n).fill(Infinity);
+    const first=new Array(n),closed=new Uint8Array(n);
+    for(const q of this.corners){
+      const start=dist(a,q);
+      if(start<=2||!this.clear(a,q,WORLD.clearance))continue;
+      costs[q.index]=start;
+      rank[q.index]=start+dist(q,target);
+      first[q.index]=q;
+    }
+    for(;;){
+      let best=-1,length=Infinity;
+      for(let i=0;i<n;i++)if(rank[i]<length){best=i;length=rank[i]}
+      if(best<0)return target;
+      const q=this.corners[best];
+      if(this.clear(q,target,WORLD.clearance))return first[best];
+      closed[best]=1;rank[best]=Infinity;
+      for(const [b,d] of this.neighbors(q)){
+        const j=b.index,next=costs[best]+d;
+        if(closed[j]||next>=costs[j])continue;
+        costs[j]=next;rank[j]=next+dist(b,target);first[j]=first[best];
       }
     }
-    let best=Infinity,point=target;
-    for(const q of this.corners){
-      const start=dist(a,q),length=start+q.cost;
-      if(start>2&&length<best&&this.clear(a,q,WORLD.clearance)){best=length;point=q}
-    }
-    return point;
   }
 }
