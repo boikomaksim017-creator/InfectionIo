@@ -75,7 +75,7 @@ if(event?.head_commit?.message?.includes('[check-live]')){
         await pause(16);
       }
       gaps.sort((a,b)=>a-b);
-      console.log('LIVE pair transport='+[a,b].map(s=>s.channel?.ready?(s.channel.memory?'RAM':'WS'):'HTTP').join('/'));
+      console.log('LIVE pair transport='+[a,b].map(s=>s.channel?.ready?(s.channel.memory?'RAM':'WS '+s.channel.incremental+'/'+s.channel.updates):'HTTP').join('/'));
       console.log('LIVE pipeline frames='+gaps.length+' median update gap='+Math.round(gaps[Math.floor(gaps.length/2)])+
         'ms server ticks='+seen+' rtt='+Math.round(a.rtt)+'ms');
       assert(gaps.length>=4);
@@ -114,7 +114,7 @@ if(event?.head_commit?.message?.includes('[check-live]')){
         await pause(16);
       }
       gaps.sort((x,y)=>x-y);
-      console.log('LIVE trio transport='+sessions.map(s=>s.channel?.ready?(s.channel.memory?'RAM':'WS'):'HTTP').join('/'));
+      console.log('LIVE trio transport='+sessions.map(s=>s.channel?.ready?(s.channel.memory?'RAM':'WS '+s.channel.incremental+'/'+s.channel.updates):'HTTP').join('/'));
       console.log('LIVE trio frames='+gaps.length+' median gap='+Math.round(gaps[Math.floor(gaps.length/2)])+
         'ms p95 gap='+Math.round(gaps[Math.floor(gaps.length*.95)])+'ms rtt='+sessions.map(s=>Math.round(s.rtt)).join('/')+'ms');
       assert(gaps.length>=5);

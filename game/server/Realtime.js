@@ -17,6 +17,7 @@ export class Realtime {
     if(typeof code!=='string'||code.length!==NET.codeLength||!profileKey(token)||
        input?.version!==PROTOCOL||!Number.isSafeInteger(input.seq)||input.seq<1)throw Error('Недопустимый ввод');
     for(const [key,state] of this.active)if(now>=state.until)this.active.delete(key);
+    service.streaming=true;
     const contacts=this.contacts;
     for(const [key,last] of contacts)if(now-last>NET.contactMs)contacts.delete(key);
     if(contacts.size<NET.rooms*NET.socketWindow||contacts.has(token))contacts.set(token,now);
@@ -25,7 +26,9 @@ export class Realtime {
     for(let n=0;this.claims.has(code)&&n<NET.claimWait;n++)await new Promise(r=>setTimeout(r,NET.waitMs));
     let live=this.active.get(code);
     if(live&&Date.now()>=live.until){this.active.delete(code);live=null}
-    if(!live&&!this.claims.has(code)&&!this.retry.has(code)&&this.claims.size<NET.rooms){
+    const known=service.replica?.room;
+    const colocated=!known||[...known.peers.keys()].every(t=>contacts.has(t));
+    if(!live&&colocated&&!this.claims.has(code)&&!this.retry.has(code)&&this.claims.size<NET.rooms){
       this.claims.add(code);
       try{
         const candidate=await service.read(code,now,false);
@@ -34,6 +37,7 @@ export class Realtime {
           candidate.until=Date.now()+NET.leaseMs;
           if(await this.persist(service,candidate,true)){
             live=candidate;
+            service.replica=null;
             this.active.set(code,live);
           }
         }
@@ -43,6 +47,7 @@ export class Realtime {
     if(!live||!live.room.peers.has(token)||live.stopping||Date.now()>=live.until){
       return service.handle(data,now);
     }
+    service.replica=null;
     const {room}=live,peer=room.peers.get(token);
     if(input.seq<=peer.seq)throw Error('Устаревшая команда');
     live.time=Math.max(live.time,now);

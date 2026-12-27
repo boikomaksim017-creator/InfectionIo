@@ -6,6 +6,7 @@ export class Channel {
   constructor(session){
     this.pending=new Map();
     this.delta=new Delta();
+    this.updates=this.incremental=this.fast=0;
     const url=new URL(session.endpoint,globalThis.location?.href);
     url.protocol=url.protocol==='https:'?'wss:':'ws:';
     url.pathname='/stream';
@@ -13,7 +14,7 @@ export class Channel {
     const socket=this.socket=new WebSocket(url);
     this.seat={stream:1,version:PROTOCOL,code:session.code,token:session.token};
     const fail=()=>this.close();
-    this.timer=setTimeout(fail,NET.timeoutMs);
+    this.timer=setTimeout(fail,NET.openMs);
     socket.onopen=()=>{clearTimeout(this.timer);this.ready=true};
     socket.onclose=socket.onerror=fail;
     socket.onmessage=event=>{
@@ -21,7 +22,12 @@ export class Channel {
         const data=JSON.parse(event.data),request=this.pending.get(data.seq);
         if(!request)throw Error('Неизвестная команда');
         const packet=data.packet||data.changes?this.delta.decode(data):null;
-        this.memory=!!data.memory;
+        if(!data.stale){
+          this.memory=!!data.memory;
+          this.updates++;
+          if(data.incremental)this.incremental++;
+          if(data.memory)this.fast++;
+        }
         clearTimeout(request.timer);
         this.pending.delete(data.seq);
         request.resolve({packet,stale:data.stale});

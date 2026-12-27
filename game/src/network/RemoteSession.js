@@ -106,6 +106,8 @@ export class RemoteSession {
     this.limit=streaming?NET.socketWindow:this.period===NET.cloudPollMs?NET.inFlight:1;
     const period=fast?NET.streamMs:this.period+companions*NET.extraPlayerMs;
     const interval=Math.max(period,(this.rtt||0)/this.limit);
+    // Never race the first socket lease against HTTP from the same player.
+    if(this.channel&&!streaming&&!this.channel.closed)return;
     if(this.inFlight<this.limit&&(this.elapsed>=interval||urgent)&&!this.closed&&!this.current.over){
       this.elapsed=0;
       this.poll().catch(e=>{this.error=e.message});

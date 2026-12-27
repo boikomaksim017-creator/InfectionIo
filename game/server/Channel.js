@@ -30,7 +30,7 @@ export function channel(socket,service){
       const packet=reply.packet;
       const update=packet&&(!delta.last||packet.tick>delta.last.tick||packet.frame.over)?
         delta.encode(packet):{};
-      socket.send(JSON.stringify({seq:input.seq,memory:!!reply.memory,...update}));
+      socket.send(JSON.stringify({seq:input.seq,memory:!!reply.memory,incremental:!!reply.incremental,stale:reply.stale,...update}));
     }catch(error){
       if(!ended&&error.message==='Устаревшая команда')socket.send(JSON.stringify({seq:number,stale:true}));
       else close();

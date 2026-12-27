@@ -60,11 +60,12 @@ export class HostedRooms {
     }
     return this.restore(code,now,row);
   }
-  restore(code,now,row){
-    const {room,at,queue}=Checkpoint.decode(row.state,this.geometry);
-    let tickAt=at,time=at;
+  restore(code,now,row,cache=null){
+    const {room,at,queue}=cache?
+      {room:cache.room,at:cache.tickAt,queue:JSON.parse(row.tail)}:Checkpoint.decode(row.state,this.geometry);
+    let tickAt=at,time=cache?cache.time:at;
     // Replay the durable log in database order, even after eviction or a failed checkpoint.
-    for(const entry of queue){
+    for(const entry of cache?queue.slice(cache.consumed):queue){
       time=Math.max(time,entry.at);
       tickAt=this.advance(room,tickAt,time,entry);
     }
@@ -122,6 +123,9 @@ export class HostedRooms {
     const ttl=timeoutFor(code);
     const clean=command(input.seq,input);
     const entry={token,input:clean,at:now,since:Number.isSafeInteger(since)?since:-1};
+    // A socket owns one private replica. Same generation + revision guarantees
+    // an append-only queue. A join, leave, handoff or checkpoint changes revision.
+    const cache=this.replica;
     const row=await this.db.prepare(`
       UPDATE rooms SET state=json_set(state,'$.queue',
         json_insert(coalesce(json_extract(state,'$.queue'),'[]'),'$[#]',json(?))),
@@ -134,9 +138,12 @@ export class HostedRooms {
         SELECT 1 FROM json_each(rooms.state,'$.queue')
         WHERE json_extract(value,'$.token')=? AND json_extract(value,'$.input.seq')>=?
       ) AND coalesce(json_array_length(state,'$.queue'),0)<?
-      RETURNING state,generation,revision`).bind(
+      RETURNING generation,revision,
+        CASE WHEN generation=? AND revision=? THEN NULL ELSE state END AS state,
+        CASE WHEN generation=? AND revision=? THEN json_extract(state,'$.queue') END AS tail`).bind(
         JSON.stringify(entry),now+ttl,code,now,now,token,now-ttl,
-        clean.seq,token,clean.seq,NET.journalLimit
+        clean.seq,token,clean.seq,NET.journalLimit,
+        cache?.key[1]??'',cache?.key[2]??-1,cache?.key[1]??'',cache?.key[2]??-1
       ).first();
     if(!row){
       // Reordered requests need no physics replay or full checkpoint transfer.
@@ -156,16 +163,30 @@ export class HostedRooms {
       }
       throw Error('Устаревшая команда');
     }
-    const live=this.restore(code,now,row);
+    const latest=this.replica;
+    if(latest&&latest.key[1]===row.generation&&latest.key[2]>row.revision)return {stale:true};
+    const same=latest&&latest.key[1]===row.generation&&latest.key[2]===row.revision;
+    if(same&&row.tail&&latest.consumed>=JSON.parse(row.tail).length)return {stale:true};
+    // Full replies may race while the first command is loading. Keep the longest prefix.
+    if(same&&!row.tail&&latest.consumed>=(JSON.parse(row.state).queue?.length||0))return {stale:true};
+    const live=this.restore(code,now,row,row.tail?(same?latest:cache):null);
     if(!live)throw Error('Комната закрыта');
     const {room}=live;
+    if(this.streaming)this.replica=live;
     if(this.ctx?.waitUntil){
-      if(live.consumed===1||live.consumed%NET.checkpointEvery===0)
+      const checkpoint=this.streaming?live.consumed%NET.streamCheckpoint===0:
+        live.consumed===1||live.consumed%NET.checkpointEvery===0;
+      if(checkpoint)
         this.ctx.waitUntil(this.save(live).catch(()=>console.error('Checkpoint deferred')));
     }else await this.save(live);
     const peer=room.peers.get(token);
     if(!peer)throw Error('Подключение завершено');
+    const pending=peer.events;
     const result=room.state(peer);
+    if(this.streaming){
+      peer.events=pending;
+      result.incremental=!!row.tail;
+    }
     if(result.packet&&Number.isSafeInteger(since))
       result.packet.events=result.packet.events.filter(e=>e.tick>since);
     return result;
