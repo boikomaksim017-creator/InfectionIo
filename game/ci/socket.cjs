@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 // Only use the private lobby. Do not retain request payloads or the room code in logs.
 module.exports=async function checkSocket(browser,url){
   const pages=[],errors=[],ticks=[-1,-1],frames=[0,0],memory=[0,0],changes=[0,0];
+  const departed=new Set();
   const reports=[new Set(),new Set()];
   let initialRoster,restored=false,reconnectedFrames=0,cut=false,httpReplies=0;
   try{
@@ -11,6 +12,12 @@ module.exports=async function checkSocket(browser,url){
       pages.push(page);
       page.setDefaultTimeout(10000);
       page.on('pageerror',err=>errors.push(err.message));
+      page.on('response',res=>{
+        if(!res.url().endsWith('/api')||!res.ok())return;
+        const {action,observation}=res.request().postDataJSON();
+        if(action==='leave'&&Number.isInteger(observation?.shownTick)&&Number.isFinite(observation.shownHp))
+          departed.add(i);
+      });
       if(!i){
         await page.addInitScript(()=>{
           window.WebSocket=class extends WebSocket{
@@ -84,13 +91,22 @@ module.exports=async function checkSocket(browser,url){
       const match=(await page.textContent('#result')).match(/Матч № ([0-9A-F]{12})/);
       assert(match,'match report number missing after reconnect');
       ids.push(match[1]);
-      await page.click('#launch');
     }
     assert.equal(ids[0],ids[1]);
     console.log('LIVE shared diagnostic reference='+ids[0]);
+    // A real player returns to the menu before closing the tab. Allow both keepalives to complete.
+    for(const [i,page] of pages.entries()){
+      page.once('dialog',d=>d.accept());
+      if(await page.isVisible('#mainMenu'))await page.click('#mainMenu');
+      for(let n=0;n<65&&!departed.has(i);n++)await page.waitForTimeout(100);
+      assert(departed.has(i),'exit did not acknowledge a rendered frame');
+    }
+    console.log('LIVE two client frame observations acknowledged');
     assert.deepEqual(errors,[]);
   }finally{
     for(const page of pages){
+      if(departed.has(pages.indexOf(page))){await page.close();continue}
+      page.removeAllListeners('dialog');
       page.on('dialog',d=>d.accept());
       await page.keyboard.press('Escape').catch(()=>{});
       await page.click('#mainMenu',{timeout:1400}).catch(()=>{});
