@@ -224,3 +224,25 @@ test('LAN profiles resume their own public or private seat without merging names
   assert.equal(b.id,c.id);assert.equal(c.packet.players.length,2);
   assert.notEqual(c.token,b.token);
 });
+
+test('release replaces pending held fire during congestion, but a quick tap survives',async()=>{
+  const s=new RemoteSession(),g=range();
+  s.request=async()=>({id:1,layout:g.arena.layout,period:50,packet:snapshot(g,0)});
+  await s.connect({action:'quick'});
+  s.inFlight=s.limit;
+  const step=(trigger,dx=0)=>s.advance(.016,()=>({trigger,dx,dy:0}),()=>{});
+  s.sent=command(1,{trigger:true});
+  step(true,1);
+  step(false);
+  assert.equal(s.pending.trigger,false);
+  assert.equal(s.pending.dx,0);
+  s.sent=command(2,{});
+  step(true);
+  step(false);
+  assert.equal(s.pending.trigger,true);
+  s.cancelFire();
+  assert.equal(s.pending.trigger,false);
+  step(true,-1);
+  s.clearPending();
+  assert.deepEqual(s.pending,{});
+});

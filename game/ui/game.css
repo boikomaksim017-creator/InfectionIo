@@ -78,7 +78,7 @@ main>canvas,#touchControls,#touchControls *{touch-action:none;user-select:none;-
 .padActions button{font:italic 900 14px Arial;padding:0 10px;min-height:40px;color:#151713;border-width:2px;box-shadow:0 2px;border-radius:12px;transform:none}
 #touchMenu{background:#fffef4}
 .padActions button:active{transform:translateY(2px);box-shadow:none}
-@media (orientation:portrait){
+@media (orientation:portrait) and (min-height:410px){
   #touchControls:not([hidden]){bottom:auto;top:calc(100% + clamp(6px,12dvh - 7vw,72px))}
   .pad,.padActions{opacity:1}
   .padActions button{min-height:44px}

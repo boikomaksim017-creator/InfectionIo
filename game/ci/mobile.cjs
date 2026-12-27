@@ -113,7 +113,9 @@ async function touchControls(browser,base,data){
     await expectInput('first finger fires',c=>c.trigger);
     const extra={...center,id:2,x:center.x-65};
     await touch('touchStart',aim,extra);
-    await touch('touchEnd',aim);
+    await touch('touchEnd',extra);
+    const lifted=await page.evaluate(()=>window.observed.find(e=>e[0]==='pointerup'));
+    assert(Math.abs(lifted[3]-extra.x)<2,'second contact must be lifted');
     await expectInput('lifting another finger must not break held fire',c=>c.trigger&&Math.cos(c.angle)>.8);
     await touch('touchMove',{...aim,y:aim.y-50});
     await expectInput('canvas drag stays active',c=>c.trigger&&c.angle<-.25);
@@ -124,6 +126,10 @@ async function touchControls(browser,base,data){
     await touch('touchStart',walk);
     await touch('touchStart',walk,fire);
     await expectInput('two sticks',c=>c.dx>.65&&c.trigger&&Math.sin(c.angle)<-.9);
+    await touch('touchEnd',walk);
+    await expectInput('release movement only',c=>!c.dx&&c.trigger);
+    await touch('touchStart',walk,fire);
+    await expectInput('recover movement',c=>c.dx>.65&&c.trigger);
     await touch('touchCancel');
     await expectInput('two releases',c=>!c.dx&&!c.dy&&!c.trigger);
     await touch('touchStart',walk);

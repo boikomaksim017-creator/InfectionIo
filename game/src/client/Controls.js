@@ -26,7 +26,7 @@ export class Controls {
     for(const slot of [this.walk,this.shot])if(slot)this.release(slot.id,true);
     this.dx=this.dy=0;
     this.direction=null;
-    this.hideCursor=false;
+    this.hideCursor=this.touch;
   }
   release(id,cancel){
     if(this.walk?.id===id){
