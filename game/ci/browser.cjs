@@ -54,6 +54,7 @@ async function run(){
     await b.keyboard.press('Escape');
     await b.waitForSelector('#mainMenu');
     assert.equal(await b.textContent('h1'),'МАТЧ ИДЁТ');
+    assert.match(await b.textContent('#result'),/Матч № [0-9A-F]{12} · Игрок 2/);
     const base='http://127.0.0.1:'+server.address().port;
     const enter=async p=>{
       await p.goto(base);

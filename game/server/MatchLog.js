@@ -63,7 +63,7 @@ export class MatchLog {
 }
 
 // Only a winning checkpoint may publish a report. A delayed write cannot undo a newer one.
-export async function archive(db,row){
+export const archive=async(db,row)=>{
   const write=db.prepare(`INSERT INTO match_reports
     (match_id,updated_ms,revision,build,mode,reason,wave,tick,players,events)
     VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(match_id) DO UPDATE SET
@@ -75,4 +75,4 @@ export async function archive(db,row){
     (SELECT match_id FROM match_reports ORDER BY updated_ms DESC,match_id DESC LIMIT -1 OFFSET ?)`)
     .bind(row[1]-limits.age,limits.reports);
   await db.batch([write,prune]);
-}
+};
