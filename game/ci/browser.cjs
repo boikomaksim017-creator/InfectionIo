@@ -92,6 +92,18 @@ async function run(){
     assert.equal(after.players.length,1);
     assert.equal(after.players[0].id,second.id);
     assert(after.tick>joined.tick);
+    // A second tab takes over even while the old page is polling.
+    const tab=await b.context().newPage();
+    tab.setDefaultTimeout(10000);
+    tab.on('pageerror',err=>errors.push(err.message));
+    const back=await enter(tab);
+    assert.equal(back.code,second.code);
+    assert.equal(back.id,second.id);
+    assert.equal(back.packet.players.length,1);
+    assert.notEqual(back.token,second.token);
+    await b.waitForSelector('#quick');
+    assert.equal((await packet(tab)).players.length,1);
+    await tab.close();
     assert.deepEqual(errors,[]);
   }finally{
     for(const [i,p] of pages.entries())await p.screenshot({path:'diagnostics/player-'+i+'.png'}).catch(console.error);

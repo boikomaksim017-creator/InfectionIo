@@ -1,4 +1,4 @@
-import { Rooms,freeArena,publicArena } from './Rooms.js';
+import { Rooms,freeArena,publicArena,timeoutFor,profileKey } from './Rooms.js';
 import { Checkpoint } from './Checkpoint.js';
 import { GAME } from '../src/config/rules.js';
 import { NET,COOP } from '../src/config/coop.js';
@@ -10,7 +10,7 @@ export class HostedRooms {
   async insert(room,now){
     return (await this.db.prepare(
       'INSERT OR IGNORE INTO rooms (code,generation,revision,expires,state) SELECT ?,?,0,?,? WHERE (SELECT COUNT(*) FROM rooms) < ?'
-    ).bind(room.code,crypto.randomUUID(),now+NET.disconnectMs,Checkpoint.encode(room,now),NET.rooms).run()).meta.changes;
+    ).bind(room.code,crypto.randomUUID(),now+timeoutFor(room.code),Checkpoint.encode(room,now),NET.rooms).run()).meta.changes;
   }
   async create(data,now){
     const rooms=new Rooms();
@@ -51,7 +51,7 @@ export class HostedRooms {
       tickAt=this.advance(room,tickAt,time,entry);
     }
     time=Math.max(time,now);
-    for(const peer of room.peers.values())if(time-peer.lastSeen>NET.disconnectMs)room.leave(peer);
+    for(const peer of room.peers.values())if(time-peer.lastSeen>timeoutFor(code))room.leave(peer);
     if(!room.peers.size)return null;
     tickAt=this.advance(room,tickAt,time);
     return {room,time,tickAt,consumed:queue.length,key:[code,row.generation,row.revision]};
@@ -65,22 +65,22 @@ export class HostedRooms {
     const op=this.db.prepare(`UPDATE rooms SET state=json_set(?, '$.queue',
       json((SELECT json_group_array(json(value)) FROM json_each(rooms.state,'$.queue') WHERE key>=?))),
       expires=max(expires,?),revision=revision+1 WHERE code=? AND generation=? AND revision=?`)
-      .bind(Checkpoint.encode(room,tickAt),consumed,time+NET.disconnectMs,...key);
+      .bind(Checkpoint.encode(room,tickAt),consumed,time+timeoutFor(room.code),...key);
     return (await op.run()).meta.changes;
   }
-  async quick(now,name){
+  async quick(now,name,key){
     // Scan only on admission. Keep private maps and tokens out of matchmaking.
     for(let attempt=0;attempt<NET.storageRetries;attempt++){
       const row=await this.db.prepare(
-        "SELECT json_group_array(json_object('code',code,'size',(SELECT COUNT(*) FROM json_each(rooms.state,'$.peers') WHERE json_extract(value,'$.lastSeen')>=?))) AS arenas FROM rooms WHERE code GLOB 'Q*'"
-      ).bind(now-NET.disconnectMs).first();
-      const arenas=JSON.parse(row.arenas).sort((a,b)=>b.size-a.size||a.code.localeCompare(b.code));
+        "SELECT json_group_array(json_object('code',code,'resume',EXISTS(SELECT 1 FROM json_each(rooms.state,'$.peers') WHERE json_extract(value,'$.profile')=?),'size',(SELECT COUNT(*) FROM json_each(rooms.state,'$.peers') WHERE json_extract(value,'$.lastSeen')>=?))) AS arenas FROM rooms WHERE code GLOB 'Q*'"
+      ).bind(key,now-NET.publicDisconnectMs).first();
+      const arenas=JSON.parse(row.arenas).sort((a,b)=>b.resume-a.resume||b.size-a.size||a.code.localeCompare(b.code));
       let conflict=false;
-      for(const {code,size} of arenas){
-        if(size>=COOP.capacity)continue;
+      for(const {code,size,resume} of arenas){
+        if(!resume&&size>=COOP.capacity)continue;
         const live=await this.read(code,now);
-        if(!live||live.room.game.over||live.room.peers.size>=COOP.capacity)continue;
-        const result=live.room.join(live.time,name);
+        if(!live||live.room.game.over||(live.room.peers.size>=COOP.capacity&&!live.room.previous(key)))continue;
+        const result=live.room.join(live.time,name,key);
         if(await this.save(live))return {...result,period:NET.cloudPollMs};
         conflict=true;
         break;
@@ -88,7 +88,7 @@ export class HostedRooms {
       if(conflict)continue;
       // Concurrent first arrivals pick the same free key. Only one INSERT wins.
       const room=publicArena(freeArena(new Set(arenas.map(a=>a.code))));
-      const result=room.join(now,name);
+      const result=room.join(now,name,key);
       if(await this.insert(room,now))return {...result,period:NET.cloudPollMs};
       const count=await this.db.prepare('SELECT COUNT(*) AS n FROM rooms WHERE expires>?').bind(now).first();
       if(count.n>=NET.rooms&&attempt>0)break;
@@ -101,6 +101,7 @@ export class HostedRooms {
       throw Error('Подключение завершено');
     if(input?.version!==PROTOCOL||!Number.isSafeInteger(input.seq)||input.seq<1)
       throw Error('Устаревшая команда');
+    const ttl=timeoutFor(code);
     const clean=command(input.seq,input);
     const entry={token,input:clean,at:now,since:Number.isSafeInteger(since)?since:-1};
     const row=await this.db.prepare(`
@@ -116,15 +117,19 @@ export class HostedRooms {
         WHERE json_extract(value,'$.token')=? AND json_extract(value,'$.input.seq')>=?
       ) AND coalesce(json_array_length(state,'$.queue'),0)<?
       RETURNING state,generation,revision`).bind(
-        JSON.stringify(entry),now+NET.disconnectMs,code,now,token,now-NET.disconnectMs,
+        JSON.stringify(entry),now+ttl,code,now,token,now-ttl,
         clean.seq,token,clean.seq,NET.journalLimit
       ).first();
     if(!row){
-      const live=await this.read(code,now);
-      if(!live)throw Error('Комната закрыта');
-      if(!live.room.peers.has(token))throw Error('Подключение завершено');
-      if(live.consumed>=NET.journalLimit){
-        await this.save(live);
+      // Reordered requests need no physics replay or full checkpoint transfer.
+      const status=await this.db.prepare(
+        "SELECT json_array_length(state,'$.queue') AS pending, EXISTS(SELECT 1 FROM json_each(rooms.state,'$.peers') WHERE json_extract(value,'$.token')=? AND json_extract(value,'$.lastSeen')>=?) AS present FROM rooms WHERE code=? AND expires>?"
+      ).bind(token,now-ttl,code,now).first();
+      if(!status)throw Error('Комната закрыта');
+      if(!status.present)throw Error('Подключение завершено');
+      if(status.pending>=NET.journalLimit){
+        const live=await this.read(code,now);
+        if(live)await this.save(live);
         throw Error('Очередь заполнена. Войди снова');
       }
       throw Error('Устаревшая команда');
@@ -147,7 +152,7 @@ export class HostedRooms {
     if(data?.version!==PROTOCOL)throw Error('Обновите страницу игры');
     if(data.action==='create'||data.action==='quick'){
       await this.db.prepare('DELETE FROM rooms WHERE expires <= ?').bind(now).run();
-      return data.action==='quick'?this.quick(now,data.name):this.create(data,now);
+      return data.action==='quick'?this.quick(now,data.name,profileKey(data.profile)):this.create(data,now);
     }
     if(typeof data.code!=='string'||data.code.length!==NET.codeLength)throw Error('Проверь код комнаты');
     if(data.action==='poll')return this.poll(data,now);

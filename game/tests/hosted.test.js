@@ -198,3 +198,51 @@ test('background checkpoints preserve concurrent shots and personal scores after
     assert(after.room.game.players[1].y>b.packet.players[1].y);
   }finally{db.close()}
 });
+
+test('three quick retries for one profile keep one avatar, score and inventory, even in a full arena',sql,async()=>{
+  const db=await database();
+  try{
+    const send=(data,now)=>new HostedRooms(db).handle(data,now);
+    const profile='b'.repeat(NET.tokenBytes*2);
+    const request={...quick,name:'Max',profile};
+    const replies=await Promise.all([send(request,1),send(request,1),send(request,1)]);
+    assert(replies.every(r=>r.packet.players.length===1&&r.code===replies[0].code));
+    const service=new HostedRooms(db);
+    const live=await service.read(replies[0].code,2);
+    const player=live.room.game.p;
+    player.points=150;player.gun=1;player.ammo=50;
+    await service.save(live);
+    for(let i=0;i<5;i++)await send({...quick,name:'Max'},5+i);
+    const overflow=await send(quick,10);
+    assert.notEqual(overflow.code,replies[0].code);
+    const back=await send(request,20);
+    assert.equal(back.code,replies[0].code);
+    assert.equal(back.packet.players.length,6);
+    assert.equal(back.packet.players.find(p=>p.id===back.id).points,150);
+    assert.equal(back.packet.players.find(p=>p.id===back.id).ammo,50);
+    assert(!JSON.stringify(back.packet).includes(profile));
+    for(const old of replies){
+      assert.notEqual(back.token,old.token);
+      await assert.rejects(send(poll(old,1),22),/завершено/);
+      await assert.rejects(send({version:PROTOCOL,action:'leave',code:old.code,token:old.token},23),/завершено/);
+    }
+    assert.equal((await send(poll(back,1),100)).packet.players.length,6);
+  }finally{db.close()}
+});
+
+test('missing clients appear offline before public slots expire, active player stays in game',sql,async()=>{
+  const db=await database();
+  try{
+    const send=(data,now)=>new HostedRooms(db).handle(data,now);
+    const a=await send(quick,1),b=await send(quick,2),c=await send(quick,3);
+    const first=await send(poll(a,1),NET.awayMs+10);
+    assert.deepEqual(first.packet.players.filter(p=>p.away).map(p=>p.id),[b.id,c.id]);
+    const second=await send(poll(a,2),NET.publicDisconnectMs+20);
+    assert.equal(second.packet.players.length,1);
+    assert.equal(second.packet.players[0].id,a.id);
+    await assert.rejects(send(poll(b,1),NET.publicDisconnectMs+21),/завершено/);
+    const later=await send(quick,NET.publicDisconnectMs+22);
+    assert.equal(later.code,a.code);
+    assert.equal(later.packet.players.length,2);
+  }finally{db.close()}
+});

@@ -2,6 +2,26 @@ import { RemoteSession } from '../network/RemoteSession.js';
 import { NET } from '../config/coop.js';
 import { $ } from '../editor/Palette.js';
 
+// A public arena has one seat per browser profile. A private room can be played
+// from separate tabs. No identifier is sent until the user chooses online play.
+function seatKey(shared){
+  const fresh=()=>Array.from(crypto.getRandomValues(new Uint8Array(NET.tokenBytes)),
+    byte=>byte.toString(16).padStart(2,'0')).join('');
+  for(const scope of shared?['localStorage','sessionStorage']:['sessionStorage']){
+    try{
+      const storage=globalThis[scope],key=shared?'infectionArenaSeat':'infectionRoomSeat';
+      let saved;
+      try{saved=JSON.parse(storage.getItem(key))}catch{}
+      if(!saved||!(saved.until>Date.now())||typeof saved.value!=='string'){
+        saved={value:fresh(),until:Date.now()+NET.profileLifetime};
+        storage.setItem(key,JSON.stringify(saved));
+      }
+      return saved.value;
+    }catch{}
+  }
+  return fresh();
+}
+
 export class Lobby {
   constructor(app){
     this.app=app;
@@ -54,7 +74,11 @@ export class Lobby {
     try{
       const name=$('#nickname').value.trim();
       try{localStorage.setItem('infectionName',name)}catch{}
-      await session.connect({...options,name});
+      const shared=options.action==='quick';
+      const profile=shared&&globalThis.navigator?.locks?
+        await navigator.locks.request('infection-arena-seat',()=>seatKey(true)):seatKey(shared);
+      if(this.pending!==session)return;
+      await session.connect({...options,name,profile});
       if(this.pending!==session)return;
       this.watch(session);
     }catch(error){this.failed(session,error)}

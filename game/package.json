@@ -1,5 +1,5 @@
 {
-  "name": "infection-io", "version": "0.2.2", "type": "module", "private": true,
+  "name": "infection-io", "version": "0.2.3", "type": "module", "private": true,
   "engines": {"node": ">=20"},
   "scripts": {"start":"node server/start.js", "build": "node tools/build.js", "test": "node --test tests/*.test.js", "check":"npm run build && npm test"}
 }

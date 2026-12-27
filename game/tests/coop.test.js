@@ -208,3 +208,19 @@ test('overlapping polls cap concurrency, ignore stale errors, poses and duplicat
   assert.equal(s.events.length,1);
   assert(Number.isFinite(s.rtt));
 });
+
+test('LAN profiles resume their own public or private seat without merging names',()=>{
+  const rooms=new Rooms();
+  const quick={version:PROTOCOL,action:'quick',name:'Bob',profile:'a'.repeat(48)};
+  const first=rooms.handle(quick,1);
+  const same=rooms.handle(quick,2);
+  assert.equal(same.packet.players.length,1);
+  assert.notEqual(first.token,same.token);
+  const other=rooms.handle({...quick,profile:'b'.repeat(48)},3);
+  assert.equal(other.packet.players.length,2);
+  const privateGame=rooms.handle({...quick,action:'create',layout:Layout.empty()},4);
+  const join={...quick,action:'join',code:privateGame.code,profile:'c'.repeat(48)};
+  const b=rooms.handle(join,5),c=rooms.handle(join,6);
+  assert.equal(b.id,c.id);assert.equal(c.packet.players.length,2);
+  assert.notEqual(c.token,b.token);
+});

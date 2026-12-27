@@ -9,6 +9,11 @@ function randomHex(bytes){
 
 // Private codes are hexadecimal. Public identifiers never appear in the code lobby.
 export function isPublic(code){return typeof code==='string'&&code.startsWith('Q')}
+export function timeoutFor(code){return isPublic(code)?NET.publicDisconnectMs:NET.disconnectMs}
+export function profileKey(value){
+  if(typeof value==='string'&&value.length===NET.tokenBytes*2&&/^[0-9a-f]+$/.test(value))return value;
+  return null;
+}
 export function freeArena(taken){
   for(let n=1;n<=NET.rooms;n++){
     const code='Q'+String(n).padStart(NET.codeLength-1,'0');
@@ -68,15 +73,23 @@ export class Room {
     this.peers=new Map();
     this.started=false;
   }
-  join(now,name){
+  previous(key){
+    return key&&[...this.peers.values()].find(peer=>peer.profile===key);
+  }
+  join(now,name,key=null){
     if(this.game.over)throw Error('Матч окончен');
-    if(!isPublic(this.code)&&this.peers.size>=COOP.privateCapacity)throw Error('В комнате уже четыре игрока');
-    if(this.peers.size>=COOP.capacity)throw Error('Арена заполнена');
+    const previous=this.previous(key);
+    if(!previous&&!isPublic(this.code)&&this.peers.size>=COOP.privateCapacity)throw Error('В комнате уже четыре игрока');
+    if(!previous&&this.peers.size>=COOP.capacity)throw Error('Арена заполнена');
     let id=1;
     while(this.game.players.some(p=>p.id===id))id++;
-    const p=this.peers.size?this.game.addPlayer(id):this.game.p;
+    // Rotate the connection token. Delayed leave/poll from the old page cannot touch this player.
+    const p=previous?previous.player:this.peers.size?this.game.addPlayer(id):this.game.p;
+    if(previous)this.peers.delete(previous.token);
+    id=p.id;
     p.name=playerName(name,id,this.game.players.filter(a=>a!==p));
     const peer=new Peer(p,now);
+    if(key)peer.profile=key;
     this.peers.set(peer.token,peer);
     if(this.peers.size>=2)this.started=true;
     return {code:this.code,token:peer.token,id:p.id,layout:this.game.arena.layout,...this.state(peer)};
@@ -84,6 +97,10 @@ export class Room {
   state(peer){
     if(!this.started)return {waiting:true};
     const packet=snapshot(this.game,peer.ack);
+    for(const member of this.peers.values()){
+      if(peer.lastSeen-member.lastSeen>NET.awayMs)
+        packet.players.find(p=>p.id===member.player.id).away=true;
+    }
     packet.events=peer.events;
     peer.events=[];
     return {packet};
@@ -96,12 +113,13 @@ export class Room {
   step(now){
     const inputs={};
     for(const peer of this.peers.values()){
-      if(now-peer.lastSeen>NET.disconnectMs)this.leave(peer);
+      if(now-peer.lastSeen>timeoutFor(this.code))this.leave(peer);
       else inputs[peer.player.id]=peer.consume(now);
     }
     if(!this.started||this.game.over)return;
     const events=this.game.stepTeam(inputs);
     for(const peer of this.peers.values()){
+      if(now-peer.lastSeen>NET.awayMs){peer.events=[];continue}
       peer.events.push(...events);
       if(peer.events.length>NET.eventLimit)peer.events.splice(0,peer.events.length-NET.eventLimit);
     }
@@ -110,32 +128,36 @@ export class Room {
 
 export class Rooms {
   constructor(){this.list=new Map()}
-  quick(now,name){
+  quick(now,name,key){
+    if(key)for(const room of this.list.values()){
+      if(isPublic(room.code)&&!room.game.over&&room.previous(key))return room.join(now,name,key);
+    }
     for(const room of this.list.values()){
-      if(isPublic(room.code)&&!room.game.over&&room.peers.size<COOP.capacity)return room.join(now,name);
+      if(isPublic(room.code)&&!room.game.over&&room.peers.size<COOP.capacity)return room.join(now,name,key);
     }
     if(this.list.size>=NET.rooms)throw Error('Все арены заняты. Попробуй чуть позже');
     const room=publicArena(freeArena(this.list));
     this.list.set(room.code,room);
-    return room.join(now,name);
+    return room.join(now,name,key);
   }
   handle(data,now){
     if(data?.version!==PROTOCOL)throw Error('Обновите страницу игры');
     const {action,layout,first,token,input,name}=data;
-    if(action==='quick')return this.quick(now,data.name);
+    const key=profileKey(data.profile);
+    if(action==='quick')return this.quick(now,name,key);
     if(action==='create'){
       if(this.list.size>=NET.rooms)throw Error('Сервер заполнен');
       let code;
       do{code=randomHex(NET.codeLength).slice(0,NET.codeLength).toUpperCase()}while(this.list.has(code));
       const room=new Room(code,layout,Number.isInteger(first)?first:1);
       this.list.set(code,room);
-      return room.join(now,name);
+      return room.join(now,name,key);
     }
     const room=this.list.get(data.code);
     if(!room)throw Error('Комната не найдена. Проверьте код и адрес сервера');
     if(action==='join'){
       if(isPublic(room.code))throw Error('Для общей арены нажми «Играть онлайн»');
-      return room.join(now,name);
+      return room.join(now,name,key);
     }
     const peer=room.peers.get(token);
     if(!peer)throw Error('Подключение завершено');

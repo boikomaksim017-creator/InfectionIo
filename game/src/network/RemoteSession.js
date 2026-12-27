@@ -12,9 +12,11 @@ export class RemoteSession {
     this.motion=new Motion();
     this.pending={};
     this.events=[];
+    this.requests=new Set();
   }
   async request(data){
     const control=new AbortController();
+    if(data.action==='poll')this.requests.add(control);
     const timer=setTimeout(()=>control.abort(),NET.timeoutMs);
     try{
       const response=await fetch(this.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
@@ -27,7 +29,7 @@ export class RemoteSession {
       if(error instanceof TypeError||error.name==='AbortError'||error instanceof SyntaxError)
         throw Object.assign(Error('Сервер недоступен. Проверьте подключение и адрес игры'),{transient:true});
       throw error;
-    }finally{clearTimeout(timer)}
+    }finally{clearTimeout(timer);this.requests.delete(control)}
   }
   async connect(options){
     this.publicMatch=options.action==='quick';
@@ -82,7 +84,8 @@ export class RemoteSession {
     this.events=[];
     this.elapsed+=elapsed*1000;
     // Bound traffic and overlap round trips only on the hosted transport.
-    const interval=Math.max(this.period,(this.rtt||0)/this.limit);
+    const companions=this.limit>1?this.current.players.filter(p=>!p.away&&p.id!==this.id).length:0;
+    const interval=Math.max(this.period+companions*NET.extraPlayerMs,(this.rtt||0)/this.limit);
     if(this.inFlight<this.limit&&(this.elapsed>=interval||urgent)&&!this.closed&&!this.current.over){
       this.elapsed=0;
       this.poll().catch(e=>{this.error=e.message});
@@ -91,6 +94,8 @@ export class RemoteSession {
   frame(){return this.current}
   close(){
     this.closed=true;
+    for(const request of this.requests)request.abort();
+    this.requests.clear();
     if(!this.token)return;
     const leave=this.request({action:'leave'}).catch(()=>{});
     this.token=null;
