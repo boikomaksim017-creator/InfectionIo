@@ -35,7 +35,7 @@ export class Combat {
     if(!p.hp)p.respawn=COOP.respawn;
     this.g.sound('hurt',p);
   }
-  hit(z,damage,dx=1,dy=0,force=GAME.knockback,explosive=false,extra=0){
+  hit(z,damage,dx=1,dy=0,force=GAME.knockback,explosive=false,extra=0,owner=this.owner){
     if(z.hp<=0)return false;
     const g=this.g;
     z.hp-=damage;z.hit=.1;
@@ -52,6 +52,8 @@ export class Combat {
     }
     const value=enemies[z.type].reward+extra;
     g.score+=value;
+    const player=g.players.find(p=>p.serial===owner);
+    if(player){player.points+=value;player.kills++}
     g.emit('reward',{x:z.x,y:z.y,value});
     g.horde.onDeath(z);
     return true;
@@ -62,7 +64,7 @@ export class Combat {
       this.g.sound('hurt',wall);
     }
   }
-  blast(origin,radius,power,chain={kills:0}){
+  blast(origin,radius,power,chain={kills:0,owner:this.owner}){
     const g=this.g;
     g.sound('boom',origin);
     g.effect(45,origin,radius*2.15,.46);
@@ -73,7 +75,7 @@ export class Combat {
       const d=dist(z,origin);
       if(d>=radius||z.hp<=0)continue;
       const dx=d?(z.x-origin.x)/d:1,dy=d?(z.y-origin.y)/d:0;
-      if(!this.hit(z,power,dx,dy,COMBAT.explosionForce,true,chain.kills?GAME.comboBonus:0))continue;
+      if(!this.hit(z,power,dx,dy,COMBAT.explosionForce,true,chain.kills?GAME.comboBonus:0,chain.owner))continue;
       if(++chain.kills>=2){g.combo=chain.kills;g.bonusTimer=COMBAT.bonusDuration}
     }
     for(const w of [...g.arena.walls]){
@@ -84,10 +86,10 @@ export class Combat {
       other.fuse=GAME.chainDelay;other.chain=chain;
     }
   }
-  explode(b){
+  explode(b,owner=this.owner){
     if(!b.live)return;
     b.live=false;
-    this.blast(b,GAME.barrelRadius,GAME.barrelPower,b.chain);
+    this.blast(b,GAME.barrelRadius,GAME.barrelPower,b.chain||{kills:0,owner});
   }
   trace(origin,dx,dy,length,passId=origin.passId){
     const {limit,wall}=this.g.arena.trace(origin,dx,dy,length,0,passId),hits=[];
@@ -132,7 +134,7 @@ export class Combat {
       if(z.live){this.explode(z);continue}
       if(!(z.hp>0))continue;
       this.hit(z,gun.power,dx,dy,gun.burn?COMBAT.flameForce:COMBAT.sawForce);
-      if(gun.burn){z.burn=gun.burn;z.burnWait??=gun.interval;z.interval=gun.interval}
+      if(gun.burn){z.burnOwner=p.serial;z.burn=gun.burn;z.burnWait??=gun.interval;z.interval=gun.interval}
     }
     for(const w of walls)this.damageCover(w,gun.power);
     fx.push({kind:gun.icon,x:p.x,y:p.y,points,time:.13,total:.13});
@@ -159,6 +161,11 @@ export class Combat {
     fx.push({kind:'arc',points,time:.19,total:.19});
   }
   fire(angle,distance,p=this.g.p){
+    this.owner=p.serial;
+    try{return this.shoot(angle,distance,p)}
+    finally{this.owner=undefined}
+  }
+  shoot(angle,distance,p){
     const g=this.g,type=this.active(p),gun=guns[type],dx=Math.cos(angle),dy=Math.sin(angle);
     p.wait=Math.max(-1/GAME.hz,p.wait)+gun.delay;
     p.kick=gun.kick;p.lastShot=type;
@@ -174,7 +181,7 @@ export class Combat {
     origin.passId=g.arena.coverAt(p)?.id;
     if(gun.radius||gun.icon==='bow'){
       const left=gun.icon==='rocket'||gun.pierce?gun.range:Math.min(distance,gun.range);
-      g.grenades.push({...origin,dx,dy,left,type,hit:[]});
+      g.grenades.push({...origin,dx,dy,left,type,owner:p.serial,hit:[]});
     }else{
       const half=((gun.pellets||1)-1)/2;
       const offset=gun.spread?(g.random()*2-1)*gun.spread:0;
@@ -196,14 +203,14 @@ export class Combat {
       if(gun.pierce&&!target.live){
         if(b.hit.includes(target.id))continue;
         b.hit.push(target.id);
-        this.hit(target,gun.power,b.dx,b.dy);
+        this.hit(target,gun.power,b.dx,b.dy,GAME.knockback,false,0,b.owner);
         if(b.hit.length<gun.pierce)continue;
-      }else if(target.live&&gun.pierce)this.explode(target);
+      }else if(target.live&&gun.pierce)this.explode(target,b.owner);
       contact=true;travel=t;break;
     }
     b.x+=b.dx*travel;b.y+=b.dy*travel;b.left-=travel;
     if(contact||wall||b.left<=1e-8){
-      if(gun.radius)this.blast(b,gun.radius,gun.power);
+      if(gun.radius)this.blast(b,gun.radius,gun.power,{kills:0,owner:b.owner});
       else if(!contact)this.damageCover(wall,gun.power);
       b.left=0;
     }
@@ -225,7 +232,7 @@ export class Combat {
     g.grenades=g.grenades.filter(b=>b.left>0);
     for(const z of g.foes)if(z.hp>0&&z.burn>0){
       z.burn-=dt;z.burnWait-=dt;
-      if(z.burnWait<=0){z.burnWait=z.interval;this.hit(z,1,0,0,0)}
+      if(z.burnWait<=0){z.burnWait=z.interval;this.hit(z,1,0,0,0,false,0,z.burnOwner)}
     }
   }
 }

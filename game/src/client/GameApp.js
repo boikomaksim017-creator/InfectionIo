@@ -22,13 +22,14 @@ export class GameApp {
     this.intro=$('#result').innerHTML;
     this.waveNames=Array.from($('#startWave').options,o=>o.textContent);
     try{this.best=Number(localStorage.infectionBest)||0}catch{}
+    try{$('#nickname').value=localStorage.getItem('infectionName')||''}catch{}
     this.lobby=new Lobby(this);
     this.bind();this.menu('');this.soundLabel();
     $('#launch').disabled=$('#editMap').disabled=false;
     requestAnimationFrame(now=>this.frame(now));
   }
   clearInput(){
-    this.keys.clear();this.mouse.down=this.swap=this.tap=this.swap2=false;
+    this.keys.clear();this.showBoard=false;this.mouse.down=this.swap=this.tap=this.swap2=false;
     this.editor.space=false;
   }
   selectMap(id,first=1){
@@ -67,7 +68,7 @@ export class GameApp {
   }
   menu(id){
     this.session?.close?.();
-    $('#quick').hidden=!this.lobby.online;
+    $('#onlineBar').hidden=!this.lobby.online;
     $('#coopOpen').hidden=false;$('#coop').hidden=true;
     this.mode='menu';this.clearInput();
     $('#editor').hidden=true;$('section').hidden=false;
@@ -93,11 +94,11 @@ export class GameApp {
     const {remote,couch}=this.session;
     if(remote&&dead)this.session.close();
     $('h1').textContent=dead?'ИГРА ОКОНЧЕНА':remote?'МАТЧ ИДЁТ':'ПАУЗА';
-    const extra=remote||couch?'Команда':'Рекорд '+this.best;
+    const extra=remote?'Лично '+g.p.points+' · Убито '+g.p.kills:couch?'Команда':'Рекорд '+this.best;
     $('#result').textContent='Волна '+g.wave+' из '+g.rules.waves+'　·　Очки '+g.score+'　·　'+extra;
     $('#setup').hidden=!dead||!!remote;
     $('#mainMenu').hidden=!!remote&&dead&&!this.session.publicMatch;
-    $('#quick').hidden=$('#coopOpen').hidden=true;
+    $('#onlineBar').hidden=$('#coopOpen').hidden=true;
     $('#editMap').hidden=!!remote||!dead&&!this.custom;
     $('#editMap').textContent=this.custom?'К редактору':'Редактор карт';
     $('#launch').textContent=dead?(remote&&!this.session.publicMatch?'В меню':'Ещё раз · R'):'Продолжить';
@@ -176,12 +177,19 @@ export class GameApp {
     window.onpagehide=()=>{this.lobby.pending?.close();this.session?.close?.()};
     window.onkeydown=e=>{
       if(this.mode==='editor')return this.editor.key(e);
+      if(e.target===$('#nickname')){
+        if(e.code==='Enter'&&!e.isComposing){e.preventDefault();this.lobby.quick()}
+        return;
+      }
       if(this.mode==='lobby'){
         if(e.code==='Escape')this.lobby.cancel();
         if(e.code==='Enter'&&e.target===$('#roomCode'))$('#join').click();
         return;
       }
       if(e.repeat||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT'||e.target.tagName==='BUTTON'&&e.code==='Enter')return;
+      if(e.code==='Tab'&&this.mode==='play'&&this.session.remote){
+        e.preventDefault();this.showBoard=true;return;
+      }
       if(e.code==='KeyM')return $('#sound').click();
       if(e.code==='KeyR'&&(this.mode==='dead'||this.mode==='pause'&&!this.session.remote))return this.restart();
       if(e.code==='Escape'&&this.mode==='play')return this.stop();
@@ -192,7 +200,7 @@ export class GameApp {
       if(this.session.couch&&['Enter','NumpadEnter'].includes(e.code))this.swap2=true;
       this.keys.add(e.code);if(e.code==='KeyE')this.swap=true;
     };
-    window.onkeyup=e=>{this.keys.delete(e.code);if(e.code==='Space')this.editor.space=false};
+    window.onkeyup=e=>{if(e.code==='Tab')this.showBoard=false;this.keys.delete(e.code);if(e.code==='Space')this.editor.space=false};
     const aim=e=>{
       const b=this.canvas.getBoundingClientRect();
       this.mouse.x=(e.clientX-b.left)*SCREEN.width/b.width;this.mouse.y=(e.clientY-b.top)*SCREEN.height/b.height;

@@ -5,7 +5,8 @@ import { clamp,dist } from '../core/math.js';
 
 // One spatial index per match. AABB extents are shared by rendering, movement and traces.
 export class Arena {
-  constructor(layout){
+  constructor(layout,geometry){
+    this.geometry=geometry;
     this.layout=layout;
     Object.assign(this,dimensions(layout.size));
     this.objects=layout.items.map((o,id)=>({...o,id,...footprint(o),hp:catalog[o.t].hp}));
@@ -72,12 +73,26 @@ export class Arena {
       if(x>=WORLD.marginX&&x<=this.width-WORLD.marginX&&y>=WORLD.marginTop&&y<=this.height-WORLD.marginBottom&&!this.solid(x,y))
         this.corners.push({x,y});
     }
+    // Only reusable static visibility indices live in the worker cache.
+    // Every match owns its wall health, corner costs and paths.
     this.edges=new Map();
+    if(this.geometry){
+      const key=JSON.stringify([this.width,this.height,...this.walls.map(b=>[b.x,b.y,b.w,b.h])]);
+      if(this.geometry.key!==key){this.geometry.key=key;this.geometry.links=[]}
+      this.links=this.geometry.links;
+      this.corners.forEach((q,i)=>q.index=i);
+    }
     this.target=null;
   }
   neighbors(a){
     if(!this.edges.has(a)){
-      this.edges.set(a,this.corners.filter(b=>a!==b&&this.clear(a,b,WORLD.clearance)).map(b=>[b,dist(a,b)]));
+      let indices=this.links?.[a.index];
+      if(!indices){
+        indices=[];
+        this.corners.forEach((b,i)=>{if(a!==b&&this.clear(a,b,WORLD.clearance))indices.push(i)});
+        if(this.links)this.links[a.index]=indices;
+      }
+      this.edges.set(a,indices.map(i=>[this.corners[i],dist(a,this.corners[i])]));
     }
     return this.edges.get(a);
   }

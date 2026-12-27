@@ -53,6 +53,7 @@ async function run(){
     const enter=async p=>{
       await p.goto(base);
       await p.waitForSelector('#quick');
+      await p.fill('#nickname',p===a?'Стрелок':'Mira');
       const response=p.waitForResponse(r=>r.url().endsWith('/api')&&r.request().postDataJSON().action==='quick');
       await p.click('#quick');
       const reply=await response;
@@ -62,6 +63,7 @@ async function run(){
     };
     const first=await enter(a);
     assert.equal(first.packet.players.length,1);
+    assert.equal(first.packet.players[0].name,'Стрелок');
     assert((await packet(a)).tick>0);
     const second=await enter(b);
     assert.equal(first.code,second.code);
@@ -73,6 +75,11 @@ async function run(){
       if(joined.players.length===2)break;
     }
     assert.equal(joined.players.length,2);
+    assert.deepEqual(joined.players.map(p=>p.name),['Стрелок','Mira']);
+    await a.keyboard.down('Tab');
+    await a.waitForTimeout(140);
+    await a.screenshot({path:'diagnostics/ranking.png'});
+    await a.keyboard.up('Tab');
     await a.keyboard.press('Escape');
     a.once('dialog',d=>d.accept());
     await a.click('#mainMenu');

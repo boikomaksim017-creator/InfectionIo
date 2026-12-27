@@ -21,9 +21,9 @@ export class Checkpoint {
     return JSON.stringify({code:room.code,started:room.started,at,layout:arena.layout,cover,peers,
       seed:random.state(),game:{...game,foes},ai,groups,chains,drop:drops.untilDrop,bossId:boss?.id});
   }
-  static decode(raw){
+  static decode(raw,geometry){
     const s=JSON.parse(raw);
-    const arena=new Arena(s.layout);
+    const arena=new Arena(s.layout,geometry);
     for(const [id,hp] of s.cover){
       const o=arena.objects[id];
       if(o.hp!==hp)arena.damage(o,o.hp-hp);
@@ -45,6 +45,8 @@ export class Checkpoint {
       const player=g.players.find(p=>p.id===id);
       room.peers.set(item.token,Object.assign(Object.create(Peer.prototype),item,{player}));
     }
-    return {room,at:s.at};
+    const inbox={};
+    for(const token of room.peers.keys())inbox[token]=s.inbox?.['p'+token];
+    return {room,at:s.at,inbox};
   }
 }

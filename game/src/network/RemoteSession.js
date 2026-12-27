@@ -1,12 +1,14 @@
 import { command,PROTOCOL } from './protocol.js';
 import { FrameDecoder } from './Frame.js';
+import { Motion } from './Motion.js';
 import { NET } from '../config/coop.js';
 
 export class RemoteSession {
   constructor(endpoint='/api'){
     this.remote=true;
     this.endpoint=endpoint;
-    this.seq=this.elapsed=0;
+    this.seq=this.elapsed=this.failures=0;
+    this.motion=new Motion();
     this.pending={};
     this.events=[];
   }
@@ -22,7 +24,7 @@ export class RemoteSession {
       return result;
     }catch(error){
       if(error instanceof TypeError||error.name==='AbortError'||error instanceof SyntaxError)
-        throw Error('Сервер недоступен. Проверьте подключение и адрес игры');
+        throw Object.assign(Error('Сервер недоступен. Проверьте подключение и адрес игры'),{transient:true});
       throw error;
     }finally{clearTimeout(timer)}
   }
@@ -38,26 +40,45 @@ export class RemoteSession {
   receive({packet}){
     if(!packet||this.closed)return;
     const frame=this.decoder.accept(packet,this.id);
-    if(frame)this.current=frame;
+    if(frame){
+      this.current=frame;
+      if(this.animating)this.motion.accept(frame,packet.ack);
+    }
     if(packet.frame.over&&this.current)this.current.over=true;
     this.events.push(...packet.events);
   }
   async poll(){
     if(this.busy||this.closed)return;
     this.busy=true;
-    const input=command(++this.seq,this.pending);
+    const input=this.sent=command(++this.seq,this.pending);
     this.pending={};
-    try{this.receive(await this.request({action:'poll',input}))}
+    const start=performance.now();
+    try{
+      const data=await this.request({action:'poll',input,since:this.decoder.tick});
+      const ms=performance.now()-start;
+      this.rtt=this.rtt===undefined?ms:this.rtt*.75+ms*.25;
+      this.failures=0;
+      this.receive(data);
+    }catch(error){
+      if(!error.transient||!this.current||++this.failures>2)throw error;
+    }
     finally{this.busy=false}
   }
   advance(elapsed,readInput,onEvents){
     const raw=readInput();
+    if(!this.animating){
+      this.animating=true;
+      this.motion.accept(this.current,0);
+    }
+    this.motion.step(elapsed,raw,this.seq+1);
+    const prev=this.sent;
+    const urgent=!prev||raw.dx!==prev.dx||raw.dy!==prev.dy||raw.swap||!!raw.trigger!==prev.trigger;
     this.pending={...raw,swap:raw.swap||this.pending.swap,trigger:raw.trigger||this.pending.trigger};
     onEvents(this.events,this.current.clock);
     this.events=[];
     this.elapsed+=elapsed*1000;
-    if(!this.busy&&this.elapsed>=this.period&&!this.closed){
-      this.elapsed%=this.period;
+    if(!this.busy&&(this.elapsed>=this.period||urgent)&&!this.closed&&!this.current.over){
+      this.elapsed=0;
       this.poll().catch(e=>{this.error=e.message});
     }
   }

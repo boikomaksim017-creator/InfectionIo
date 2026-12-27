@@ -16,7 +16,7 @@ export class Match {
     this.rules=this.arena.layout.settings;
     this.random=variation(seed);
     this.view={x:0,y:0,w:SCREEN.width,h:SCREEN.viewport};
-    this.players=[];
+    this.players=[];this.serialPlayer=0;
     this.addPlayer(1);
     this.loot=[];this.supplies=[];
     for(const o of this.arena.objects){
@@ -37,7 +37,7 @@ export class Match {
   get over(){return !this.players.some(a=>a.hp)}
   addPlayer(id){
     if(!Number.isInteger(id)||id<1||id>COOP.capacity||this.players.some(a=>a.id===id))throw Error('Нет свободного места');
-    const p={id};
+    const p={id,serial:++this.serialPlayer,name:'И'+id,points:0,kills:0};
     this.spawnPlayer(p);
     this.players.push(p);
     return p;

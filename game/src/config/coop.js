@@ -1,10 +1,10 @@
 // Match distances in world pixels, durations in seconds. Transport deadlines in ms.
 export const COVER=Object.freeze({reach:70,health:36,attackRange:39,attackDelay:.75,damage:2,bossDamage:9});
 export const COOP=Object.freeze({
-  capacity:4,respawn:5,protection:2,spacing:66,screenPadding:100,
-  colors:['#46deff','#ffbf44','#ce97ff','#ff8699']
+  capacity:6,privateCapacity:4,nickLength:12,respawn:5,protection:2,spacing:66,screenPadding:100,
+  colors:['#46deff','#ffbf44','#ce97ff','#ff8699','#8bed8a','#ffad75']
 });
 export const NET=Object.freeze({
-  port:8080,storageRetries:6,cloudPollMs:50,rooms:12,codeLength:6,tokenBytes:24,pollMs:33,lobbyMs:350,
-  timeoutMs:4500,disconnectMs:15000,idleMs:300,eventLimit:240,bodyExtra:2048
+  port:8080,storageRetries:10,cloudPollMs:50,rooms:12,codeLength:6,tokenBytes:24,pollMs:33,lobbyMs:350,
+  catchupMs:300,predictMs:300,correctionMs:85,blendMs:100,snapDistance:110,timeoutMs:4500,disconnectMs:15000,idleMs:300,eventLimit:240,bodyExtra:2048
 });

@@ -22,7 +22,7 @@ export class Lobby {
     if(!this.online||this.pending)return;
     this.open();
     $('#coopTitle').textContent='ОБЩАЯ АРЕНА';
-    $('#coopMap').textContent='Stick City · до 4 игроков';
+    $('#coopMap').textContent='Stick City · до 6 игроков';
     return this.connect({action:'quick'});
   }
   open(){
@@ -52,7 +52,9 @@ export class Lobby {
     $('#coopChoices').hidden=true;
     this.status(options.action==='quick'?'Ищем свободное место…':'Подключение…');
     try{
-      await session.connect(options);
+      const name=$('#nickname').value.trim();
+      try{localStorage.setItem('infectionName',name)}catch{}
+      await session.connect({...options,name});
       if(this.pending!==session)return;
       this.watch(session);
     }catch(error){this.failed(session,error)}

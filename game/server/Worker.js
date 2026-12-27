@@ -4,6 +4,7 @@ import { WORLD } from '../src/config/rules.js';
 
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 export function worker(html){
+  const geometry={};
   return {
     async fetch(request,env){
       const url=new URL(request.url);
@@ -20,7 +21,7 @@ export function worker(html){
         const raw=await request.arrayBuffer();
         if(raw.byteLength>limit)throw Error('Карта слишком большая');
         const data=JSON.parse(new TextDecoder().decode(raw));
-        const result=await new HostedRooms(env.DB).handle(data,Date.now());
+        const result=await new HostedRooms(env.DB,geometry).handle(data,Date.now());
         return Response.json(result,{headers});
       }catch(error){
         const internal=error instanceof TypeError||error.message.startsWith('D1_');

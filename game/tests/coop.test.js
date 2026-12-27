@@ -141,3 +141,47 @@ test('HTTP match transfers custom cover, inputs, shots, late join, capacity and 
     server.closeAllConnections();server.close();
   }
 });
+
+test('names, ranking and kill ownership survive respawn and slot changes',async()=>{
+  const {standings}=await import('../src/render/Hud.js');
+  const rooms=new Rooms();
+  const a=rooms.handle({version:PROTOCOL,action:'quick',name:'  Вася!  '},1);
+  const b=rooms.handle({version:PROTOCOL,action:'quick',name:'Вася',points:900},2);
+  assert.deepEqual(b.packet.players.map(p=>p.name),['Вася','Вася 2']);
+  const room=rooms.list.get(a.code),g=room.game,p=g.players[1];
+  assert.equal(p.points,0);
+  const z=g.horde.create('normal',p.x+50,p.y);
+  z.hp=1;g.foes=[z];g.drums=[];
+  g.combat.fire(0,200,p);
+  assert.equal(p.kills,1);
+  assert.equal(p.points,g.score);assert(p.points>0);
+  assert.equal(standings(g.players)[0],p);
+  assert.equal(g.players[0].id,1);
+  g.spawnPlayer(p);
+  assert.equal(p.kills,1);
+  room.leave(room.peers.get(b.token));
+  const c=room.join(3,'Кот');
+  assert.equal(c.id,p.id);
+  const next=g.players[1];
+  const target=g.horde.create('normal',next.x+60,next.y);
+  g.combat.hit(target,100,1,0,0,false,0,p.serial);
+  assert.equal(next.points,0);
+});
+
+test('motion starts before network reply, stops at walls and resets on death',async()=>{
+  const {Motion}=await import('../src/network/Motion.js');
+  const motion=new Motion(),g=range(),decoder=new FrameDecoder(g.arena.layout);
+  const frame=decoder.accept(snapshot(g,0));
+  const x=frame.p.x;
+  motion.accept(frame,0);
+  motion.step(1/60,{dx:1,trigger:true},1);
+  assert(frame.p.x>x);assert(motion.flash>0);
+  assert.equal(g.p.x,x);
+  for(let i=0;i<60;i++)motion.step(1/60,{dx:1},1);
+  assert(frame.p.x<g.arena.walls[0].x);
+  assert(!frame.arena.solid(frame.p.x,frame.p.y));
+  g.tick++;g.players[0].hp=0;
+  const dead=decoder.accept(snapshot(g,1));
+  motion.accept(dead,1);motion.step(.04,{dx:-1},2);
+  assert.equal(dead.p.x,x);assert.equal(motion.history.length,0);
+});

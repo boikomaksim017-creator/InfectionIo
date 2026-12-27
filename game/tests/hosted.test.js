@@ -91,22 +91,22 @@ test('D1 concurrent public arrivals share one arena, spill over, refill and expi
   try{
     const send=(data,now)=>new HostedRooms(DB).handle(data,now);
     const privateGame=await send(create,1);
-    const arrivals=await Promise.all(Array.from({length:4},()=>send(quick,2)));
+    const arrivals=await Promise.all(Array.from({length:6},()=>send(quick,2)));
     const [a,b]=arrivals;
     assert.equal(new Set(arrivals.map(p=>p.code)).size,1);
-    assert.equal(new Set(arrivals.map(p=>p.id)).size,4);
-    assert.equal(new Set(arrivals.map(p=>p.token)).size,4);
+    assert.equal(new Set(arrivals.map(p=>p.id)).size,6);
+    assert.equal(new Set(arrivals.map(p=>p.token)).size,6);
     assert.notEqual(a.code,privateGame.code);
     assert.equal(a.period,NET.cloudPollMs);
     assert((await send(poll(privateGame,1),3)).waiting);
     await assert.rejects(send(join(a.code),4),/арены/);
-    const fifth=await send(quick,5);
-    assert.notEqual(fifth.code,a.code);
-    assert.equal(fifth.packet.players.length,1);
+    const seventh=await send(quick,5);
+    assert.notEqual(seventh.code,a.code);
+    assert.equal(seventh.packet.players.length,1);
     await send({version:PROTOCOL,action:'leave',code:a.code,token:a.token},7);
     const replacement=await send(quick,52);
     assert.equal(replacement.code,b.code);
-    assert.equal(replacement.packet.players.length,4);
+    assert.equal(replacement.packet.players.length,6);
     assert(replacement.packet.tick>0);
     await assert.rejects(send(poll(a,1),53),/завершено/);
     const fresh=await send(quick,NET.disconnectMs+100);
@@ -115,4 +115,50 @@ test('D1 concurrent public arrivals share one arena, spill over, refill and expi
     await assert.rejects(send(poll(b,1),NET.disconnectMs+101));
     await assert.rejects(send({...quick,version:PROTOCOL-1},NET.disconnectMs+102),/Обновите/);
   }finally{DB.close()}
+});
+
+test('six concurrent shooters on one arena: bounded round trips and advancing simulation',sql,async()=>{
+  const db=await database(),geometry={};
+  const peers=[],durations=[];
+  let calls=0;
+  // Simulate 30 ms per database round trip. All six clients contend for the same revision.
+  const delayed={prepare(query){
+    const stmt=db.prepare(query);
+    return {bind(...args){
+      const bound=stmt.bind(...args);
+      const wait=async method=>{
+        calls++;
+        await new Promise(resolve=>setTimeout(resolve,30));
+        return bound[method]();
+      };
+      return {first:()=>wait('first'),run:()=>wait('run')};
+    }};
+  }};
+  try{
+    for(let i=0;i<6;i++)peers.push(await new HostedRooms(db).handle({...quick,name:'Тест '+i},1));
+    const rounds=24;
+    let last=0;
+    for(let seq=1;seq<=rounds;seq++){
+      const frames=await Promise.all(peers.map(async (p,i)=>{
+        const before=performance.now();
+        const {packet}=await new HostedRooms(delayed,geometry).handle({...poll(p,seq,{
+          dx:i%2?1:-1,trigger:true,angle:i
+        }),since:last},1+seq*120);
+        durations.push(performance.now()-before);
+        assert.equal(packet.players.length,6);
+        assert(packet.tick>last);
+        return packet;
+      }));
+      last=frames[0].tick;
+      assert(frames.every(frame=>frame.tick===last));
+      assert(frames.every(frame=>frame.ack>=seq-1));
+    }
+    durations.sort((a,b)=>a-b);
+    const p95=durations[Math.floor(durations.length*.95)];
+    console.log('LOAD clients=6 requests='+durations.length+' ticks='+last+' dbCalls='+calls+
+      ' p50='+Math.round(durations[durations.length/2])+'ms p95='+Math.round(p95)+'ms');
+    assert(calls<=rounds*6*3);
+    assert(last>=rounds*.12*59);
+    assert(p95<300);
+  }finally{db.close()}
 });

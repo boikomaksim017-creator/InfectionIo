@@ -213,6 +213,10 @@ export class Scene extends Hud {
     const reach=(active?gun.spin?30:23:20)-kick;
     this.sprite(gun.icon,p.x+Math.cos(a)*reach,p.y+Math.sin(a)*reach,
       active?gun.spin||typeof gun.icon==='string'?91:74:49,flip,a+(flip?-Math.PI:0)-side*kick*.014);
+    if(local&&this.ui.session?.motion?.flash>0){
+      const reach=active?55:36;
+      this.sprite(44,p.x+Math.cos(a)*reach,p.y+Math.sin(a)*reach,active?46:30);
+    }
     if(gun.spin&&p.spin>0){
       // Barrel tips turn around the muzzle as the motor comes up to speed.
       this.c.save();this.c.translate(p.x+Math.cos(a)*reach,p.y+Math.sin(a)*reach);
@@ -225,8 +229,10 @@ export class Scene extends Hud {
     }
     this.c.globalAlpha=1;
     if(this.g.players.length>1||this.ui.session?.remote){
-      this.rect(p.x-21,p.y-67,42,23,8,color,'#161c1a',2);
-      this.text('И'+p.id,p.x,p.y-50,16);
+      const name=p.name||'И'+p.id;
+      const w=Math.min(215,Math.max(42,18+name.length*15));
+      this.rect(p.x-w/2,p.y-67,w,23,8,color,'#161c1a',2);
+      this.text(name,p.x,p.y-50,16);
     }else this.text('▼',p.x,p.y-44,22,'#1579ff');
   }
   draw(frame=this.g){

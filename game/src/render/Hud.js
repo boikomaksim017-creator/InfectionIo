@@ -24,7 +24,32 @@ export function daylight(t){
    name:phase<20||phase>=72?'День':phase<32?'Закат':phase<60?'Ночь':'Рассвет'};
 }
 
+export function standings(players){
+  return [...players].sort((a,b)=>b.points-a.points||b.kills-a.kills||a.serial-b.serial);
+}
+
 export class Hud extends Painter {
+  leaderboard(){
+    const list=standings(this.g.players);
+    const full=this.ui.showBoard;
+    const x=full?456:1100,y=full?215:94,w=full?488:276,h=full?41:26;
+    const col=full?22:14;
+    this.rect(x,y,w,42+list.length*h,12,'#fffef9ee','#171914',2);
+    this.text(full?'ИГРОК':'ТОП  ·  TAB',x+col,y+23,full?17:14,'#415032','left');
+    this.text('УБИТО',x+w-(full?145:83),y+23,full?17:13,'#415032','right');
+    this.text('ОЧКИ',x+w-col,y+23,full?17:13,'#415032','right');
+    list.forEach((p,i)=>{
+      const cy=y+33+i*h;
+      if(p===this.g.p)this.rect(x+6,cy,w-12,h-1,6,'#e1fa98','transparent',0);
+      this.oval(x+col+4,cy+h/2,5,5,COOP.colors[p.id-1]);
+      const size=full?19:15,base=cy+h*.7;
+      const name=full||p.name.length<=9?p.name:p.name.slice(0,8)+'…';
+      this.text((i+1)+'  '+name,x+col+15,base,size,'#161914','left');
+      if(full)this.text(p.hp?'♥ '+p.hp:Math.ceil(p.respawn)+' с',x+255,base,16,'#814031');
+      this.text(p.kills,x+w-(full?145:83),base,size,'#161914','right');
+      this.text(p.points,x+w-col,base,size,'#161914','right');
+    });
+  }
   minimap(){
     // Move the panel away when the player is backed into its corner.
     const right=this.g.p.x-this.view.x>1130&&this.g.p.y-this.view.y>540;
@@ -89,9 +114,13 @@ export class Hud extends Painter {
     this.text(timer(this.g.left),812,49,27);
     this.text('ОЧКИ  '+this.g.score,1090,48,24);const session=this.ui.session;
     const label=session?.publicMatch?'ОНЛАЙН  '+this.g.players.length+' / '+COOP.capacity:session?.remote?'КОД  '+session.code:session?.couch?'ВДВОЁМ':this.ui.practice?'ТРЕНИРОВКА':'РЕКОРД  '+this.ui.best;
-    this.text(label,1290,48,18);
+    this.text(label,1290,session?.remote?34:48,18);
+    if(session?.remote){
+      const ms=Math.round(session.rtt||0);
+      this.text(session.failures?'Связь…':ms?'Пинг '+ms+' мс':'Пинг …',1290,59,16,ms>180?'#a43320':'#415032');
+    }
     let slot=0;
-    for(const a of this.g.players)if(a!==this.g.p){
+    if(!session?.remote)for(const a of this.g.players)if(a!==this.g.p){
       const x=1376-(++slot)*128;
       this.rect(x,95,119,32,9,COOP.colors[a.id-1],'#181915',2);
       this.text('И'+a.id+'   '+(a.hp?'♥ '+a.hp:Math.ceil(a.respawn)+' с'),x+59,117,18);
@@ -112,6 +141,7 @@ export class Hud extends Painter {
     this.minimap();
     this.eventHud();
     this.encounterHud();
+    if(session?.remote)this.leaderboard();
   }
   encounterHud(){
     if(this.g.boss){

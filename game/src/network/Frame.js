@@ -1,4 +1,5 @@
-import { Layout,dimensions,catalog,footprint,isWall } from '../world/layout.js';
+import { Layout,isWall } from '../world/layout.js';
+import { Arena } from '../world/Arena.js';
 import { GAME } from '../config/rules.js';
 import { PROTOCOL } from './protocol.js';
 
@@ -17,9 +18,7 @@ export function localFrame(g){
 // One decoder per observed stream. Snapshots carry dynamic data, not the static city.
 export class FrameDecoder {
   constructor(map){
-    const layout=Layout.read(map);
-    const objects=layout.items.map((o,id)=>({...o,id,...footprint(o),hp:catalog[o.t].hp}));
-    this.arena={layout,objects,...dimensions(layout.size)};
+    this.arena=new Arena(Layout.read(map));
     this.tick=-1;
   }
   accept(packet,playerId=1){

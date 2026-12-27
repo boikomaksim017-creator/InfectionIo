@@ -1,0 +1,81 @@
+import { NET } from '../config/coop.js';
+import { GAME } from '../config/rules.js';
+import { guns } from '../config/weapons.js';
+import { clamp,dist } from '../core/math.js';
+
+// Only presentation coordinates are predicted. Combat, drops and score stay authoritative.
+export class Motion {
+  constructor(){
+    this.history=[];
+    this.age=0;
+    this.correction={x:0,y:0};
+    this.blends=[];
+    this.flash=this.cooldown=0;
+  }
+  move(arena,p,keys,dt){
+    const speed=p.slow>0?(guns[p.lastShot].mobility||1):1;
+    const k=GAME.speed*(p.energy>0?GAME.boost:1)*speed*dt/Math.max(1,Math.hypot(keys.dx,keys.dy));
+    const steps=Math.max(1,Math.ceil(dt*GAME.hz));
+    for(let i=0;i<steps;i++)arena.move(p,keys.dx*k/steps,keys.dy*k/steps);
+  }
+  accept(frame,ack){
+    const old=this.frame,p=frame.p;
+    this.blends=[];
+    this.span=clamp(this.age,.016,NET.blendMs/1000);
+    this.age=0;
+    this.frame=frame;
+    this.baseClock=frame.clock;
+    this.correction={x:0,y:0};
+    if(!old||frame.over||!p.hp||!old.p.hp||dist(old.p,p)>NET.snapDistance){
+      this.history=[];this.flash=this.cooldown=0;
+      return;
+    }
+    const blend=(next,prev)=>{
+      if(!prev||dist(next,prev)>NET.snapDistance)return;
+      this.blends.push({next,x:prev.x,y:prev.y,dx:next.x-prev.x,dy:next.y-prev.y});
+      next.x=prev.x;next.y=prev.y;
+    };
+    const enemies=new Map(old.foes.map(z=>[z.id,z]));
+    for(const z of frame.foes)blend(z,enemies.get(z.id));
+    for(const a of frame.players)if(a!==p&&a.hp)blend(a,old.players.find(b=>b.hp&&b.serial===a.serial));
+    this.history=this.history.filter(sample=>sample.seq>ack);
+    for(const sample of this.history)this.move(frame.arena,p,sample,sample.dt);
+    if(dist(p,old.p)<NET.snapDistance&&!frame.arena.solid(old.p.x,old.p.y)){
+      this.correction={x:p.x-old.p.x,y:p.y-old.p.y};
+      p.x=old.p.x;p.y=old.p.y;
+    }
+    this.camera();
+  }
+  camera(){
+    const {arena,p,view}=this.frame;
+    view.x=clamp(p.x-view.w/2,-55,arena.width-view.w+55);
+    view.y=clamp(p.y-view.h/2,-52,arena.height-view.h+52);
+  }
+  step(seconds,raw,seq){
+    const frame=this.frame;
+    if(!frame||frame.over)return;
+    const dt=Math.max(0,Math.min(seconds,.05,NET.predictMs/1000-this.age));
+    this.age+=dt;
+    if(!dt)return;
+    frame.clock=this.baseClock+this.age;
+    const t=Math.min(1,this.age/this.span);
+    for(const {next,x,y,dx,dy} of this.blends){next.x=x+dx*t;next.y=y+dy*t}
+    const {p,arena}=frame;
+    if(!p.hp)return;
+    const keys={dx:raw.dx||0,dy:raw.dy||0,seq,dt};
+    this.history.push(keys);
+    if(this.history.length>120)this.history.shift();
+    const k=1-Math.exp(-dt*1000/NET.correctionMs),c=this.correction;
+    arena.move(p,c.x*k,c.y*k);c.x*=1-k;c.y*=1-k;
+    this.move(arena,p,keys,dt);
+    p.walk=!!(keys.dx||keys.dy);
+    this.camera();
+    this.flash=Math.max(0,this.flash-dt);
+    this.cooldown=Math.max(0,this.cooldown-dt);
+    const gun=guns[frame.activeGun];
+    if(raw.trigger&&!this.cooldown&&!gun.cone&&!gun.spin&&gun.icon!=='bow'){
+      this.flash=.046;
+      this.cooldown=gun.delay;
+    }
+  }
+}

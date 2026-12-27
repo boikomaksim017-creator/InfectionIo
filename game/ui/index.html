@@ -7,7 +7,9 @@
 <section><article><small>STICK CITY　 /　 V {{VERSION}}</small><h1>INFECTION.IO</h1>
 <div id="result">Переживи 10 волн и встреть босса в финале<br>Стреляй поверх баррикад, подойдя вплотную</div>
 <p>WASD — движение　·　ЛКМ — огонь<br>E — взять оружие　·　Esc — пауза</p>
-<button id="quick" hidden><span>Играть онлайн</span><small>Stick City · до 4 игроков · без кода</small></button>
+<div id="onlineBar" hidden>
+<input id="nickname" aria-label="Никнейм в сети" maxlength="12" placeholder="Твой ник" autocomplete="off" spellcheck="false">
+<button id="quick"><span>Играть онлайн</span><small>Stick City · до 6 игроков</small></button></div>
 <div id="setup"><label for="mapSelect">Карта</label><select id="mapSelect"><option value="">Stick City</option></select><button hidden id="deleteMap" data-icon="trash" title="Удалить карту"></button>
 <label for="startWave">Старт</label><select id="startWave">
 <option value="1">С начала · на рекорд</option>

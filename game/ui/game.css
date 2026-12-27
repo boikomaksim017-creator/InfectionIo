@@ -46,12 +46,15 @@ h1{font-size:5.2cqw}
 #coopStatus{white-space:pre-line;line-height:1.65;color:#425225;margin-top:.85em}
 #coopStatus:empty{display:none}
 #coopStatus::first-line{font-size:1.28em;color:#142113}
-#quick:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:1em;width:100%;margin:.7em 0 1em;padding:.6em 1em;font-size:1.16em}
+#onlineBar:not([hidden]){display:flex;gap:.55em;margin:.75em 0 1.15em}
+#nickname{width:9em;font:inherit;border:3px solid #161914;border-radius:12px;background:#fff;padding:.5em .7em}
+#nickname:focus-visible{outline:3px solid #168ba5;outline-offset:2px}
+#quick{display:flex;flex-direction:column;align-items:center;gap:.15em;flex:1;padding:.45em .7em;font-size:1.1em}
 #quick span{display:flex;align-items:center;gap:.45em}
 #quick span::before{content:"";width:.46em;height:.46em;background:#1b4316;border:2px solid #141511;border-radius:50%}
 #quick small{letter-spacing:0;font-size:.7em;color:#203018}
-section:has(#quick:not([hidden])) article{padding-block:1.35cqw}
-section:has(#quick:not([hidden])) p{margin:.5em 0}
-#quick:not([hidden])~#launch{background:#f3f5ea;font-size:1em;padding:.85em 1.15em;vertical-align:.12em}
-#quick:not([hidden])~#launch:hover{background:#daff70}
-#quick:not([hidden])~#sound{margin-top:1.1em}
+section:has(#onlineBar:not([hidden])) article{padding-block:1.35cqw}
+section:has(#onlineBar:not([hidden])) p{margin:.5em 0}
+#onlineBar:not([hidden])~#launch{background:#f3f5ea;font-size:1em;padding:.85em 1.15em;vertical-align:.12em}
+#onlineBar:not([hidden])~#launch:hover{background:#daff70}
+#onlineBar:not([hidden])~#sound{margin-top:1.1em}
