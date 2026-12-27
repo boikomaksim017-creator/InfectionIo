@@ -6,6 +6,7 @@ module.exports=async function checkSocket(browser,url){
   const departed=new Set(),measured=new Set();
   function sample(i,m){
     if(m?.wave===7&&m.ms>=4500&&m.playersMax===2&&m.frames>0&&m.avg>0&&m.low>0&&
+       m.ram+m.split+m.conflict+m.handoff===m.ws&&m.pushes===0&&m.actor===0&&
        m.ws>0&&m.up>0&&m.down>0&&m.decode>=0&&m.jitter>=0&&m.draw>=0&&m.server>=0)
       measured.add(i);
   }
