@@ -1,5 +1,5 @@
 // For an existing installation only. No schema writes or credential files.
-import { readFileSync,writeFileSync,existsSync,unlinkSync } from 'node:fs';
+import { readFileSync,writeFileSync,existsSync,unlinkSync,mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname,join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,13 +59,21 @@ async function run(action){
   writeFileSync(tmp,JSON.stringify(config,null,2),{flag:'wx',mode:0o600});
   try{
     if(action==='stats'){
+      const reports={created:new Date().toISOString()};
       for(const report of ['summary','spikes']){
         console.log(report==='summary'?'Матчи за час (UTC)':'Медленные команды за час (UTC)');
         const data=wrangler('d1 execute DB --remote --config '+tmp+' --json --command "'+reportQuery(report)+'"',true);
         if(!Array.isArray(data?.[0]?.results))fail('Неизвестный формат ответа D1.');
-        if(data[0].results.length)console.table(data[0].results);
+        const rows=reports[report]=data[0].results;
+        if(rows.length)console.table(rows,report==='summary'?
+          ['game','p','build','utc','fps','ping','peak','slow','ram','journal','errors']:
+          ['game','p','seq','ms','path','srv','wait_ms','read_ms','claim_ms','journal_ms','gap']);
         else console.log('Нет записей за этот период.');
       }
+      mkdirSync('diagnostics',{recursive:true});
+      const file=join('diagnostics','cloudflare-'+Date.now()+'.json');
+      writeFileSync(file,JSON.stringify(reports,null,2),{flag:'wx'});
+      console.log('Полный отчёт без токена и имён игроков — '+join(process.cwd(),file));
       return;
     }
     const version=JSON.parse(read('package.json')).version;

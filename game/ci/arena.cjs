@@ -75,6 +75,31 @@ module.exports=async function arena(){
     assert(s.metrics.http>0&&s.channel?.memory&&s.decoder.tick>tick&&s.frame().p.serial===id);
     assert.equal(s.frame().players.length,6);
     console.log('ARENA reconnect via HTTP and back to the same actor');
+
+    // The full first arena stays allocated. Two fresh profiles meet in a new one.
+    const add=async()=>{
+      const session=new RemoteSession(new URL('/api',address).href);
+      await session.connect({action:'quick'});
+      clients.push(session);
+      session.metrics=new FrameMonitor(true);session.metrics.active=true;
+      return session;
+    };
+    const host=await add();
+    assert.notEqual(host.reportId,original.reportId);
+    await play(650,[host]);
+    assert(host.channel?.memory);
+    const before=host.decoder.tick,serial=host.frame().p.serial;
+    const [guest]=await Promise.all([add(),play(450,[host])]);
+    assert.equal(host.reportId,guest.reportId);
+    await play(1400,[host,guest]);
+    for(const c of [host,guest]){
+      assert(c.channel?.memory&&c.decoder.tick>before);
+      assert.equal(c.frame().players.length,2);
+      assert.equal(c.metrics.errors,0);
+    }
+    assert.equal(host.frame().p.serial,serial);
+    console.log('ARENA late join [actor, RAM, journal, HTTP, warm] '+JSON.stringify(
+      [host,guest].map(({metrics:m})=>[m.actor,m.ram,m.ws-m.ram,m.http,m.warm])));
   }finally{
     await Promise.allSettled(clients.map(s=>s.close()));
     await mf.dispose();

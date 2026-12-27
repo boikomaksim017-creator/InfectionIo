@@ -188,6 +188,10 @@ export class FrameMonitor {
         const mode=['HTTP','D1','RAM','Обрыв WS','Сбой HTTP','Поздний WS','Поздний HTTP'][s[2]];
         lines.push('Последний №'+s[0]+' · '+mode+' '+num(s[1])+' мс',
           'Сервер '+(s[3]<0?'—':num(s[3]))+'  очередь '+(s[5]<0?'—':num(s[5]))+' мс');
+        if(s[6]>=0||s[7]>=0||s[8]>=0){
+          const cost=i=>s[i]<0?'—':num(s[i]);
+          lines.push('Чтение '+cost(6)+'  захват '+cost(7)+'  журнал '+cost(8)+' мс');
+        }
       }
     }
     return lines.join('\n');

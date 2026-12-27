@@ -68,7 +68,7 @@ export class Realtime {
         if(candidate&&dedicated&&candidate.room.log.data.id!==route)throw Error('Матч недоступен');
         if(candidate?.room.started&&candidate.room.peers.has(token)&&together(candidate.room)){
           if(await timer.measure('claim',()=>this.persist(service,candidate,true))){
-            live=candidate;live.dedicated=dedicated;
+            live=candidate;delete live.expires;live.dedicated=dedicated;
             service.replica=null;
             this.active.set(code,live);
           }else{
@@ -76,7 +76,10 @@ export class Realtime {
             if(timer.parts.warm)timer.parts.warm=2;
             this.retry.set(code,Date.now()+(dedicated?NET.actorRetryMs:NET.retryMs));
           }
-        }else if(candidate)reason=1;
+        }else if(candidate){
+          delete timer.parts.warm;
+          reason=1;
+        }
       }finally{this.claims.delete(code)}
     }
     if(!live||!live.room.peers.has(token)||live.stopping||Date.now()>=live.until){
