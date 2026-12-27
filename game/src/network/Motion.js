@@ -39,6 +39,11 @@ export class Motion {
     for(const z of frame.foes)blend(z,enemies.get(z.id));
     for(const a of frame.players)if(a!==p&&a.hp)blend(a,old.players.find(b=>b.hp&&b.serial===a.serial));
     this.history=this.history.filter(sample=>sample.seq>ack);
+    let seconds=0;
+    for(let i=this.history.length-1;i>=0;i--){
+      seconds+=this.history[i].dt;
+      if(seconds>NET.predictMs/1000){this.history.splice(0,i+1);break}
+    }
     for(const sample of this.history)this.move(frame.arena,p,sample,sample.dt);
     if(dist(p,old.p)<NET.snapDistance&&!frame.arena.solid(old.p.x,old.p.y)){
       this.correction={x:p.x-old.p.x,y:p.y-old.p.y};

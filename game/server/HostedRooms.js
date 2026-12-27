@@ -55,15 +55,25 @@ export class HostedRooms {
     if(!room.peers.size)return null;
     return {room,time,tickAt:this.advance(room,at,time,inbox),key:[code,row.generation,row.revision]};
   }
-  async save({room,time,tickAt,key}){
-    const op=room.peers.size?
-      this.db.prepare(`UPDATE rooms SET
-          state=json_set(?, '$.inbox', json((SELECT json_group_object(key,json(value))
-            FROM json_each(rooms.state,'$.inbox') WHERE key IN
-            (SELECT 'p'||json_extract(value,'$.token') FROM json_each(?,'$'))))),
-          revision=revision+1,expires=max(expires,?) WHERE code=? AND generation=? AND revision=?`)
-        .bind(Checkpoint.encode(room,tickAt),JSON.stringify([...room.peers.keys()].map(token=>({token}))),time+NET.disconnectMs,...key):
-      this.db.prepare('DELETE FROM rooms WHERE code=? AND generation=? AND revision=?').bind(...key);
+  async save({room,time,tickAt,key},returnState=false){
+    const [code,generation,revision]=key;
+    if(!room.peers.size){
+      const op=this.db.prepare('DELETE FROM rooms WHERE code=? AND generation=? AND revision=?').bind(...key);
+      return (await op.run()).meta.changes;
+    }
+    // A competing poll may have advanced the room. Get its state in the same round trip.
+    const sql=`UPDATE rooms SET
+      state=CASE WHEN revision=? THEN
+        json_set(?, '$.inbox', json((SELECT json_group_object(key,json(value))
+          FROM json_each(rooms.state,'$.inbox') WHERE key IN
+          (SELECT 'p'||value FROM json_each(?)))))
+        ELSE state END,
+      expires=max(expires,?),revision=revision+(revision=?)
+      WHERE code=? AND generation=?`;
+    const args=[revision,Checkpoint.encode(room,tickAt),JSON.stringify([...room.peers.keys()]),
+      time+NET.disconnectMs,revision,code,generation];
+    if(returnState)return this.db.prepare(sql+' RETURNING state').bind(...args).first();
+    const op=this.db.prepare(sql+' AND revision=?').bind(...args,revision);
     return (await op.run()).meta.changes;
   }
   async quick(now,name){
@@ -94,7 +104,7 @@ export class HostedRooms {
     throw Error('Арены заняты. Попробуй подключиться ещё раз');
   }
   // Store each player's newest command atomically, independently of the simulation revision.
-  // Concurrent writers share one committed tick. A loser reads it once, never resimulates.
+  // Concurrent writers share one committed tick. Contending clients receive the winner in the commit response.
   async poll({code,token,input,since},now){
     if(typeof token!=='string'||token.length!==NET.tokenBytes*2||!/^[a-f0-9]+$/.test(token))
       throw Error('Подключение завершено');
@@ -126,13 +136,9 @@ export class HostedRooms {
     }
     const live=this.restore(code,now,row);
     if(!live)throw Error('Комната закрыта');
-    let room=live.room;
-    if(!await this.save(live)){
-      const winner=await this.db.prepare('SELECT state FROM rooms WHERE code=? AND generation=?')
-        .bind(code,row.generation).first();
-      if(!winner)throw Error('Комната закрыта');
-      room=Checkpoint.decode(winner.state,this.geometry).room;
-    }
+    const committed=await this.save(live,true);
+    if(!committed)throw Error('Комната закрыта');
+    const {room}=Checkpoint.decode(committed.state,this.geometry);
     const peer=room.peers.get(token);
     if(!peer)throw Error('Подключение завершено');
     const result=room.state(peer);

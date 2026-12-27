@@ -157,7 +157,7 @@ test('six concurrent shooters on one arena: bounded round trips and advancing si
     const p95=durations[Math.floor(durations.length*.95)];
     console.log('LOAD clients=6 requests='+durations.length+' ticks='+last+' dbCalls='+calls+
       ' p50='+Math.round(durations[durations.length/2])+'ms p95='+Math.round(p95)+'ms');
-    assert(calls<=rounds*6*3);
+    assert(calls<=rounds*6*2);
     assert(last>=rounds*.12*59);
     assert(p95<300);
   }finally{db.close()}

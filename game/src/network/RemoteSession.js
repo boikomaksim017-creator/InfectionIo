@@ -7,7 +7,8 @@ export class RemoteSession {
   constructor(endpoint='/api'){
     this.remote=true;
     this.endpoint=endpoint;
-    this.seq=this.elapsed=this.failures=0;
+    this.seq=this.elapsed=this.failures=this.inFlight=0;
+    this.limit=1;
     this.motion=new Motion();
     this.pending={};
     this.events=[];
@@ -32,6 +33,7 @@ export class RemoteSession {
     this.publicMatch=options.action==='quick';
     const data=await this.request(options);
     this.period=data.period||NET.pollMs;
+    if(data.period)this.limit=NET.inFlight;
     this.code=data.code;this.token=data.token;this.id=data.id;
     if(this.closed){this.close();return}
     this.decoder=new FrameDecoder(data.layout);
@@ -39,17 +41,18 @@ export class RemoteSession {
   }
   receive({packet}){
     if(!packet||this.closed)return;
+    const previous=this.decoder.tick;
     const frame=this.decoder.accept(packet,this.id);
     if(frame){
       this.current=frame;
       if(this.animating)this.motion.accept(frame,packet.ack);
     }
-    if(packet.frame.over&&this.current)this.current.over=true;
-    this.events.push(...packet.events);
+    if(packet.tick===this.decoder.tick&&packet.frame.over&&this.current)this.current.over=true;
+    if(frame)for(const e of packet.events)if(e.tick>previous)this.events.push(e);
   }
   async poll(){
-    if(this.busy||this.closed)return;
-    this.busy=true;
+    if(this.inFlight>=this.limit||this.closed)return;
+    this.inFlight++;
     const input=this.sent=command(++this.seq,this.pending);
     this.pending={};
     const start=performance.now();
@@ -60,9 +63,10 @@ export class RemoteSession {
       this.failures=0;
       this.receive(data);
     }catch(error){
+      if(this.closed||error.message==='Устаревшая команда'&&input.seq<this.seq)return;
       if(!error.transient||!this.current||++this.failures>2)throw error;
     }
-    finally{this.busy=false}
+    finally{this.inFlight--}
   }
   advance(elapsed,readInput,onEvents){
     const raw=readInput();
@@ -77,7 +81,9 @@ export class RemoteSession {
     onEvents(this.events,this.current.clock);
     this.events=[];
     this.elapsed+=elapsed*1000;
-    if(!this.busy&&(this.elapsed>=this.period||urgent)&&!this.closed&&!this.current.over){
+    // Bound traffic and overlap round trips only on the hosted transport.
+    const interval=Math.max(this.period,(this.rtt||0)/this.limit);
+    if(this.inFlight<this.limit&&(this.elapsed>=interval||urgent)&&!this.closed&&!this.current.over){
       this.elapsed=0;
       this.poll().catch(e=>{this.error=e.message});
     }

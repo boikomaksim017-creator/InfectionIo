@@ -185,3 +185,26 @@ test('motion starts before network reply, stops at walls and resets on death',as
   motion.accept(dead,1);motion.step(.04,{dx:-1},2);
   assert.equal(dead.p.x,x);assert.equal(motion.history.length,0);
 });
+
+test('overlapping polls cap concurrency, ignore stale errors, poses and duplicate effects',async()=>{
+  const s=new RemoteSession(),g=range();
+  const waits=[];
+  s.request=async data=>{
+    if(data.action==='quick')return {id:1,layout:g.arena.layout,period:50,packet:snapshot(g,0)};
+    return new Promise((resolve,reject)=>waits.push({resolve,reject}));
+  };
+  await s.connect({action:'quick'});
+  const calls=[s.poll(),s.poll(),s.poll(),s.poll()];
+  assert.equal(waits.length,3);
+  g.tick=3;g.emit('sound',{key:0,x:1,y:2});
+  waits[2].resolve({packet:snapshot(g,3)});
+  await calls[2];
+  g.tick=2;
+  waits[1].resolve({packet:snapshot(g,2)});
+  waits[0].reject(Error('Устаревшая команда'));
+  await Promise.all(calls);
+  assert.equal(s.inFlight,0);
+  assert.equal(s.decoder.tick,3);
+  assert.equal(s.events.length,1);
+  assert(Number.isFinite(s.rtt));
+});
