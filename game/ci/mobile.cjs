@@ -108,6 +108,8 @@ async function touchControls(browser,base,data){
       }
     });
     const center=await point('main > canvas',1);
+    const arena=await page.locator('main > canvas').boundingBox();
+    console.log('DISPLAY portrait 393x748 field='+Math.round(arena.width)+'x'+Math.round(arena.height));
     const aim={...center,x:center.x+70};
     await touch('touchStart',aim);
     await expectInput('first finger fires',c=>c.trigger);
