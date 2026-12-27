@@ -42,6 +42,7 @@ export class FrameMonitor {
   }
   reset(){
     this.times=[];this.draw=[];this.scenes=[];
+    this.spikes=[];this.spikeCount=this.warm=this.rejected=0;
     this.rtts=[];this.variation=[];this.gaps=[];this.decode=[];this.server=[];
     this.up=this.down=this.ws=this.http=this.ram=this.errors=this.stale=0;
     this.duration=this.second=this.count=0;
@@ -66,8 +67,25 @@ export class FrameMonitor {
     this.decode.push(work);
     this.updateGap(now);
   }
-  reply(ms,socket,memory,serverMs,work,updated,now,reason,actor){
+  // Pair network and server costs on the same sequence, even across a WS retry.
+  slow(ms,seq,mode,data={},apply=0,gap=-1){
+    if(!this.active||!this.remote||!Number.isFinite(ms)||ms<=MONITOR.spikeMs)return;
+    const t=data.timing||{};
+    const duration=x=>Number.isFinite(x)?round(Math.min(120000,Math.max(-1,x))):-1;
+    const point=[seq,duration(ms),mode,duration(data.serverMs),
+      ...['verify','wait','read','claim','journal'].map(k=>duration(t[k])),
+      t.warm||0,data.reason||0,duration(data.parseMs),duration(apply),duration(gap),
+      duration(this.duration),Number(!!data.actor)];
+    this.lastSpike=point;
+    this.spikeCount++;
+    if(this.spikes.length<MONITOR.spikeLimit)this.spikes.push(point);
+  }
+  reply(ms,socket,memory,serverMs,work,updated,now,reason,actor,seq,detail){
     if(!this.active||this.rtts.length>=MONITOR.maxFrames)return;
+    if(detail?.timing?.warm===1&&memory)this.warm++;
+    if(detail?.timing?.warm===2)this.rejected++;
+    const gap=updated&&this.lastUpdate!==undefined?now-this.lastUpdate:-1;
+    this.slow(ms,seq??0,socket?(memory?2:1):0,detail??{serverMs,reason,actor},work-(detail?.parseMs||0),gap);
     if(this.lastPing!==undefined)this.variation.push(Math.abs(ms-this.lastPing));
     this.lastPing=ms;
     this.rtts.push(ms);
@@ -117,7 +135,8 @@ export class FrameMonitor {
       const values=this.scenes.map(s=>s[k]);
       m[k]=mean(values);m[k+'Max']=peak(values);
     }
-    if(this.remote)Object.assign(m,{up:this.up,down:this.down,ws:this.ws,http:this.http,ram:this.ram,
+    if(this.remote)Object.assign(m,{spikeCount:this.spikeCount,spikes:this.spikes.length?this.spikes:undefined,
+      warm:this.warm,rejected:this.rejected,up:this.up,down:this.down,ws:this.ws,http:this.http,ram:this.ram,
       split:this.split,conflict:this.conflict,handoff:this.handoff,pushes:this.pushes,actor:this.actor,
       errors:this.errors,stale:this.stale,rtt:mean(this.rtts),rttMax:peak(this.rtts),jitter:mean(this.variation),
       gap:mean(this.gaps),gapMax:peak(this.gaps),updates:this.updates,
@@ -162,6 +181,15 @@ export class FrameMonitor {
     if(this.remote)lines.push('Пинг '+num(m.rtt)+'  джиттер '+num(m.jitter)+' мс',
       '↓'+num(m.down/m.ms)+'  ↑'+num(m.up/m.ms)+' КБ/с  разбор '+(m.decode??'—')+' мс');
     if(this.remote)lines.push((m.actor?'Арена · ':'')+'RAM '+num(m.ram)+'  D1 '+num(m.ws-m.ram)+'  HTTP '+num(m.http));
+    if(this.remote){
+      lines.push('Пик '+num(m.rttMax)+' мс  >'+MONITOR.spikeMs+' мс × '+num(m.spikeCount));
+      const s=this.lastSpike;
+      if(s){
+        const mode=['HTTP','D1','RAM','Обрыв WS','Сбой HTTP','Поздний WS','Поздний HTTP'][s[2]];
+        lines.push('Последний №'+s[0]+' · '+mode+' '+num(s[1])+' мс',
+          'Сервер '+(s[3]<0?'—':num(s[3]))+'  очередь '+(s[5]<0?'—':num(s[5]))+' мс');
+      }
+    }
     return lines.join('\n');
   }
 }

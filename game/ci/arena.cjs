@@ -37,7 +37,21 @@ module.exports=async function arena(){
         last=now;await wait(16);
       }
     }
+    // All seats have been admitted, but no socket has sent gameplay yet.
+    // Wait only in the fixture, to exercise the asynchronous preparation deterministically.
+    await wait(150);
     await play(3600,clients);
+    const warm=clients.reduce((n,s)=>n+s.metrics.warm,0);
+    console.log('ARENA successful prepared claims='+warm);
+    assert(warm>0,'no prepared snapshot claimed through the object binding');
+    const m=clients[0].metrics;
+    m.queue.push({clientTick:clients[0].decoder.tick,frames:240,avg:60,ms:4000,spikeCount:1,
+      spikes:[[14,201.3,1,167,0,5,12,50,100,2,2,.5,.5,184,3700,1]]});
+    await play(500,clients);
+    const diagnostic=await db.prepare(fs.readFileSync('tools/cloudflare-spikes.sql','utf8')).first();
+    assert.equal(diagnostic.ms,201.3);assert.equal(diagnostic.srv,167);
+    await db.prepare(fs.readFileSync('tools/cloudflare-summary.sql','utf8')).all();
+    console.log('ARENA D1 slow command and summary queries OK');
     const report=clients.map(s=>[s.metrics.actor,s.metrics.ram,s.metrics.pushes,s.decoder.tick]);
     console.log('ARENA six sockets [actor, RAM, pushed, tick] '+JSON.stringify(report));
     assert(report.every(([a,m,p,t])=>a>=10&&m>=8&&p>0&&t>50));

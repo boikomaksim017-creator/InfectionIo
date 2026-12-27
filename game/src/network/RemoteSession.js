@@ -104,6 +104,7 @@ export class RemoteSession {
         try{data=await channel.send(input,this.decoder.tick,perf)}
         catch(error){
           if(!error.fallback)throw error;
+          if(!this.closed)stats?.slow?.(performance.now()-start,input.seq,3);
           if(this.closed||input.seq<this.seq)return;
           if(stats?.active)stats.errors++;
           fallback=true;
@@ -111,7 +112,13 @@ export class RemoteSession {
         }
       }
       if(!data)data=await this.request({action:'poll',input,since:this.decoder.tick,perf});
-      if(data.stale){if(stats?.active)stats.stale++;return}
+      if(data.stale){
+        if(stats?.active){
+          stats.stale++;
+          stats.slow?.(performance.now()-start,input.seq,channel&&!fallback?5:6,data);
+        }
+        return;
+      }
       if(this.closed)return;
       accepted=true;
       const viaSocket=!!channel&&!fallback;
@@ -126,9 +133,10 @@ export class RemoteSession {
       const began=performance.now(),tick=this.decoder.tick;
       this.receive(data);
       const end=performance.now();
-      stats?.reply(ms,viaSocket,data.memory,data.serverMs,(data.parseMs||0)+end-began,this.decoder.tick>tick,end,data.reason,data.actor);
+      stats?.reply(ms,viaSocket,data.memory,data.serverMs,(data.parseMs||0)+end-began,this.decoder.tick>tick,end,data.reason,data.actor,input.seq,data);
     }catch(error){
       if(stats?.active)stats.errors++;
+      if(!this.closed&&!accepted&&(!channel||fallback))stats?.slow?.(performance.now()-start,input.seq,4);
       // The final WS command may already be committed when its acknowledgement is lost.
       if(this.closed||error.message==='Устаревшая команда'&&(fallback||input.seq<this.seq))return;
       if(!error.transient||!this.current||++this.failures>2)throw error;

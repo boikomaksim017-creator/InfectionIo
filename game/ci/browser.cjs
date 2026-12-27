@@ -42,6 +42,21 @@ async function run(){
     await a.waitForSelector('#mainMenu');
     assert(await a.evaluate(()=>JSON.parse(localStorage.getItem('infection-performance')).some(m=>m.avg>0&&m.frames>0)));
     console.log('PERF Chrome offline panel and local samples');
+    await a.keyboard.press('r');
+    await a.waitForSelector('section',{state:'hidden'});
+    await a.keyboard.press('Escape');
+    a.once('dialog',d=>d.accept());await a.click('#mainMenu');
+    await a.click('#editMap');await a.fill('#mapName','Тест арены');
+    const download=a.waitForEvent('download');
+    await a.click('#saveMap');
+    const saved=await (await download).path();
+    await a.fill('#mapName','Другая');
+    await a.setInputFiles('#filePick',{name:'arena.json',mimeType:'application/json',buffer:fs.readFileSync(saved)});
+    await a.waitForFunction(()=>document.querySelector('#mapName').value.startsWith('Тест арены'));
+    await a.click('#testMap');await a.waitForSelector('#editor',{state:'hidden'});
+    await a.keyboard.press('Escape');await a.click('#editMap');
+    await a.waitForSelector('#editor');
+    console.log('EDITOR Chrome export, import, test match, pause, return and restart OK');
     for(const p of pages){
       await p.goto('http://127.0.0.1:'+server.address().port);
       await p.click('#coopOpen');
@@ -126,6 +141,24 @@ async function run(){
     await b.waitForSelector('#quick');
     assert.equal((await packet(tab)).players.length,1);
     await tab.close();
+    // Isolated HTTP session. Delay responses in Chrome, never on a public server.
+    const lag=await browser.newPage({viewport:{width:1200,height:720}});
+    lag.setDefaultTimeout(10000);
+    await lag.route('**/api',async route=>{
+      if(route.request().postDataJSON().action!=='poll')return route.continue();
+      try{
+        const response=await route.fetch();
+        await new Promise(f=>setTimeout(f,140));
+        await route.fulfill({response});
+      }catch(e){if(!lag.isClosed())errors.push(e.message)}
+    });
+    await enter(lag);
+    await lag.keyboard.press('F3');
+    await lag.waitForFunction(()=>document.querySelector('#perfPanel').textContent.includes('Последний №'));
+    assert.match(await lag.textContent('#perfPanel'),/HTTP .*мс/);
+    await lag.screenshot({path:'diagnostics/latency.png'});
+    console.log('PERF Chrome F3 reports delayed HTTP command');
+    await lag.close();
     await require('./mobile.cjs')(browser,base);
     await require('./display.cjs')(browser,base);
     await require('./feedback.cjs')(browser,base,file);

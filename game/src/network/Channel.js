@@ -48,7 +48,7 @@ export class Channel {
         this.pending.delete(data.seq);
         const parseMs=performance.now()-begin;
         session.metrics?.traffic(false,event.data);
-        request.resolve({packet,stale:data.stale,parseMs,serverMs:data.serverMs,memory:data.memory,reason:data.reason,actor:data.actor});
+        request.resolve({packet,stale:data.stale,parseMs,serverMs:data.serverMs,timing:data.timing,memory:data.memory,reason:data.reason,actor:data.actor});
       }catch{fail()}
     };
   }

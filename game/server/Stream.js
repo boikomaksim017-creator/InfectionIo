@@ -29,10 +29,13 @@ export function openStream(env,ctx,geometry,realtime,clock=null,route=null){
     if(row?.id!==route)throw Error('Матч недоступен');
   }
   channel(socket,{
-    actor:!!route,
-    handle:async(data,now)=>{
-      if(route)await (verified??=check(data.code));
-      return realtime.handle(service,data,now);
+    actor:!!route,route,
+    handle:async(data,now,timer)=>{
+      if(route&&!verified){
+        if(!realtime.known(route,data,now))await timer.measure('verify',()=>check(data.code));
+        verified=true;
+      }
+      return realtime.handle(service,data,now,timer,route);
     },
     subscribe:clock?fn=>clock.subscribe(fn):null,
     push:(seat,now)=>realtime.push(service,seat,now),
