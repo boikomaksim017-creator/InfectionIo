@@ -153,6 +153,36 @@ async function touchControls(browser,base,data){
     await expectInput('landscape',c=>c.dy>.65&&!c.trigger);
     await touch('touchEnd');
     await expectInput('landscape release',c=>!c.dy);
+    // Keep both contacts down while the embedded game switches layouts.
+    const shot=await point('#firePad',6);
+    await touch('touchStart',{...stick,y:stick.y+30},{...shot,x:shot.x-30});
+    await expectInput('held before resize',c=>c.dy>.65&&c.trigger&&Math.cos(c.angle)<-.9);
+    await page.setViewportSize({width:393,height:748});
+    const idle=c=>!c.dx&&!c.dy&&!c.trigger&&!c.swap;
+    await expectInput('resize must stop stale commands',idle);
+    assert(await page.evaluate(()=>['movePad','firePad'].every(id=>{
+      const el=document.getElementById(id);
+      return !el.firstElementChild.style.transform&&window.observed.every(([,pid])=>!el.hasPointerCapture(pid));
+    })));
+    await touch('touchEnd');
+    const again=await point('#movePad',7);
+    await touch('touchStart',{...again,x:again.x-30});
+    await expectInput('fresh drag after resize',c=>c.dx<-.65&&!c.trigger);
+    await page.setViewportSize({width:393,height:608});
+    await expectInput('height change',idle);
+    await touch('touchEnd');
+    const target=await point('main > canvas',8);
+    await touch('touchStart',{...target,x:target.x+70});
+    await expectInput('direct aim before container resize',c=>c.trigger);
+    await page.evaluate(()=>document.querySelector('main').style.width='83vw');
+    await expectInput('container resize',idle);
+    await touch('touchEnd');
+    const current=await point('main > canvas',9);
+    await touch('touchStart',{...current,x:current.x-65});
+    await expectInput('direct aim in resized canvas',c=>c.trigger&&Math.cos(c.angle)<-.85);
+    await touch('touchEnd');
+    await expectInput('release after resize',idle);
+    console.log('MOBILE active resize, height change, container and fresh gestures');
     assert.deepEqual(errors,[]);
     console.log('MOBILE independent pointers and cancelled drag');
   }finally{
