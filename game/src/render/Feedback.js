@@ -23,12 +23,18 @@ export class Feedback {
     this.scene=scene;
     this.streak=new Streak();
     this.hits=new Map();this.shots=new Map();this.masks=new Map();
-    this.clock=this.shake=this.markerEnd=0;
+    this.clock=this.shake=this.markerEnd=this.spinStage=0;
   }
   step(events,frame,predicted){
     const {ui,effects}=this.scene,p=frame.p,now=this.clock=effects.clock;
     for(const [id,h] of this.hits)if(now-h.at>FEEL.tiltSeconds)this.hits.delete(id);
     for(const [id,s] of this.shots)if(now-s.at>.18)this.shots.delete(id);
+    const spinStage=p.hp&&guns[p.gun]?.spin?Math.floor(p.spin*4):0;
+    if(spinStage>this.spinStage&&spinStage<4&&ui.mode==='play'){
+      ui.prefs.pulse(2+spinStage*2);
+      ui.audio.soundAt('motor',p,p);
+    }
+    this.spinStage=spinStage;
     if(predicted)this.shoot(predicted,p,true);
     for(const e of events){
       if(e.kind==='sound'){
@@ -58,7 +64,7 @@ export class Feedback {
     const {ui,effects}=this.scene,gun=guns[e.key];
     ui.audio.soundAt(e.key,e,p);
     if(!own&&!this.scene.inView(e.x,e.y,210))return;
-    this.shots.set(e.owner,{at:this.clock,key:e.key,angle:e.angle,hand:Math.sign(p.hand||1)});
+    this.shots.set(e.owner,{at:this.clock,key:e.key,angle:e.angle});
     if(effects.casing(e))ui.audio.soundAt('brass',e,p,.38);
     if(!own||ui.mode!=='play')return;
     if(gun.kick>=10||gun.spin){
@@ -102,12 +108,12 @@ export class Feedback {
     const shot=this.shots.get(p.serial);
     return shot?guns[shot.key].kick*Math.max(0,1-(this.clock-shot.at)/.135)**2:0;
   }
-  muzzle(p,a){
+  muzzle(p){
     const shot=this.shots.get(p.serial);
     if(!shot)return;
     const gun=guns[shot.key],life=1-(this.clock-shot.at)/(gun.spin?.038:.082);
     if(life<=0||gun.cone||gun.icon==='bow')return;
-    const {c}=this.scene;
+    const {c}=this.scene,a=shot.angle;
     const reach=shot.key?gun.spin?63:53:36;
     const length=gun.pellets?47:gun.pierce?64:gun.radius?38:gun.spin?36:shot.key?30:22;
     c.save();c.translate(p.x,p.y);c.rotate(a);c.translate(reach-this.kick(p),gun.offset?(p.hand||1)*gun.offset:0);
@@ -123,6 +129,7 @@ export class Feedback {
     if(left<=0)return;
     const {c}=this.scene;
     c.save();c.translate(x,y);c.globalAlpha=Math.min(1,left*18);c.lineCap='round';
+    if(this.scene.mobile)c.scale(1.3,1.3);
     const r=9+left*17;
     c.beginPath();
     for(const dx of [-1,1])for(const dy of [-1,1]){

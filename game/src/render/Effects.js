@@ -87,8 +87,11 @@ export class Effects {
   }
   addPool(x,y,r,angle,ttl,tone='normal'){
     this.pools.push({x,y,r,angle,ttl,tone,born:this.clock,variant:Math.floor(this.splatterRandom()*3)});
+    this.trimPools();
+  }
+  trimPools(){
     const cap=this.limits.pools;
-    if(this.pools.length>cap){
+    while(this.pools.length>cap){
       const i=this.pools.findIndex(s=>s.r<15);
       this.pools.splice(i<0?0:i,1);
     }
@@ -146,6 +149,7 @@ export class Effects {
     n=0;
     for(const s of this.pools)if(this.clock-s.born<s.ttl)this.pools[n++]=s;
     this.pools.length=n;
+    this.trimPools();
     while(this.popups.length&&this.clock-this.popups[0].born>.88)this.popups.shift();
   }
   award(z,value){

@@ -25,6 +25,9 @@ export function makeSound(audioCtx,key){
      v+=shot[3]*(.55*Math.sin(phase*.51)*Math.exp(-u*5)+
        (t>.021?.45*mid*Math.exp(-tail*42):0));
      if(key===11)v+=.28*Math.sin(phase*3.1+n*.45)*Math.exp(-u*4);
+   }else if(key==='motor'){
+     phase+=6.283*(90+u*100)/rate;
+     v=(.27*Math.sin(phase)+mid*.34)*Math.sin(Math.PI*u);
    }else if(key==='brass'||key==='shield'){
      const pitch=key==='shield'?922:3550;
      v=(.24*Math.sin(t*6.283*pitch)+.12*Math.sin(t*6.283*pitch*1.41)+.13*n)*Math.exp(-u*5);
@@ -86,7 +89,7 @@ export class Sound {
       if(!this.soundBank.has(key))this.soundBank.set(key,makeSound(this.audioCtx,key));
       const src=this.audioCtx.createBufferSource(),gain=this.audioCtx.createGain();
       src.buffer=this.soundBank.get(key);
-      src.playbackRate.value=.965+.07*(.5+.5*Math.sin(now*71));
+      src.playbackRate.value=key==='motor'?.65+where.spin:.965+.07*(.5+.5*Math.sin(now*71));
       gain.gain.value=(1-distance/1450)**2*(key==='boom'?.9:key==='splat'?1.18:.82);
       src.connect(gain);gain.connect(this.soundBus);src.start(now+delay);
     }catch{} // A missing audio output must not interrupt a wave.

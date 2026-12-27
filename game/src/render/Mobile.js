@@ -92,7 +92,17 @@ export function mobileHud(hud,layout,timer){
   c.save();
   const k=Math.min(.68,(W-(compact?20:240))/530);
   c.translate(W/2-700*k,bar+(compact?66:8)-90*k);c.scale(k,k);
-  hud.encounterHud();c.restore();
+  const hasLabel=hud.encounterHud();
+  if(W<=H||!g.boss&&!hasLabel)hud.feedback.ribbon((g.boss?141:96)+(hasLabel?50:0));
+  c.restore();
+  if(W>H&&(g.boss||hasLabel)){
+    // Stay out of the boss telegraph and the player's line of sight.
+    const scale=compact?Math.min(.53,(W-237)/395):Math.min(.56,(W-380)/465);
+    const x=compact?W/2+19:mapLeft?W-106:106;
+    const y=bar+(compact?25:p.energy>0?61:27);
+    c.save();c.translate(x-700*scale,y-20*scale);c.scale(scale,scale);
+    hud.feedback.ribbon(0);c.restore();
+  }
   const notice=!p.hp&&!g.over?'Возвращение через '+Math.ceil(p.respawn)+' с':
     g.receiptTime>0?g.receipt:g.coverId!=null&&gun.icon!=='saw'?'Укрытие  ·  стреляй поверх мешков':'';
   if(notice){

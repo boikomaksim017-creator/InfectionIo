@@ -165,7 +165,8 @@ export class Hud extends Painter {
       const y=this.g.boss?139:96;
       this.rect(438,y,524,38,10,color);this.text(label,700,y+26,19);
     }
-    this.feedback?.ribbon((this.g.boss?141:96)+(label?50:0));
+    if(!this.mobile)this.feedback?.ribbon((this.g.boss?141:96)+(label?50:0));
+    return !!label;
   }
   drawCargo(){
     if(!this.g.cargo||!this.inView(this.g.cargo.x,this.g.cargo.y,320))return;

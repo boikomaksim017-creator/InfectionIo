@@ -223,7 +223,6 @@ export class Scene extends Hud {
     const reach=(active?gun.spin?30:23:20)-kick;
     this.sprite(gun.icon,p.x+Math.cos(a)*reach,p.y+Math.sin(a)*reach,
       active?gun.spin||typeof gun.icon==='string'?91:74:49,flip,a+(flip?-Math.PI:0)-side*kick*.014);
-    this.feedback.muzzle(p,a);
     if(gun.spin&&p.spin>0){
       // Barrel tips turn around the muzzle as the motor comes up to speed.
       this.c.save();this.c.translate(p.x+Math.cos(a)*reach,p.y+Math.sin(a)*reach);
@@ -250,7 +249,7 @@ export class Scene extends Hud {
     c.save();c.translate(-this.view.x,top-this.view.y);this.feedback.camera();
     this.street();
     this.lightCity();
-    this.effects.drawParts();
+    this.effects.drawParts();this.effects.drawSpray();
     for(const a of this.g.drums)if(a.live&&this.inView(a.x,a.y))this.sprite(36,a.x,a.y,a.fuse?96:78);
     for(const a of this.g.supplies)if(a.cool<=0&&this.inView(a.x,a.y))this.sprite(catalog[a.kind].icon,a.x,a.y,catalog[a.kind].size);
     this.drawCargo();
@@ -267,7 +266,9 @@ export class Scene extends Hud {
     for(const z of this.g.foes)if(z.windup||z.flight)this.drawWarning(z);
     for(const z of this.g.foes)if(this.inView(z.x,z.y))this.drawEnemy(z);
     for(const p of this.g.players)if(p.hp&&this.inView(p.x,p.y))this.drawPlayer(p);
-    this.drawEffects();this.effects.drawSpray();this.effects.drawRewards();
+    this.drawEffects();
+    for(const p of this.g.players)if(p.hp&&this.inView(p.x,p.y))this.feedback.muzzle(p);
+    this.effects.drawRewards();
     if(this.ui.controls?.hideCursor&&this.feedback.target){
       const {x,y}=this.feedback.target;
       this.feedback.marker(x,y);

@@ -107,10 +107,34 @@ test('visual budgets stay bounded in a large chain reaction and do not consume m
 test('the audio context produces distinct non-silent effects for every weapon and impact',()=>{
   const ctx={createBuffer:(c,n)=>{const a=new Float32Array(n);return {getChannelData:()=>a}}};
   const hashes=new Set();
-  for(const key of [...guns.keys(),'hit','splat','shield','brass','streak','boom']){
+  for(const key of [...guns.keys(),'hit','splat','shield','brass','streak','boom','motor']){
     const samples=makeSound(ctx,key).getChannelData(0);
     assert(samples.every(Number.isFinite)&&samples.some(x=>Math.abs(x)>.05));
     hashes.add(samples.slice(1,11).join(','));
   }
-  assert.equal(hashes.size,guns.length+6);
+  assert.equal(hashes.size,guns.length+7);
+});
+
+test('actual enemy attacks and barrels tag player wounds at their source',()=>{
+  for(const [type,cause] of [['normal','contact'],['tank','heavy'],['jumper','jump'],['boss','slam'],
+    ['spitter','acid'],['bomber','blast'],['barrel','blast']]){
+    const {g}=setup(),p=g.p;
+    g.foes=[];g.packs=[];g.horde.nextSpawn=60;
+    p.hurt=p.armor=0;
+    const z=g.horde.create(type==='barrel'?'normal':type,p.x+20,p.y);
+    if(type==='barrel')g.combat.explode({...z,live:true});
+    else{
+      if(type==='spitter')g.acid.push({x:p.x-5,y:p.y,dx:1,dy:0,left:300});
+      else{
+        g.foes.push(z);z.alert=1;z.target=p;
+        if(type==='jumper'){z.flight=.001;z.aim={x:p.x,y:p.y}}
+        if(type==='boss'){g.boss=z;z.windup=.001}
+        if(type==='bomber')z.windup=.001;
+      }
+      g.step({dx:0,dy:0,angle:0});
+    }
+    const hit=g.events.find(e=>e.kind==='wound');
+    assert.equal(hit?.cause,cause,type);
+    assert.equal(hit.loss,100-p.hp);
+  }
 });
