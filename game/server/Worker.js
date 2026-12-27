@@ -51,7 +51,8 @@ export function worker(html){
         const internal=error instanceof TypeError||error.message.startsWith('D1_');
         if(internal)console.error('Storage or room failure',error.name);
         const reason=internal?'Ошибка сервера':error instanceof SyntaxError?'Ошибка JSON':error.message;
-        return Response.json({error:reason},{status:internal?500:400,headers});
+        const retry=error.transient===true;
+        return Response.json({error:reason,retry:retry||undefined},{status:retry?503:internal?500:400,headers});
       }
     }
   };

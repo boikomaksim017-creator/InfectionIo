@@ -88,6 +88,38 @@ test('outdated preparation cannot overwrite queued commands or a rotating seat',
   }finally{db.close()}
 });
 
+test('a disconnect between failed journal append and status read retries one fresh sequence only',sql,async()=>{
+  const db=await database();
+  try{
+    const service=new HostedRooms(db),now=Date.now(),rt=new Realtime();
+    const a=await service.handle(quick,now);
+    assert((await rt.handle(service,input(a,1),now+1)).memory);
+    let writes=0;
+    const wrapped={prepare(query){
+      const stmt=db.prepare(query);
+      if(!query.includes('RETURNING generation,revision'))return stmt;
+      return {bind(...args){
+        const op=stmt.bind(...args);
+        return {async first(){
+          const result=await op.first();
+          if(++writes===1){
+            assert(!result);
+            await rt.disconnect(service,a);
+          }
+          return result;
+        }};
+      }};
+    }};
+    const fallback=new HostedRooms(wrapped);
+    assert((await fallback.handle(input(a,2),now+25)).packet);
+    assert.equal(writes,2);
+    await assert.rejects(fallback.handle(input(a,2),now+35),/Устаревшая команда/);
+    assert.equal(writes,3);
+    const live=await service.read(a.code,now+50);
+    assert.equal(live.room.peers.get(a.token).seq,2);
+  }finally{db.close()}
+});
+
 test('an expired or unavailable preparation falls back to authoritative D1',sql,async()=>{
   const db=await database();
   try{
