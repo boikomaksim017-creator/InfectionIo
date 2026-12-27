@@ -42,4 +42,39 @@ if(event?.head_commit?.message?.includes('[check-live]')){
       for(const {code,token} of clients.reverse())await post({action:'leave',code,token}).catch(()=>{});
     }
   });
+  test('published Sites Worker: continuous predicted input with real transport',async()=>{
+    const { RemoteSession }=await import('../src/network/RemoteSession.js');
+    const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    const endpoint='https://infection-io-coop.alikemeerkat256.chatgpt.site/api';
+    const a=new RemoteSession(endpoint),b=new RemoteSession(endpoint);
+    try{
+      await a.connect({action:'create',layout:stockCity,name:'Input A',first:1});
+      await b.connect({action:'join',code:a.code,name:'Input B'});
+      await a.poll();
+      const started=performance.now(),gaps=[];
+      let previous=started,updated=started,seen=a.decoder.tick;
+      const startX=a.frame().p.x;
+      while(performance.now()-started<3500){
+        const now=performance.now(),dt=(now-previous)/1000;
+        previous=now;
+        const dy=Math.floor((now-started)/600)%2?1:-1;
+        a.advance(dt,()=>({dx:1,dy,angle:0,trigger:true}),()=>{});
+        b.advance(dt,()=>({dx:-1,dy,angle:3,trigger:true}),()=>{});
+        if(a.decoder.tick>seen){
+          gaps.push(now-updated);
+          seen=a.decoder.tick;updated=now;
+        }
+        assert(!a.error&&!b.error);
+        await pause(16);
+      }
+      gaps.sort((a,b)=>a-b);
+      console.log('LIVE pipeline frames='+gaps.length+' median update gap='+Math.round(gaps[Math.floor(gaps.length/2)])+
+        'ms server ticks='+seen+' rtt='+Math.round(a.rtt)+'ms');
+      assert(gaps.length>=4);
+      assert(seen>0);
+      assert(a.frame().p.x>startX);
+    }finally{
+      await a.close();await b.close();
+    }
+  });
 }
