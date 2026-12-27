@@ -1,3 +1,4 @@
+import { guns } from '../config/weapons.js';
 import { SCREEN } from '../config/rules.js';
 import { $ } from '../editor/Palette.js';
 
@@ -9,6 +10,25 @@ export class Controls {
     this.fire=$('#firePad');
     this.panel=$('#touchControls');
     this.touch=!!window.matchMedia?.('(pointer:coarse)').matches;
+    const size=$('#padSize'),assist=$('#assist');
+    try{
+      const saved=localStorage.getItem('infectionPads');
+      if(['small','medium','large'].includes(saved))size.value=saved;
+      assist.checked=localStorage.getItem('infectionAim')==='1';
+    }catch{}
+    const apply=()=>{
+      this.assist=!!assist.checked;
+      this.panel.setAttribute?.('data-size',size.value);
+    };
+    apply();
+    size.onchange=assist.onchange=()=>{
+      apply();
+      try{
+        localStorage.setItem('infectionPads',size.value);
+        localStorage.setItem('infectionAim',this.assist?'1':'0');
+      }catch{}
+    };
+    $('#touchRank').onclick=()=>{app.showBoard=!app.showBoard};
     this.bind(app.canvas,'aim');
     this.bind(this.move,'move');
     this.bind(this.fire,'fire');
@@ -40,10 +60,12 @@ export class Controls {
   }
   show(){
     this.panel.hidden=!this.touch||this.app.mode!=='play';
-    if(this.app.mode==='play')this.layout=this.size();
+    $('#touchRank').hidden=this.panel.hidden||!this.app.session?.remote;
+    if(this.app.mode==='play'){this.layout=this.size();this.app.scene?.resize?.()}
   }
   reset(){
     this.panel.hidden=true;
+    $('#touchRank').hidden=true;
     for(const slot of [this.walk,this.shot]){
       if(!slot)continue;
       const {id,el}=slot;
@@ -62,7 +84,7 @@ export class Controls {
     }
     if(this.shot?.id===id){
       const {app}=this;
-      this.shot=null;
+      this.shot=null;this.centerFire=false;
       app.mouse.down=false;
       if(cancel){
         app.tap=false;
@@ -76,14 +98,24 @@ export class Controls {
     const b=this.app.canvas.getBoundingClientRect();
     if(!b.width||!b.height)return;
     const mouse=this.app.mouse;
-    mouse.x=(e.clientX-b.left)*SCREEN.width/b.width;
-    mouse.y=(e.clientY-b.top)*SCREEN.height/b.height;
+    const scene=this.app.scene;
+    const visible=scene?.mobile?scene.view:null;
+    mouse.x=(e.clientX-b.left)*(visible?.w??SCREEN.width)/b.width;
+    mouse.y=(e.clientY-b.top)*(visible?.h??SCREEN.height)/b.height+(visible?SCREEN.top:0);
     this.direction=null;
     this.hideCursor=false;
   }
   project(p,view){
     if(this.direction===null)return;
     const mouse=this.app.mouse;
+    if(this.assist&&this.centerFire){
+      const game=this.app.scene.g;
+      const target=assistedTarget(p,view,game.foes,guns[game.activeGun],game.arena.walls,game.coverId);
+      if(target){
+        mouse.x=target.x-view.x;mouse.y=target.y-view.y+SCREEN.top;
+        return;
+      }
+    }
     mouse.x=p.x-view.x+Math.cos(this.direction)*190;
     mouse.y=p.y-view.y+SCREEN.top+Math.sin(this.direction)*190;
   }
@@ -100,6 +132,7 @@ export class Controls {
       this.dx=length<range*.16?0:dx;
       this.dy=length<range*.16?0:dy;
     }else{
+      this.centerFire=length<=range*.25;
       if(length>range*.16)this.direction=Math.atan2(y,x);
       else if(this.direction===null)this.direction=this.app.scene.angleToCursor();
       this.hideCursor=false;
@@ -128,4 +161,22 @@ export class Controls {
     };
     el.onlostpointercapture=e=>this.release(e.pointerId,true);
   }
+}
+
+// Aim assistance is optional and only selects an angle. Server collision and damage stay unchanged.
+export function assistedTarget(p,view,foes,gun,walls,cover){
+  let target=null,best=gun.range;
+  for(const z of foes){
+    if(z.hp<=0||z.x<view.x||z.x>view.x+view.w||z.y<view.y||z.y>view.y+view.h)continue;
+    const dx=z.x-p.x,dy=z.y-p.y,d=Math.hypot(dx,dy);
+    if(d>best||d<=(gun.radius||0))continue;
+    const blocked=walls.some(w=>{
+      if(cover!=null&&w.id===cover&&gun.icon!=='saw')return false;
+      const tx=(w.x-p.x)/(dx||1e-10),rx=w.w/Math.abs(dx||1e-10);
+      const ty=(w.y-p.y)/(dy||1e-10),ry=w.h/Math.abs(dy||1e-10);
+      return Math.max(0,tx-rx,ty-ry)<=Math.min(1,tx+rx,ty+ry);
+    });
+    if(!blocked){target=z;best=d}
+  }
+  return target;
 }

@@ -1,3 +1,4 @@
+import { Display } from './Display.js';
 import { Controls } from './Controls.js';
 import { Lobby } from './Lobby.js';
 import { CouchSession } from '../network/CouchSession.js';
@@ -25,6 +26,7 @@ export class GameApp {
     try{this.best=Number(localStorage.infectionBest)||0}catch{}
     try{$('#nickname').value=localStorage.getItem('infectionName')||''}catch{}
     this.controls=new Controls(this);
+    this.display=new Display(this);
     this.lobby=new Lobby(this);
     this.bind();this.menu('');this.soundLabel();
     $('#launch').disabled=$('#editMap').disabled=false;
@@ -90,6 +92,7 @@ export class GameApp {
   }
   resume(){
     this.audio.audioStart();this.mode='play';this.last=null;
+    $('#touchSettings').open=false;
     this.controls.show();
     $('#launch').blur();$('#coop').hidden=true;$('section').hidden=true;
   }
@@ -125,7 +128,7 @@ export class GameApp {
   }
   readInput(){
     const held=(a,b)=>Number(this.keys.has(a)||(!this.session.couch&&this.keys.has(b)));
-    const {view,p}=this.scene.g;
+    const {view,g:{p}}=this.scene;
     const controls=this.controls;
     controls.project(p,view);
     const input={dx:controls.dx||held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),
@@ -192,6 +195,9 @@ export class GameApp {
     window.onpagehide=()=>{this.lobby.pending?.close();this.session?.close?.()};
     window.onkeydown=e=>{
       if(this.mode==='editor')return this.editor.key(e);
+      if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)){
+        e.preventDefault();this.display.toggle();return;
+      }
       if(e.target===$('#nickname')){
         if(e.code==='Enter'&&!e.isComposing){e.preventDefault();this.lobby.quick()}
         return;
@@ -201,6 +207,7 @@ export class GameApp {
         if(e.code==='Enter'&&e.target===$('#roomCode'))$('#join').click();
         return;
       }
+      if(['SUMMARY','INPUT'].includes(e.target.tagName))return;
       if(e.repeat||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT'||e.target.tagName==='BUTTON'&&e.code==='Enter')return;
       if(this.mode==='play')this.controls.syncSize();
       if(e.code==='Tab'&&this.mode==='play'&&this.session.remote){

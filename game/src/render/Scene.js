@@ -1,5 +1,6 @@
 import { COOP } from '../config/coop.js';
-import { Hud,tiers,daylight } from './Hud.js';
+import { fitCanvas,mobileView,mobileHud } from './Mobile.js';
+import { Hud,tiers,daylight,timer } from './Hud.js';
 import { Effects } from './Effects.js';
 import { enemies } from '../config/enemies.js';
 import { guns } from '../config/weapons.js';
@@ -12,8 +13,13 @@ export class Scene extends Hud {
     this.g=game;this.ui=ui;this.view=game.view;
     this.effects=new Effects(this,game);
   }
+  resize(frame=this.g){
+    const canvas=this.c.canvas;
+    this.mobile=this.ui.controls?.touch&&canvas?.clientWidth?fitCanvas(canvas,globalThis.devicePixelRatio):null;
+    this.view=this.mobile?mobileView(frame,this.mobile.width,this.mobile.height,this.ui.session.couch):frame.view;
+  }
   angleToCursor(){
-    const {p,view}=this.g,{mouse}=this.ui;
+    const {p}=this.g,{mouse}=this.ui,view=this.view;
     return Math.atan2(mouse.y+view.y-SCREEN.top-p.y,mouse.x+view.x-p.x);
   }
   street(){
@@ -127,7 +133,7 @@ export class Scene extends Hud {
   }
   showItem(item){
     const gun=guns[item.gun],tier=tiers[gun.tier];
-    const x=clamp(this.g.p.x,this.view.x+194,this.view.x+1206);
+    const x=clamp(this.g.p.x,this.view.x+194,this.view.x+this.view.w-194);
     const y=this.g.p.y-this.view.y<222?this.g.p.y+78:this.g.p.y-213;
     const ready=dist(item,this.g.p)<GAME.exchange;
     this.c.save();this.c.translate(x,y);
@@ -139,7 +145,7 @@ export class Scene extends Hud {
     this.text(tier[0]+'   ·   '+item.ammo+' / '+gun.cap,-93,56,16,tier[2],'left');
     this.text(gun.perk,-170,87,16,'#222721','left');
     this.text('Урон '+gun.power+(gun.pellets?' × '+gun.pellets:'')+'   ·   '+(1/gun.delay).toFixed(1).replace('.',',')+' выстр./с',-170,123,15,'#545a50','left');
-    const label=ready?(this.g.p.gun?'E   Обменять':'E   Поднять'):'Подойди';
+    const label=ready?(this.mobile?'Оружие':this.g.p.gun?'E   Обменять':'E   Поднять'):'Подойди';
     this.rect(43,98,130,34,8,ready?'#ccf846':'#efefe7','#1b201c',2);
     this.text(label,108,121,16);
     this.c.restore();
@@ -236,8 +242,11 @@ export class Scene extends Hud {
     }else this.text('▼',p.x,p.y-44,22,'#1579ff');
   }
   draw(frame=this.g){
-    this.g=frame;this.view=frame.view;
-    this.c.save();this.c.translate(-this.view.x,80-this.view.y);if(this.g.flash>0)this.c.translate(Math.sin(this.g.clock*120)*5,Math.cos(this.g.clock*115)*4);
+    this.g=frame;this.resize(frame);
+    const c=this.c,top=this.mobile?0:SCREEN.top;
+    c.save();
+    if(this.mobile)c.scale(c.canvas.width/this.view.w,c.canvas.height/this.view.h);
+    c.save();c.translate(-this.view.x,top-this.view.y);if(this.g.flash>0)this.c.translate(Math.sin(this.g.clock*120)*5,Math.cos(this.g.clock*115)*4);
     this.street();
     this.lightCity();
     for(const a of this.g.drums)if(a.live&&this.inView(a.x,a.y))this.sprite(36,a.x,a.y,a.fuse?96:78);
@@ -260,15 +269,20 @@ export class Scene extends Hud {
     const item=this.g.nearItem;
     if(item&&!this.ui.mouse.down&&!this.g.foes.some(z=>z.windup&&dist(this.g.p,z)<200))this.showItem(item);
     this.c.restore();
-    if(this.g.p.hurt>.43&&this.g.p.hurt<=GAME.immunity){this.c.fillStyle=this.g.p.shieldHit?'#3294ff32':'#ff372628';this.c.fillRect(0,0,1400,840)}
-    this.hud();
+    if(this.g.p.hurt>.43&&this.g.p.hurt<=GAME.immunity){this.c.fillStyle=this.g.p.shieldHit?'#3294ff32':'#ff372628';this.c.fillRect(0,0,this.view.w,this.mobile?this.view.h:SCREEN.height)}
+    c.restore();
+    if(this.mobile)mobileHud(this,this.mobile,timer);
+    else this.hud();
     if(this.ui.mode==='play'&&!this.ui.controls?.hideCursor){
+      c.save();
+      if(this.mobile){c.scale(c.canvas.width/this.view.w,c.canvas.height/this.view.h);c.translate(0,-SCREEN.top)}
       const gun=guns[this.g.activeGun];
       if(gun.spin&&this.g.p.spin>0){
         this.c.lineWidth=5;this.c.strokeStyle='#ff542f';this.c.beginPath();
         this.c.arc(this.ui.mouse.x,this.ui.mouse.y,18,-Math.PI/2,this.g.p.spin*2*Math.PI-Math.PI/2);this.c.stroke();
       }
       this.c.lineWidth=2;this.c.strokeStyle='#111';this.c.beginPath();this.c.arc(this.ui.mouse.x,this.ui.mouse.y,10,0,7);this.c.stroke();this.oval(this.ui.mouse.x,this.ui.mouse.y,3,3,'#f33');
+      c.restore();
     }
   }
 }

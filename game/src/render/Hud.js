@@ -12,7 +12,7 @@ export const tiers=[
  ['Редкое','#98d5ff','#166ec6'],['Эпическое','#d2afff','#743db0'],
  ['Легендарное','#ffcc5d','#ad5407'],['Уникальное','#ff947e','#bb2f1e']
 ];
-function timer(seconds){
+export function timer(seconds){
  const t=Math.max(0,Math.ceil(seconds-1e-8));
  return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
 }
@@ -50,10 +50,10 @@ export class Hud extends Painter {
       this.text(p.points,x+w-col,base,size,'#161914','right');
     });
   }
-  minimap(){
+  minimap(left,top){
     // Move the panel away when the player is backed into its corner.
     const right=this.g.p.x-this.view.x>1130&&this.g.p.y-this.view.y>540;
-    const x=right?22:1154,y=645;
+    const x=left??(right?22:1154),y=top??645;
     this.c.save();this.c.translate(x,y);
     this.rect(0,0,224,140,12,'#fffef9');
     this.c.translate(7,7);this.c.scale(210/this.g.arena.width,126/this.g.arena.height);
