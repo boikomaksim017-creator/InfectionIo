@@ -28,11 +28,19 @@ async function run(){
     await a.waitForFunction(()=>!!document.fullscreenElement);
     await a.click('#expand');
     await a.waitForFunction(()=>!document.fullscreenElement);
+    assert(await a.isHidden('#perfPanel'));
+    await a.keyboard.press('F3');
+    await a.waitForFunction(()=>document.querySelector('#perfPanel').textContent.includes('1%'));
+    assert(await a.isVisible('#perfPanel'));
+    await a.keyboard.press('F3');
+    await a.waitForSelector('#perfPanel',{state:'hidden'});
     await a.keyboard.down('ArrowLeft');
     await a.waitForTimeout(300);
     await a.keyboard.up('ArrowLeft');
     await a.keyboard.press('Escape');
     await a.waitForSelector('#mainMenu');
+    assert(await a.evaluate(()=>JSON.parse(localStorage.getItem('infection-performance')).some(m=>m.avg>0&&m.frames>0)));
+    console.log('PERF Chrome offline panel and local samples');
     for(const p of pages){
       await p.goto('http://127.0.0.1:'+server.address().port);
       await p.click('#coopOpen');
@@ -51,7 +59,11 @@ async function run(){
     await b.mouse.up();await b.keyboard.up('KeyW');
     assert(frame.tick>start.tick);
     assert(frame.players[1].y<start.players[1].y);
+    const sample=b.waitForRequest(r=>r.url().endsWith('/api')&&r.postDataJSON()?.perf?.http>0);
     await b.keyboard.press('Escape');
+    const stats=(await sample).postDataJSON().perf;
+    assert(stats.frames>0&&stats.down>0&&stats.up>0&&stats.players===2&&stats.decode>=0);
+    console.log('PERF Chrome two-player HTTP metrics');
     await b.waitForSelector('#mainMenu');
     assert.equal(await b.textContent('h1'),'МАТЧ ИДЁТ');
     assert.match(await b.textContent('#result'),/Матч № [0-9A-F]{12} · Игрок 2/);

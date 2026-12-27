@@ -36,7 +36,9 @@ export function worker(html){
         const raw=await request.arrayBuffer();
         if(raw.byteLength>limit)throw Error('Карта слишком большая');
         const data=JSON.parse(new TextDecoder().decode(raw));
-        const result=await new HostedRooms(env.DB,geometry,ctx).handle(data,Date.now());
+        const start=Date.now();
+        const result=await new HostedRooms(env.DB,geometry,ctx).handle(data,start);
+        if(data.action==='poll')result.serverMs=Date.now()-start;
         if(result.token&&typeof WebSocketPair!=='undefined')result.stream=1;
         return Response.json(result,{headers});
       }catch(error){

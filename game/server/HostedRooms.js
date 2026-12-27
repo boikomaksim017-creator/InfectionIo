@@ -1,3 +1,4 @@
+import { recordPerformance } from './PerformanceLog.js';
 import { archive } from './MatchLog.js';
 import { Rooms,freeArena,publicArena,timeoutFor,profileKey } from './Rooms.js';
 import { Checkpoint } from './Checkpoint.js';
@@ -8,6 +9,12 @@ import { PROTOCOL,command } from '../src/network/protocol.js';
 // A Worker may be evicted between any two requests. All authoritative state lives in D1.
 export class HostedRooms {
   constructor(db,geometry,ctx){this.db=db;this.geometry=geometry;this.ctx=ctx}
+  performance(room,peer,now,perf,final=false){
+    if(!perf)return;
+    const task=recordPerformance(this.db,room,peer,now,perf,final)
+      .catch(()=>console.error('Performance log unavailable'));
+    try{this.ctx?.waitUntil(task)}catch{}
+  }
   async report(row){
     if(!row)return;
     const task=archive(this.db,row).catch(()=>console.error('Match report unavailable'));
@@ -127,7 +134,7 @@ export class HostedRooms {
     throw Error('Арены заняты. Попробуй подключиться ещё раз');
   }
   // The input is committed before the response. Full snapshot writes are not on the critical path.
-  async poll({code,token,input,since},now,retry=true){
+  async poll({code,token,input,since,perf},now,retry=true){
     if(typeof token!=='string'||token.length!==NET.tokenBytes*2||!/^[a-f0-9]+$/.test(token))
       throw Error('Подключение завершено');
     if(input?.version!==PROTOCOL||!Number.isSafeInteger(input.seq)||input.seq<1)
@@ -166,7 +173,7 @@ export class HostedRooms {
       if(!status.present)throw Error('Подключение завершено');
       if(status.lease&&retry){
         await this.handoff(code,status.lease);
-        return this.poll({code,token,input,since},Math.max(Date.now(),now),false);
+        return this.poll({code,token,input,since,perf},Math.max(Date.now(),now),false);
       }
       if(status.pending>=NET.journalLimit){
         const live=await this.read(code,now);
@@ -193,6 +200,7 @@ export class HostedRooms {
     }else await this.save(live);
     const peer=room.peers.get(token);
     if(!peer)throw Error('Подключение завершено');
+    this.performance(room,peer,now,perf);
     const pending=peer.events;
     const result=room.state(peer);
     if(this.streaming){
@@ -216,7 +224,13 @@ export class HostedRooms {
       if(!live)throw Error('Комната закрыта или код неверен');
       const rooms=new Rooms();
       rooms.list.set(data.code,live.room);
+      const leaving=data.action==='leave'&&live.room.peers.get(data.token);
       const result=rooms.handle(data,live.time);
+      if(leaving){
+        if(!await this.save(live))continue;
+        this.performance(live.room,leaving,live.time,data.perf,true);
+        return result;
+      }
       if(await this.save(live))return data.action==='join'?{...result,period:NET.cloudPollMs,reportId:live.room.log.data.id}:result;
     }
     throw Error('Комната перегружена. Войди снова');

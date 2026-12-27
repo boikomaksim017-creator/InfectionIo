@@ -4,6 +4,7 @@ import { NET } from '../config/coop.js';
 
 export class Channel {
   constructor(session){
+    this.session=session;
     this.pending=new Map();
     this.delta=new Delta();
     this.updates=this.incremental=this.fast=0;
@@ -19,6 +20,7 @@ export class Channel {
     socket.onclose=socket.onerror=fail;
     socket.onmessage=event=>{
       try{
+        const begin=performance.now();
         const data=JSON.parse(event.data),request=this.pending.get(data.seq);
         if(!request)throw Error('Неизвестная команда');
         const packet=data.packet||data.changes?this.delta.decode(data):null;
@@ -30,16 +32,20 @@ export class Channel {
         }
         clearTimeout(request.timer);
         this.pending.delete(data.seq);
-        request.resolve({packet,stale:data.stale});
+        const parseMs=performance.now()-begin;
+        session.metrics?.traffic(false,event.data);
+        request.resolve({packet,stale:data.stale,parseMs,serverMs:data.serverMs,memory:data.memory});
       }catch{fail()}
     };
   }
-  send(input,since){
+  send(input,since,perf){
     return new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>this.close(),NET.streamTimeoutMs);
       this.pending.set(input.seq,{resolve,reject,timer});
       try{
-        this.socket.send(JSON.stringify({...this.seat,input,since}));
+        const body=JSON.stringify({...this.seat,input,since,perf});
+        this.socket.send(body);
+        this.session.metrics?.traffic(true,body);
         this.seat=null;
       }catch{this.close()}
     });

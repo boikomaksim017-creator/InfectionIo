@@ -7,7 +7,7 @@ export class Preferences {
     this.slow=0;this.nextPulse=0;
     this.vibrator=typeof globalThis.navigator?.vibrate==='function';
     $('#hapticRow').hidden=!this.vibrator;
-    for(const [key,initial] of [['shake',!reduced],['vibration',false],['reduced',reduced]]){
+    for(const [key,initial] of [['shake',!reduced],['vibration',false],['reduced',reduced],['showPerf',false]]){
       const input=$('#'+key),name='infection-'+key;
       this[key]=initial;
       try{

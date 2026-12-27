@@ -241,3 +241,10 @@ main:has(#touchControls:not([hidden])) #expand:active{background:#c9f642}
   #pickupCard.mini #takeGun{width:100%;padding:14px 0 0;font-size:13px}
   #pickupCard.mini #takeGun:disabled{background:#fffef8;border:2px solid #171914}
 }
+
+#perfPanel{position:absolute;z-index:3;top:10%;left:1%;pointer-events:none;user-select:none;white-space:pre;
+  color:#f6fff4;background:#11201deb;border-radius:7px;padding:5px 8px;font:600 clamp(10px,1vw,14px)/1.28 monospace}
+#perfPanel::first-line{color:#c2f435}
+#touchSettings>div{flex-wrap:wrap}
+@media (pointer:coarse) and (orientation:portrait){#perfPanel{top:14%;font-size:10px}}
+@media (pointer:coarse) and (orientation:landscape){#perfPanel{top:16%;font-size:10px}}

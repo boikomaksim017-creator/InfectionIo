@@ -22,10 +22,19 @@ export class RemoteSession {
     if(data.action==='poll')this.requests.add(control);
     const timer=setTimeout(()=>control.abort(),NET.timeoutMs);
     try{
+      const body=JSON.stringify({version:PROTOCOL,code:this.code,token:this.token,...data});
+      const stats=data.action==='poll'&&this.metrics;
+      if(stats)stats.traffic(true,body);
       const response=await fetch(this.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({version:PROTOCOL,code:this.code,token:this.token,...data}),
+        body,
         signal:control.signal,keepalive:data.action==='leave'});
-      const result=await response.json();
+      let result;
+      if(stats){
+        const text=await response.text(),start=performance.now();
+        result=JSON.parse(text);
+        result.parseMs=performance.now()-start;
+        stats.traffic(false,text);
+      }else result=await response.json();
       if(!response.ok)throw Error(result.error||'Ошибка сервера');
       return result;
     }catch(error){
@@ -86,19 +95,24 @@ export class RemoteSession {
     this.pending={};
     let start=performance.now(),fallback=false;
     const channel=this.channel?.ready?this.channel:null;
+    const stats=this.metrics,perf=this.reportId?stats?.take():undefined;
+    let accepted=false;
     try{
       let data;
       if(channel){
-        try{data=await channel.send(input,this.decoder.tick)}
+        try{data=await channel.send(input,this.decoder.tick,perf)}
         catch(error){
           if(!error.fallback)throw error;
           if(this.closed||input.seq<this.seq)return;
+          if(stats?.active)stats.errors++;
           fallback=true;
           start=performance.now();
         }
       }
-      if(!data)data=await this.request({action:'poll',input,since:this.decoder.tick});
-      if(data.stale||this.closed)return;
+      if(!data)data=await this.request({action:'poll',input,since:this.decoder.tick,perf});
+      if(data.stale){if(stats?.active)stats.stale++;return}
+      if(this.closed)return;
+      accepted=true;
       const viaSocket=!!channel&&!fallback;
       if(viaSocket&&channel.updates>=NET.stableReplies){
         this.retryDelay=NET.reconnectMs;
@@ -108,13 +122,17 @@ export class RemoteSession {
       this.rtt=this.rtt===undefined||this.wasSocket!==viaSocket?ms:this.rtt*.75+ms*.25;
       this.wasSocket=viaSocket;
       this.failures=0;
+      const began=performance.now(),tick=this.decoder.tick;
       this.receive(data);
+      const end=performance.now();
+      stats?.reply(ms,viaSocket,data.memory,data.serverMs,(data.parseMs||0)+end-began,this.decoder.tick>tick,end);
     }catch(error){
+      if(stats?.active)stats.errors++;
       // The final WS command may already be committed when its acknowledgement is lost.
       if(this.closed||error.message==='Устаревшая команда'&&(fallback||input.seq<this.seq))return;
       if(!error.transient||!this.current||++this.failures>2)throw error;
     }
-    finally{this.inFlight--}
+    finally{stats?.done(perf,accepted);this.inFlight--}
   }
   clearPending(){this.pending={}}
   cancelFire(){this.pending.trigger=false}
@@ -160,7 +178,9 @@ export class RemoteSession {
     for(const request of this.requests)request.abort();
     this.requests.clear();
     if(!this.token)return;
-    const leave=this.request({action:'leave',observation}).catch(()=>{});
+    this.metrics?.suspend();
+    const perf=this.reportId?this.metrics?.queue.at(-1):undefined;
+    const leave=this.request({action:'leave',observation,perf}).catch(()=>{});
     this.token=null;
     return leave;
   }

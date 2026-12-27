@@ -1,3 +1,4 @@
+import { FrameMonitor } from './Performance.js';
 import { Preferences } from './Preferences.js';
 import { Display } from './Display.js';
 import { Controls } from './Controls.js';
@@ -22,6 +23,7 @@ export class GameApp {
     this.audio=new Sound();
     this.editor=new Editor(this,sheet,this.store);
     this.scene=new Scene(canvas,sheet);
+    this.panel=$('#perfPanel');
     this.intro=$('#result').innerHTML;
     this.waveNames=Array.from($('#startWave').options,o=>o.textContent);
     try{this.best=Number(localStorage.infectionBest)||0}catch{}
@@ -65,16 +67,19 @@ export class GameApp {
     this.id=id;this.custom=Boolean(id);this.practice=couch||this.custom||first>1;
     const args=[this.store.get(id),Math.floor(Math.random()*2**32),first];
     this.session=couch?new CouchSession(...args):this.createSession(...args);
+    this.session.metrics=new FrameMonitor();
     this.scene.bind(this.session.frame(),this);
     this.scene.draw();
   }
   online(session){
     this.clearInput();
     this.session=session;this.practice=true;this.custom=true;
+    session.metrics=new FrameMonitor(true);
     this.scene.bind(session.frame(),this);
     this.resume();
   }
   menu(id){
+    this.suspendMonitor();
     this.session?.close?.();
     $('#onlineBar').hidden=!this.lobby.online;
     $('#coopOpen').hidden=false;$('#coop').hidden=true;
@@ -98,7 +103,12 @@ export class GameApp {
     this.controls.show();
     $('#launch').blur();$('#coop').hidden=true;$('section').hidden=true;
   }
+  suspendMonitor(){
+    this.panel.hidden=true;
+    this.session?.metrics?.suspend();
+  }
   stop(dead=false){
+    this.suspendMonitor();
     this.mode=dead?'dead':'pause';this.clearInput();
     const g=this.session.frame();
     const {remote,couch}=this.session;
@@ -165,7 +175,15 @@ export class GameApp {
         try{localStorage.infectionBest=this.best}catch{}
       }
       if(g.over)this.stop(true);
+      const begin=performance.now();
       this.scene.draw(g);
+      const metrics=this.session.metrics;
+      if(this.mode==='play'&&!document.hidden&&metrics){
+        metrics.show=this.prefs.showPerf;
+        const fresh=metrics.frame(now,performance.now()-begin,this.scene,this.prefs.light);
+        if(metrics.show&&(fresh||this.panel.hidden))this.panel.textContent=metrics.label();
+        this.panel.hidden=!metrics.show;
+      }
       if(!g.over&&this.mode==='play')this.session.rendered?.();
       this.controls.pickup.update(this.scene);
     }
@@ -193,13 +211,18 @@ export class GameApp {
       else{this.clearInput();this.controls.show()}
     };
     window.onblur=interrupt;
-    document.onvisibilitychange=()=>{if(document.hidden)interrupt()};
+    document.onvisibilitychange=()=>{if(document.hidden){this.suspendMonitor();interrupt()}};
     window.onpageshow=e=>{
       if(e.persisted&&this.session?.remote&&this.session.closed)this.menu($('#mapSelect').value);
     };
-    window.onpagehide=()=>{this.lobby.pending?.close();this.session?.close?.()};
+    window.onpagehide=()=>{this.suspendMonitor();this.lobby.pending?.close();this.session?.close?.()};
     window.onkeydown=e=>{
       if(this.mode==='editor')return this.editor.key(e);
+      if(e.code==='F3'&&!e.repeat){
+        e.preventDefault();
+        const option=$('#showPerf');
+        option.checked=!option.checked;option.onchange();return;
+      }
       if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)){
         e.preventDefault();this.display.toggle();return;
       }

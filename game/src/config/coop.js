@@ -11,3 +11,8 @@ export const NET=Object.freeze({
   publicDisconnectMs:5000,awayMs:1800,profileLifetime:86400000,extraPlayerMs:9,
   journalLimit:64,checkpointEvery:4,inFlight:3,catchupMs:500,predictMs:450,correctionMs:85,blendMs:180,snapDistance:110,timeoutMs:4500,disconnectMs:15000,idleMs:300,eventLimit:240,bodyExtra:2048
 });
+
+export const MONITOR=Object.freeze({
+  windowMs:5000,sceneMs:250,maxFrames:2400,maxPending:4,localRows:120,
+  bucketMs:1000,keepMs:7*86400000,maxRows:30000
+});

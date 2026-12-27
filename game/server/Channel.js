@@ -25,12 +25,13 @@ export function channel(socket,service){
       }
       if(!Number.isSafeInteger(input?.seq)||input.seq<=seq)return close();
       number=seq=input.seq;
-      const reply=await service.handle({...seat,input,since},Date.now());
+      const start=Date.now();
+      const reply=await service.handle({...seat,input,since,perf:data.perf},start);
       if(ended)return;
       const packet=reply.packet;
       const update=packet&&(!delta.last||packet.tick>delta.last.tick||packet.frame.over)?
         delta.encode(packet):{};
-      socket.send(JSON.stringify({seq:input.seq,memory:!!reply.memory,incremental:!!reply.incremental,stale:reply.stale,...update}));
+      socket.send(JSON.stringify({seq:input.seq,serverMs:Date.now()-start,memory:!!reply.memory,incremental:!!reply.incremental,stale:reply.stale,...update}));
     }catch(error){
       if(!ended&&error.message==='Устаревшая команда')socket.send(JSON.stringify({seq:number,stale:true}));
       else close();

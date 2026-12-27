@@ -53,6 +53,7 @@ export class Realtime {
     live.time=Math.max(live.time,now);
     live.tickAt=service.advance(room,live.tickAt,live.time,{token,input,since:Number.isSafeInteger(since)?since:-1});
     if(!room.peers.has(token))throw Error('Подключение завершено');
+    if(data.perf)service.performance(room,peer,now,data.perf);
     // Keep unacknowledged events for recovery across a broken socket.
     const pending=peer.events;
     const result=room.state(peer);
