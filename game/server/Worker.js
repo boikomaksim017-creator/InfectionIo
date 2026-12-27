@@ -1,3 +1,4 @@
+import { channel } from './Channel.js';
 import { HostedRooms } from './HostedRooms.js';
 import { NET } from '../src/config/coop.js';
 import { WORLD } from '../src/config/rules.js';
@@ -10,6 +11,15 @@ export function worker(html){
       const url=new URL(request.url);
       if(request.method==='GET'&&url.pathname==='/'){
         return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
+      }
+      if(request.method==='GET'&&url.pathname==='/stream'&&typeof WebSocketPair!=='undefined'){
+        const origin=request.headers.get('Origin');
+        if(origin&&origin!==url.origin)return new Response('Forbidden',{status:403});
+        if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Upgrade required',{status:426});
+        const [client,socket]=Object.values(new WebSocketPair());
+        socket.accept();
+        channel(socket,new HostedRooms(env.DB,geometry,ctx));
+        return new Response(null,{status:101,webSocket:client});
       }
       if(request.method!=='POST'||url.pathname!=='/api')return new Response('Not found',{status:404});
       try{
