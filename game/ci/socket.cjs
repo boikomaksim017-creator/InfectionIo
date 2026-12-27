@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 // Only use the private lobby. Do not retain request payloads or the room code in logs.
 module.exports=async function checkSocket(browser,url){
   const pages=[],errors=[],ticks=[-1,-1],frames=[0,0],memory=[0,0],changes=[0,0];
+  const reports=[new Set(),new Set()];
   let initialRoster,restored=false,reconnectedFrames=0,cut=false,httpReplies=0;
   try{
     for(let i=0;i<2;i++){
@@ -26,6 +27,12 @@ module.exports=async function checkSocket(browser,url){
         socket.on('framereceived',({payload})=>{
           const msg=JSON.parse(String(payload)),packet=msg.packet||msg.changes;
           if(!packet)return;
+          for(const e of packet.events||[]){
+            if(e.kind==='sound'&&typeof e.key==='number'&&Number.isInteger(e.owner)&&Number.isFinite(e.angle)){
+              reports[i].add(e.owner+'/'+e.tick);
+            }
+            if(e.kind==='wound'&&(!Number.isFinite(e.dir)||!e.cause||!e.serial))errors.push('missing wound source');
+          }
           if(!i&&msg.packet){
             const roster=packet.players.map(p=>[p.id,p.serial]);
             if(!initialRoster)initialRoster=roster;
@@ -41,6 +48,7 @@ module.exports=async function checkSocket(browser,url){
       });
       await page.goto(url);
       await page.waitForSelector('#launch:enabled');
+      assert.equal(await page.title(),'Infection.io • '+require('../package.json').version);
       if(!i)await page.selectOption('#startWave','7');
       await page.click('#coopOpen');
     }
@@ -64,6 +72,9 @@ module.exports=async function checkSocket(browser,url){
     console.log('LIVE Chrome wave 7 reconnect ms='+ (Date.now()-start)+' HTTP replies='+httpReplies+
       ' new WS frames='+reconnectedFrames+' same roster='+restored);
     assert(httpReplies>0&&restored&&reconnectedFrames>=5&&ticks[0]>before);
+    const shared=[...reports[0]].filter(shot=>reports[1].has(shot)).length;
+    console.log('FEEL live matching shot events across clients='+shared);
+    assert(shared>0);
     assert.deepEqual(errors,[]);
   }finally{
     for(const page of pages){
