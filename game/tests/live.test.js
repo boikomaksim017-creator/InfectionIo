@@ -58,12 +58,15 @@ if(event?.head_commit?.message?.includes('[check-live]')){
       const started=performance.now(),gaps=[];
       let previous=started,updated=started,seen=a.decoder.tick;
       const startX=a.frame().p.x;
+      let displayTime=a.frame().clock;
       while(performance.now()-started<3500){
         const now=performance.now(),dt=(now-previous)/1000;
         previous=now;
         const dy=Math.floor((now-started)/600)%2?1:-1;
         a.advance(dt,()=>({dx:1,dy,angle:0,trigger:true}),()=>{});
         b.advance(dt,()=>({dx:-1,dy,angle:3,trigger:true}),()=>{});
+        assert(a.frame().clock>=displayTime,'presentation clock rewound during live input');
+        displayTime=a.frame().clock;
         if(a.decoder.tick>seen){
           gaps.push(now-updated);
           seen=a.decoder.tick;updated=now;
