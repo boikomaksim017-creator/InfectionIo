@@ -132,3 +132,47 @@ if(event?.head_commit?.message?.includes('[check-live]')){
     }
   });
 }
+
+if(event?.head_commit?.message?.includes('[check-live]')){
+  test('published WebSocket path and delta delivery',async()=>{
+    const origin='https://infection-io-coop.alikemeerkat256.chatgpt.site';
+    const socket=new WebSocket(origin.replace('https:','wss:')+'/stream');
+    const clients=[];
+    const post=async data=>{
+      const r=await fetch(origin+'/api',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},
+        body:JSON.stringify({version:PROTOCOL,...data}),signal:AbortSignal.timeout(6000)});
+      assert(r.ok);return r.json();
+    };
+    const next=type=>new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('Stream timeout')),5000);
+      socket['on'+type]=e=>{clearTimeout(timer);resolve(e)};
+      socket.onerror=e=>{clearTimeout(timer);reject(Error('WebSocket '+(e.message||'error')))};
+      socket.onclose=e=>{clearTimeout(timer);reject(Error('Socket closed '+e.code))};
+    });
+    try{
+      await next('open');
+      console.log('SOCKET upgrade accepted');
+      const {Delta}=await import('../src/network/Delta.js');
+      const decoder=new Delta();
+      const a=await post({action:'create',layout:stockCity,name:'WS A',first:1});clients.push(a);
+      clients.push(await post({action:'join',code:a.code,name:'WS B'}));
+      let since=-1,bytes=0,full=0;
+      const times=[];
+      for(let seq=1;seq<=14;seq++){
+        const at=performance.now(),reply=next('message');
+        socket.send(JSON.stringify({version:PROTOCOL,stream:1,code:a.code,token:a.token,input:command(seq,{dy:1}),since}));
+        const {data}=await reply;
+        times.push(performance.now()-at);
+        const frame=decoder.decode(JSON.parse(data));
+        assert.equal(frame.players.length,2);
+        assert(frame.tick>since);since=frame.tick;
+        bytes+=data.length;full+=JSON.stringify(frame).length;
+      }
+      times.sort((a,b)=>a-b);
+      console.log('SOCKET p50='+Math.round(times[7])+'ms p95='+Math.round(times[13])+'ms size='+Math.round(bytes/full*100)+'%');
+    }finally{
+      socket.close();
+      for(const {code,token} of clients.reverse())await post({action:'leave',code,token}).catch(()=>{});
+    }
+  });
+}
