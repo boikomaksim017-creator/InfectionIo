@@ -123,3 +123,17 @@ test('the split-worker fallback is accounted separately and never fakes a RAM re
     assert.equal(m.actor,0);
   }finally{db.close()}
 });
+
+test('a late poll acknowledgement and leave do not duplicate one diagnostic window',sql,async()=>{
+  const db=await database();
+  try{
+    const service=new HostedRooms(db),now=Date.now();
+    const a=await service.handle({version:PROTOCOL,action:'quick'},now);
+    const seat={code:a.code,token:a.token,version:PROTOCOL};
+    const perf={avg:60,frames:300,ms:5000,clientTick:300,ws:87,split:87};
+    await service.handle({...seat,action:'poll',input:command(1),perf},now+20);
+    await service.handle({...seat,action:'leave',perf},now+200);
+    const row=await db.prepare('SELECT count(*) n FROM match_performance WHERE match_id=?').bind(a.reportId).first();
+    assert.equal(row.n,1);
+  }finally{db.close()}
+});

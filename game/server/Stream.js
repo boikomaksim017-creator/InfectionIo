@@ -2,8 +2,8 @@ import { NET } from '../src/config/coop.js';
 import { HostedRooms } from './HostedRooms.js';
 import { channel } from './Channel.js';
 
-// Share a timer only inside a single Durable Object. A plain Worker gets a
-// separate scheduler per upgrade, never another request's socket or callback.
+// Only a room actor owns a background clock. Keep standard Worker streams
+// entirely event-driven, including D1 saves, to avoid long-lived timers.
 export class MatchClock {
   constructor(){this.listeners=new Set()}
   subscribe(fn){
@@ -19,7 +19,7 @@ export class MatchClock {
   }
 }
 
-export function openStream(env,ctx,geometry,realtime,clock=new MatchClock(),route=null){
+export function openStream(env,ctx,geometry,realtime,clock=null,route=null){
   const [client,socket]=Object.values(new WebSocketPair());
   socket.accept();
   const service=new HostedRooms(env.DB,geometry,ctx);
@@ -34,7 +34,7 @@ export function openStream(env,ctx,geometry,realtime,clock=new MatchClock(),rout
       if(route)await (verified??=check(data.code));
       return realtime.handle(service,data,now);
     },
-    subscribe:fn=>clock.subscribe(fn),
+    subscribe:clock?fn=>clock.subscribe(fn):null,
     push:(seat,now)=>realtime.push(service,seat,now),
     disconnect:seat=>realtime.disconnect(service,seat)
   });

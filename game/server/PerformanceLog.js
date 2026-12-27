@@ -24,10 +24,18 @@ export const recordPerformance=async(db,room,peer,now,raw,final=false)=>{
   if(!(m.ms>0&&m.avg>0&&m.frames>0&&Number.isInteger(m.frames)))return;
   const g=room.game,p=peer.player;
   const bucket=final?-1:Math.floor(now/MONITOR.bucketMs);
+  // A tab may send leave before the last poll acknowledgement. Deduplicate
+  // identical windows inside the same atomic INSERT, in either arrival order.
+  const metrics=JSON.stringify(m);
   const write=db.prepare(`INSERT OR IGNORE INTO match_performance
     (match_id,serial,player,bucket,updated_ms,build,wave,cycle,tick,players,zombies,metrics)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(room.log.data.id,p.serial,p.id,bucket,Math.round(now),
-      '{{BUILD}}',g.wave,g.cycle,g.tick,g.players.length+Number(final),g.foes.length,JSON.stringify(m));
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?
+    WHERE ?=0 OR NOT EXISTS (
+      SELECT 1 FROM match_performance WHERE match_id=? AND serial=?
+        AND updated_ms>=? AND metrics=?
+    )`).bind(room.log.data.id,p.serial,p.id,bucket,Math.round(now),
+      '{{BUILD}}',g.wave,g.cycle,g.tick,g.players.length+Number(final),g.foes.length,metrics,
+      Number(m.clientTick!==undefined),room.log.data.id,p.serial,now-MONITOR.windowMs*2,metrics);
   const expired=db.prepare('DELETE FROM match_performance WHERE updated_ms<?').bind(now-MONITOR.keepMs);
   const excess=db.prepare('DELETE FROM match_performance WHERE id<=(SELECT max(id) FROM match_performance)-?').bind(MONITOR.maxRows);
   await db.batch([write,expired,excess]);

@@ -13,7 +13,7 @@ export class Channel {
     url.pathname='/stream';
     url.search=url.hash='';
     const socket=this.socket=session.actor?new WebSocket(url,'arena.'+session.reportId):new WebSocket(url);
-    this.seat={stream:1,compact:1,push:1,version:PROTOCOL,code:session.code,token:session.token};
+    this.seat={stream:1,compact:1,push:session.actor?1:undefined,version:PROTOCOL,code:session.code,token:session.token};
     const fail=()=>this.close();
     this.timer=setTimeout(fail,NET.openMs);
     socket.onopen=()=>{clearTimeout(this.timer);this.ready=true};
