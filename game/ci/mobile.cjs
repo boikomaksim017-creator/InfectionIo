@@ -182,7 +182,21 @@ async function touchControls(browser,base,data){
     await expectInput('direct aim in resized canvas',c=>c.trigger&&Math.cos(c.angle)<-.85);
     await touch('touchEnd');
     await expectInput('release after resize',idle);
-    console.log('MOBILE active resize, height change, container and fresh gestures');
+    await page.keyboard.down('KeyD');
+    await page.mouse.move(current.x-60,current.y);
+    await page.mouse.down();
+    await expectInput('held keyboard and mouse',c=>c.dx===1&&c.trigger);
+    await page.setViewportSize({width:430,height:440});
+    await expectInput('keyboard and mouse resize',idle);
+    await page.mouse.up();
+    await page.keyboard.up('KeyD');
+    await point('#firePad',10);
+    await point('#movePad',11);
+    await page.keyboard.down('KeyA');
+    await expectInput('fresh keyboard after resize',c=>c.dx===-1&&!c.trigger);
+    await page.keyboard.up('KeyA');
+    await expectInput('fresh key release',idle);
+    console.log('MOBILE active resize, height change, container, fresh gestures, keyboard and mouse');
     assert.deepEqual(errors,[]);
     console.log('MOBILE independent pointers and cancelled drag');
   }finally{
