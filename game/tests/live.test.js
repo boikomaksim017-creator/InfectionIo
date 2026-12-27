@@ -194,11 +194,22 @@ if(event?.head_commit?.message?.includes('[check-live]')){
       await a.poll();
       await b.close();
       let previous=performance.now(),seen=a.decoder.tick,at=previous;
+      let watch,extra=0,compact=0;
       const start=previous,times=[],gaps=[];
       while(performance.now()-start<4200){
         const now=performance.now();
         a.advance((now-previous)/1000,()=>({dx:0,dy:Math.sin(now/500),trigger:true,angle:0}),()=>{});
         previous=now;
+        if(a.channel&&watch!==a.channel){
+          watch=a.channel;
+          watch.socket.addEventListener('close',event=>console.log('LIVE channel closed code='+event.code+
+            ' after ms='+Math.round(performance.now()-start)+' pushed='+extra+' compact='+compact));
+          watch.socket.addEventListener('message',event=>{
+            const msg=JSON.parse(event.data);
+            if(msg.push)extra++;
+            if(msg.horde)compact++;
+          });
+        }
         if(a.decoder.tick>seen){
           if(a.channel?.memory){times.push(a.rtt);gaps.push(now-at)}
           at=now;seen=a.decoder.tick;
@@ -210,6 +221,7 @@ if(event?.head_commit?.message?.includes('[check-live]')){
       console.log('LIVE solo RAM frames='+times.length+' median smoothed rtt='+median(times)+'ms gap='+median(gaps)+'ms connected='+!!a.channel?.ready);
       assert(times.length>4);
       const id=a.id;
+      assert(a.channel?.ready,'WebSocket dropped before requested disconnect');
       a.channel.socket.close();
       await delay(200);
       await a.poll();
