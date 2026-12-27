@@ -51,7 +51,9 @@ async function run(){
     await a.click('#saveMap');
     const saved=await (await download).path();
     await a.fill('#mapName','Другая');
-    await a.setInputFiles('#filePick',{name:'arena.json',mimeType:'application/json',buffer:fs.readFileSync(saved)});
+    const chooser=a.waitForEvent('filechooser');
+    await a.click('#loadMap');
+    await (await chooser).setFiles({name:'arena.json',mimeType:'application/json',buffer:fs.readFileSync(saved)});
     await a.waitForFunction(()=>document.querySelector('#mapName').value.startsWith('Тест арены'));
     await a.click('#testMap');await a.waitForSelector('#editor',{state:'hidden'});
     await a.keyboard.press('Escape');await a.click('#editMap');

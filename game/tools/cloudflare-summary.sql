@@ -1,5 +1,5 @@
 SELECT substr(match_id,-4) AS game, player AS p, serial, build,
-  strftime('%H:%M:%S',max(updated_ms)/1000,'unixepoch') AS utc,
+  time(max(updated_ms)/1000,'unixepoch') AS utc,
   round(avg(metrics->>'avg')) AS fps,
   round(avg(metrics->>'rtt'),1) AS ping, max(metrics->>'rttMax') AS peak,
   sum(metrics->>'spikeCount') AS slow, sum(metrics->>'warm') AS warm,

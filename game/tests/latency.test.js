@@ -9,7 +9,24 @@ import { PROTOCOL,command } from '../src/network/protocol.js';
 import { Timing,slowLog } from '../server/Timing.js';
 import { Realtime } from '../server/Realtime.js';
 import { HostedRooms } from '../server/HostedRooms.js';
+import { configFor,reportQuery } from '../tools/cloudflare.mjs';
 import { database } from '../ci/database.js';
+
+test('updater only targets the existing matching D1 and leaves the original config intact',()=>{
+  const model=JSON.parse(readFileSync(new URL('../wrangler.arena.example.jsonc',import.meta.url)));
+  const uuid='00000000-0000-0000-0000-000000000001';
+  const db={name:'infection-io',uuid};
+  const conf=configFor(model,[db]);
+  assert.equal(conf.d1_databases[0].database_id,uuid);
+  assert.notEqual(model.d1_databases[0].database_id,uuid);
+  assert.throws(()=>configFor(model,[]));
+  assert.throws(()=>configFor(model,[db,db]));
+  assert.throws(()=>configFor(model,[db],model));
+  assert.deepEqual(configFor(model,[db],conf),conf);
+  assert.throws(()=>reportQuery('untrusted'));
+  assert.match(reportQuery('summary'),/^SELECT/);
+  assert.match(reportQuery('spikes'),/^WITH/);
+});
 
 const sql={skip:Number(process.versions.node.split('.')[0])<22};
 const quick={version:PROTOCOL,action:'quick'};
@@ -134,9 +151,9 @@ test('D1 preserves bounded spike rows without raw fields and the operator query 
       spikes:[point,[...point,a.token],[...point.slice(0,15),'secret'],null,{},point.map(()=>-1)]}},now+5);
     const row=await db.prepare('SELECT metrics FROM match_performance').bind().first();
     assert.deepEqual(JSON.parse(row.metrics).spikes,[point]);
-    const query=readFileSync(new URL('../tools/cloudflare-spikes.sql',import.meta.url),'utf8');
+    const query=reportQuery('spikes');
     const report=await db.prepare(query).bind().first();
-    const summary=await db.prepare(readFileSync(new URL('../tools/cloudflare-summary.sql',import.meta.url),'utf8')).bind().first();
+    const summary=await db.prepare(reportQuery('summary')).bind().first();
     assert.equal(summary.slow,1);
     assert.equal(report.seq,8);assert.equal(report.ms,201.3);assert.equal(report.srv,167);
     assert.equal(report.path,'D1');assert.equal(report.claim_ms,50);

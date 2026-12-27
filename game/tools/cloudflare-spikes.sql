@@ -5,7 +5,7 @@ WITH recent AS (
   ORDER BY updated_ms DESC LIMIT 2000
 )
 SELECT substr(match_id,-4) AS game,
-  strftime('%H:%M:%S',updated_ms/1000,'unixepoch') AS utc,
+  time(updated_ms/1000,'unixepoch') AS utc,
   player AS p, serial, wave, s.value->>0 AS seq, s.value->>1 AS ms,
   CASE s.value->>2 WHEN 0 THEN 'HTTP' WHEN 1 THEN 'D1' WHEN 2 THEN 'RAM'
     WHEN 3 THEN 'WS lost' WHEN 4 THEN 'HTTP lost' WHEN 5 THEN 'WS stale' ELSE 'HTTP stale' END AS path,
