@@ -160,6 +160,8 @@ async function run(){
     assert.match(await lag.textContent('#perfPanel'),/HTTP .*мс/);
     await lag.screenshot({path:'diagnostics/latency.png'});
     console.log('PERF Chrome F3 reports delayed HTTP command');
+    // Let intercepted requests release their response bodies before closing Chrome.
+    await lag.unrouteAll({behavior:'wait'});
     await lag.close();
     await require('./mobile.cjs')(browser,base);
     await require('./display.cjs')(browser,base);
