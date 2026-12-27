@@ -105,3 +105,21 @@ for(const n of [2,3,6])test(n+' live seats converge from D1 to one in-memory sim
     assert([...state.room.peers.values()].every(p=>p.seq===2));
   }finally{db.close()}
 });
+
+test('the split-worker fallback is accounted separately and never fakes a RAM response',sql,async()=>{
+  const db=await database();
+  try{
+    const service=new HostedRooms(db),now=Date.now();
+    const a=await service.handle({version:PROTOCOL,action:'quick'},now);
+    await service.handle({version:PROTOCOL,action:'quick'},now+1);
+    const rt=new Realtime(),m=new FrameMonitor(true);
+    m.active=true;
+    const r=await rt.handle(service,{code:a.code,token:a.token,version:PROTOCOL,
+      action:'poll',input:command(1)},now+2);
+    assert.equal(r.reason,1);
+    m.reply(60,true,r.memory,42,1,true,60,r.reason,r.actor);
+    assert.equal(m.ram,0);assert.equal(m.split,1);assert.equal(m.ws,1);
+    assert.equal(rt.push(service,a,now+35),undefined);
+    assert.equal(m.actor,0);
+  }finally{db.close()}
+});

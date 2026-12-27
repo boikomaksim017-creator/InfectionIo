@@ -42,6 +42,19 @@ module.exports=async function arena(){
     console.log('ARENA six sockets [actor, RAM, pushed, tick] '+JSON.stringify(report));
     assert(report.every(([a,m,p,t])=>a>=10&&m>=8&&p>0&&t>50));
     assert(clients.every(s=>s.frame().players.length===6));
+    // A valid seat must not be usable on an unrelated actor, even with its full token.
+    const {PROTOCOL,command}=await import('../src/network/protocol.js');
+    const original=clients[0];
+    const other=original.reportId.replace(/^./,d=>d==='0'?'1':'0');
+    await new Promise((resolve,reject)=>{
+      const socket=new WebSocket(address.href.replace('http:','ws:')+'stream','arena.'+other);
+      const timer=setTimeout(()=>{socket.close();reject(Error('misrouted connection was not closed'))},2500);
+      socket.onopen=()=>socket.send(JSON.stringify({version:PROTOCOL,stream:1,code:original.code,
+        token:original.token,input:command(original.seq+1),since:0}));
+      socket.onmessage=()=>reject(Error('wrong actor returned a game frame'));
+      socket.onclose=()=>{clearTimeout(timer);resolve()};
+    });
+    console.log('ARENA cross-match request rejected');
     const s=clients[0],id=s.frame().p.serial,tick=s.decoder.tick;
     s.channel.socket.close();
     await play(4200,clients);

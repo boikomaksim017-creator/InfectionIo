@@ -4,3 +4,5 @@ diagnostics/
 .dev.vars
 .env*
 .wrangler/
+
+wrangler.arena.jsonc

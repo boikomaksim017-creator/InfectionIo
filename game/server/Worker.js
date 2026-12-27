@@ -34,7 +34,10 @@ export function worker(html){
         const start=Date.now();
         const result=await new HostedRooms(env.DB,geometry,ctx).handle(data,start);
         if(data.action==='poll')result.serverMs=Date.now()-start;
-        if(result.token&&typeof WebSocketPair!=='undefined'){result.stream=1;if(env.ARENAS)result.actor=1}
+        if(result.token&&typeof WebSocketPair!=='undefined'){
+          result.stream=1;
+          if(env.ARENAS)result.actor=1;
+        }
         return Response.json(result,{headers});
       }catch(error){
         const internal=error instanceof TypeError||error.message.startsWith('D1_');
