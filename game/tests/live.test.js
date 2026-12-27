@@ -26,6 +26,9 @@ if(event?.head_commit?.message?.includes('[check-live]')){
       const host=await post({action:'create',layout:stockCity,name:'Test A',first:1});
       clients.push(host);
       clients.push(await post({action:'join',code:host.code,name:'Test B'}));
+      assert.match(host.reportId,/^[0-9A-F]{12}$/);
+      assert.equal(clients[1].reportId,host.reportId);
+      assert(!('reportId' in clients[1].packet));
       const last=[-1,-1],ack=[0,0],start=clients[1].packet.tick;
       for(let seq=1;seq<=14;seq++){
         await Promise.all(clients.map(async({code,token},i)=>{
