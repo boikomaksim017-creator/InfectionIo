@@ -1,0 +1,55 @@
+// Exercise a real workerd/D1 runtime in the GitHub runner. No remote account or credentials.
+const {execFileSync}=require('node:child_process');
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+module.exports=async function arena(){
+  const target=process.env.RUNNER_TEMP+'/arena-runtime';
+  execFileSync('npm',['install','--prefix',target,'--ignore-scripts','--no-audit','--no-fund',
+    'miniflare@4.20251011.0'],{stdio:'inherit'});
+  const {Miniflare}=require(target+'/node_modules/miniflare');
+  const {RemoteSession}=await import('../src/network/RemoteSession.js');
+  const {FrameMonitor}=await import('../src/client/Performance.js');
+  const mf=new Miniflare({modules:true,scriptPath:'dist/arena/index.js',compatibilityDate:'2025-10-01',
+    d1Databases:['DB'],durableObjects:{ARENAS:{className:'MatchActor',useSQLite:true}}});
+  const clients=[];
+  try{
+    const address=await mf.ready;
+    const db=await mf.getD1Database('DB');
+    for(const f of fs.readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort()){
+      for(const sql of fs.readFileSync('drizzle/'+f,'utf8').split(';'))
+        if(sql.trim())await db.prepare(sql).run();
+    }
+    for(let i=0;i<6;i++){
+      const s=new RemoteSession(new URL('/api',address).href);
+      await s.connect({action:'quick'});clients.push(s);
+      assert(s.actor&&s.reportId===clients[0].reportId);
+      s.metrics=new FrameMonitor(true);s.metrics.active=true;
+    }
+    async function play(ms,players){
+      const start=performance.now();let last=start;
+      while(performance.now()-start<ms){
+        const now=performance.now();
+        for(const s of players){
+          assert(!s.error,s.error);
+          s.advance((now-last)/1000,()=>({dx:0,dy:0,trigger:false,angle:0}),()=>{});
+        }
+        last=now;await wait(16);
+      }
+    }
+    await play(3600,clients);
+    const report=clients.map(s=>[s.metrics.actor,s.metrics.ram,s.metrics.pushes,s.decoder.tick]);
+    console.log('ARENA six sockets [actor, RAM, pushed, tick] '+JSON.stringify(report));
+    assert(report.every(([a,m,p,t])=>a>=10&&m>=8&&p>0&&t>50));
+    assert(clients.every(s=>s.frame().players.length===6));
+    const s=clients[0],id=s.frame().p.serial,tick=s.decoder.tick;
+    s.channel.socket.close();
+    await play(4200,clients);
+    assert(s.metrics.http>0&&s.channel?.memory&&s.decoder.tick>tick&&s.frame().p.serial===id);
+    assert.equal(s.frame().players.length,6);
+    console.log('ARENA reconnect via HTTP and back to the same actor');
+  }finally{
+    await Promise.allSettled(clients.map(s=>s.close()));
+    await mf.dispose();
+  }
+};

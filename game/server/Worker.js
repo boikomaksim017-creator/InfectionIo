@@ -1,5 +1,5 @@
 import { Realtime } from './Realtime.js';
-import { channel } from './Channel.js';
+import { openStream } from './Stream.js';
 import { HostedRooms } from './HostedRooms.js';
 import { NET } from '../src/config/coop.js';
 import { WORLD } from '../src/config/rules.js';
@@ -17,14 +17,9 @@ export function worker(html){
         const origin=request.headers.get('Origin');
         if(origin&&origin!==url.origin)return new Response('Forbidden',{status:403});
         if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Upgrade required',{status:426});
-        const [client,socket]=Object.values(new WebSocketPair());
-        socket.accept();
-        const service=new HostedRooms(env.DB,geometry,ctx);
-        channel(socket,{
-          handle:(data,now)=>realtime.handle(service,data,now),
-          disconnect:seat=>realtime.disconnect(service,seat)
-        });
-        return new Response(null,{status:101,webSocket:client});
+        const route=request.headers.get('Sec-WebSocket-Protocol')?.match(/^arena\.([A-F0-9]{12})$/)?.[1];
+        if(env.ARENAS&&route)return env.ARENAS.get(env.ARENAS.idFromName(route)).fetch(request);
+        return openStream(env,ctx,geometry,realtime);
       }
       if(request.method!=='POST'||url.pathname!=='/api')return new Response('Not found',{status:404});
       try{
@@ -39,7 +34,7 @@ export function worker(html){
         const start=Date.now();
         const result=await new HostedRooms(env.DB,geometry,ctx).handle(data,start);
         if(data.action==='poll')result.serverMs=Date.now()-start;
-        if(result.token&&typeof WebSocketPair!=='undefined')result.stream=1;
+        if(result.token&&typeof WebSocketPair!=='undefined'){result.stream=1;if(env.ARENAS)result.actor=1}
         return Response.json(result,{headers});
       }catch(error){
         const internal=error instanceof TypeError||error.message.startsWith('D1_');

@@ -42,3 +42,14 @@ fs.mkdirSync(path.join(root,'dist/.openai'),{recursive:true});
 fs.writeFileSync(path.join(root,'dist/server/index.js'),worker);
 fs.copyFileSync(path.join(root,'.openai/hosting.json'),path.join(root,'dist/.openai/hosting.json'));
 fs.cpSync(path.join(root,'drizzle'),path.join(root,'dist/.openai/drizzle'),{recursive:true});
+
+// Standalone Worker deployments can bind one SQLite Durable Object per match.
+// This alternate bundle is never required by the Sites deployment.
+if(process.argv.includes('--arena')){
+  bundle('server/MatchActor.js');
+  const actor=lines.join('\n').replaceAll('{{BUILD}}',version)+
+    '\nexport const MatchActor=modules["server/MatchActor.js"].MatchActor;\n'+
+    'export default modules["server/Worker.js"].worker('+JSON.stringify(html)+');\n';
+  fs.mkdirSync(path.join(root,'dist/arena'),{recursive:true});
+  fs.writeFileSync(path.join(root,'dist/arena/index.js'),actor);
+}

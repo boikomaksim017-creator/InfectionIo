@@ -47,6 +47,7 @@ export class RemoteSession {
     this.publicMatch=options.action==='quick';
     const data=await this.request(options);
     if(/^[0-9A-F]{12}$/.test(data.reportId))this.reportId=data.reportId;
+    this.actor=!!this.reportId&&data.actor===1;
     this.stream=data.stream===1&&typeof WebSocket==='function';
     this.period=data.period||NET.pollMs;
     if(data.period)this.limit=NET.inFlight;
@@ -125,7 +126,7 @@ export class RemoteSession {
       const began=performance.now(),tick=this.decoder.tick;
       this.receive(data);
       const end=performance.now();
-      stats?.reply(ms,viaSocket,data.memory,data.serverMs,(data.parseMs||0)+end-began,this.decoder.tick>tick,end);
+      stats?.reply(ms,viaSocket,data.memory,data.serverMs,(data.parseMs||0)+end-began,this.decoder.tick>tick,end,data.reason,data.actor);
     }catch(error){
       if(stats?.active)stats.errors++;
       // The final WS command may already be committed when its acknowledgement is lost.
@@ -155,7 +156,9 @@ export class RemoteSession {
     const streaming=this.channel?.ready;
     const fast=streaming&&this.channel.memory;
     this.limit=streaming?NET.socketWindow:this.period===NET.cloudPollMs?NET.inFlight:1;
-    const period=fast?NET.streamMs:this.period+companions*NET.extraPlayerMs;
+    const pushing=fast&&performance.now()-this.channel.lastPush<NET.heartbeatMs;
+    const idle=pushing&&!raw.trigger&&!raw.dx&&!raw.dy&&prev&&Math.abs(raw.angle-prev.angle)<.015;
+    const period=fast?(idle?NET.heartbeatMs:NET.streamMs):this.period+companions*NET.extraPlayerMs;
     const interval=Math.max(period,(this.rtt||0)/this.limit);
     if(this.inFlight<this.limit&&(this.elapsed>=interval||urgent)&&!this.closed&&!this.current.over){
       this.elapsed=0;

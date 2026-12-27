@@ -12,8 +12,8 @@ export class Channel {
     url.protocol=url.protocol==='https:'?'wss:':'ws:';
     url.pathname='/stream';
     url.search=url.hash='';
-    const socket=this.socket=new WebSocket(url);
-    this.seat={stream:1,version:PROTOCOL,code:session.code,token:session.token};
+    const socket=this.socket=session.actor?new WebSocket(url,'arena.'+session.reportId):new WebSocket(url);
+    this.seat={stream:1,compact:1,push:1,version:PROTOCOL,code:session.code,token:session.token};
     const fail=()=>this.close();
     this.timer=setTimeout(fail,NET.openMs);
     socket.onopen=()=>{clearTimeout(this.timer);this.ready=true};
@@ -22,10 +22,24 @@ export class Channel {
       try{
         const begin=performance.now();
         const data=JSON.parse(event.data),request=this.pending.get(data.seq);
+        if(data.push===1){
+          if(!this.delta.last||!data.memory||data.seq!==undefined)throw Error('Неверный кадр');
+          const packet=this.delta.decode(data);
+          const tick=session.decoder.tick;
+          session.receive({packet});
+          const now=performance.now();
+          this.lastPush=now;
+          session.metrics?.traffic(false,event.data);
+          if(session.decoder.tick>tick)session.metrics?.pushed(now,now-begin);
+          return;
+        }
         if(!request)throw Error('Неизвестная команда');
         const packet=data.packet||data.changes?this.delta.decode(data):null;
         if(!data.stale){
           this.memory=!!data.memory;
+          if(!this.memory)this.lastPush=undefined;
+          this.actor=!!data.actor;
+          this.reason=data.reason;
           this.updates++;
           if(data.incremental)this.incremental++;
           if(data.memory)this.fast++;
@@ -34,7 +48,7 @@ export class Channel {
         this.pending.delete(data.seq);
         const parseMs=performance.now()-begin;
         session.metrics?.traffic(false,event.data);
-        request.resolve({packet,stale:data.stale,parseMs,serverMs:data.serverMs,memory:data.memory});
+        request.resolve({packet,stale:data.stale,parseMs,serverMs:data.serverMs,memory:data.memory,reason:data.reason,actor:data.actor});
       }catch{fail()}
     };
   }

@@ -46,6 +46,7 @@ export class FrameMonitor {
     this.up=this.down=this.ws=this.http=this.ram=this.errors=this.stale=0;
     this.duration=this.second=this.count=0;
     this.nextScene=this.updates=0;
+    this.split=this.conflict=this.handoff=this.pushes=this.actor=0;
     this.fps=undefined;
   }
   traffic(out,text){
@@ -54,7 +55,18 @@ export class FrameMonitor {
     if(out)this.up+=bytes;
     else this.down+=bytes;
   }
-  reply(ms,socket,memory,serverMs,work,updated,now){
+  updateGap(now){
+    this.updates++;
+    if(this.lastUpdate!==undefined)this.gaps.push(now-this.lastUpdate);
+    this.lastUpdate=now;
+  }
+  pushed(now,work){
+    if(!this.active||this.pushes>=MONITOR.maxFrames)return;
+    this.pushes++;
+    this.decode.push(work);
+    this.updateGap(now);
+  }
+  reply(ms,socket,memory,serverMs,work,updated,now,reason,actor){
     if(!this.active||this.rtts.length>=MONITOR.maxFrames)return;
     if(this.lastPing!==undefined)this.variation.push(Math.abs(ms-this.lastPing));
     this.lastPing=ms;
@@ -62,13 +74,13 @@ export class FrameMonitor {
     if(socket)this.ws++;
     else this.http++;
     if(memory)this.ram++;
+    if(actor)this.actor++;
+    if(reason===1)this.split++;
+    if(reason===2)this.conflict++;
+    if(reason===3)this.handoff++;
     if(Number.isFinite(serverMs))this.server.push(serverMs);
     this.decode.push(work);
-    if(updated){
-      this.updates++;
-      if(this.lastUpdate!==undefined)this.gaps.push(now-this.lastUpdate);
-      this.lastUpdate=now;
-    }
+    if(updated)this.updateGap(now);
   }
   frame(now,drawMs,scene,light){
     const g=scene.g;
@@ -106,6 +118,7 @@ export class FrameMonitor {
       m[k]=mean(values);m[k+'Max']=peak(values);
     }
     if(this.remote)Object.assign(m,{up:this.up,down:this.down,ws:this.ws,http:this.http,ram:this.ram,
+      split:this.split,conflict:this.conflict,handoff:this.handoff,pushes:this.pushes,actor:this.actor,
       errors:this.errors,stale:this.stale,rtt:mean(this.rtts),rttMax:peak(this.rtts),jitter:mean(this.variation),
       gap:mean(this.gaps),gapMax:peak(this.gaps),updates:this.updates,
       decode:mean(this.decode),decodeMax:peak(this.decode),server:mean(this.server),serverMax:peak(this.server)});
@@ -148,6 +161,7 @@ export class FrameMonitor {
       'Частицы '+num(m.particles)+'  пятна '+num(m.stains)];
     if(this.remote)lines.push('Пинг '+num(m.rtt)+'  джиттер '+num(m.jitter)+' мс',
       '↓'+num(m.down/m.ms)+'  ↑'+num(m.up/m.ms)+' КБ/с  разбор '+(m.decode??'—')+' мс');
+    if(this.remote)lines.push((m.actor?'Арена · ':'')+'RAM '+num(m.ram)+'  D1 '+num(m.ws-m.ram)+'  HTTP '+num(m.http));
     return lines.join('\n');
   }
 }

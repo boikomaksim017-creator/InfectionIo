@@ -10,6 +10,7 @@ export class Realtime {
     this.active=new Map();
     this.contacts=new Map();
     this.claims=new Set();
+    this.pending=new Map();
     this.retry=new Map();
   }
   async handle(service,data,now){
@@ -28,9 +29,13 @@ export class Realtime {
     if(live&&Date.now()>=live.until){this.active.delete(code);live=null}
     const known=service.replica?.room;
     const colocated=!known||[...known.peers.keys()].every(t=>contacts.has(t));
+    let reason=!colocated?1:this.retry.has(code)?2:3;
     if(!live&&colocated&&!this.claims.has(code)&&!this.retry.has(code)&&this.claims.size<NET.rooms){
       this.claims.add(code);
       try{
+        // Drain already admitted journal operations before attempting CAS.
+        // Never await an IO object owned by another request.
+        for(let i=0;this.pending.has(code)&&i<NET.claimWait;i++)await new Promise(r=>setTimeout(r,NET.waitMs));
         const candidate=await service.read(code,now,false);
         if(candidate?.room.started&&candidate.room.peers.has(token)&&
             [...candidate.room.peers.keys()].every(t=>contacts.has(t))){
@@ -39,13 +44,23 @@ export class Realtime {
             live=candidate;
             service.replica=null;
             this.active.set(code,live);
+          }else{
+            reason=2;
+            this.retry.set(code,Date.now()+NET.retryMs);
           }
-        }
-        if(!live&&candidate)this.retry.set(code,Date.now()+NET.retryMs);
+        }else if(candidate)reason=1;
       }finally{this.claims.delete(code)}
     }
     if(!live||!live.room.peers.has(token)||live.stopping||Date.now()>=live.until){
-      return service.handle(data,now);
+      this.pending.set(code,(this.pending.get(code)||0)+1);
+      try{
+        const result=await service.handle(data,now);
+        return {...result,reason:live?3:reason};
+      }finally{
+        const left=this.pending.get(code)-1;
+        if(left)this.pending.set(code,left);
+        else this.pending.delete(code);
+      }
     }
     service.replica=null;
     const {room}=live,peer=room.peers.get(token);
@@ -60,6 +75,22 @@ export class Realtime {
     peer.events=pending;
     if(Date.now()>=live.nextWrite||room.game.over)this.flush(service,live,room.game.over);
     return {...result,memory:true};
+  }
+  push(service,{code,token},now){
+    const live=this.active.get(code);
+    if(!live||live.stopping||now>=live.until)return;
+    const {room}=live,peer=room.peers.get(token);
+    if(!peer||now-peer.lastSeen>NET.pushIdleMs)return;
+    if(!room.game.over&&now>live.time){
+      live.time=now;
+      live.tickAt=service.advance(room,live.tickAt,now);
+    }
+    if(!room.peers.has(token))return;
+    const pending=peer.events;
+    const result=room.state(peer);
+    peer.events=pending;
+    if(now>=live.nextWrite||room.game.over)this.flush(service,live,room.game.over);
+    return result.packet;
   }
   async persist(service,live,claim){
     const {room,key}=live;

@@ -5,13 +5,35 @@ import { PROTOCOL } from '../src/network/protocol.js';
 // Admission and leave use HTTP. A socket is bound to exactly one existing seat.
 export function channel(socket,service){
   const delta=new Delta();
-  let seat,seq=0,busy=0,ended=false;
-  const close=()=>{
+  let seat,seq=0,busy=0,ended=false,compact=false,wantsPush=false,unsubscribe,lastInput=0,lastSent=0;
+  const stop=()=>{unsubscribe?.();unsubscribe=null};
+  const finish=()=>{
     if(ended)return;
-    ended=true;
+    ended=true;stop();
+    if(seat)service.disconnect?.(seat);
+  };
+  const close=()=>{
+    finish();
     try{socket.close(4001,'Stream closed')}catch{}
   };
-  socket.addEventListener('close',()=>{ended=true;if(seat)service.disconnect?.(seat)});
+  function update(packet){
+    if(!packet||delta.last&&packet.tick<=delta.last.tick&&!packet.frame.over)return {};
+    if(compact&&delta.last)packet={...packet,events:packet.events.filter(e=>e.tick>delta.last.tick)};
+    lastSent=Date.now();
+    return delta.encode(packet,compact);
+  }
+  function push(now){
+    if(ended||now-lastInput>NET.pushIdleMs)return stop();
+    if(busy||now-lastSent<NET.streamMs-3)return;
+    try{
+      const packet=service.push(seat,now);
+      if(!packet)return stop();
+      if(packet.tick>delta.last.tick||packet.frame.over)
+        socket.send(JSON.stringify({push:1,memory:true,...update(packet)}));
+      if(packet.frame.over)stop();
+    }catch{close()}
+  }
+  socket.addEventListener('close',finish);
   socket.addEventListener('error',close);
   socket.addEventListener('message',async event=>{
     if(ended)return;
@@ -22,16 +44,22 @@ export function channel(socket,service){
       if(!seat){
         if(data.stream!==1||data.version!==PROTOCOL||typeof data.token!=='string'||typeof data.code!=='string')return close();
         seat={version:PROTOCOL,action:'poll',code:data.code,token:data.token};
+        compact=data.compact===1;
+        wantsPush=data.push===1&&!!service.subscribe;
       }
       if(!Number.isSafeInteger(input?.seq)||input.seq<=seq)return close();
       number=seq=input.seq;
-      const start=Date.now();
+      const start=lastInput=Date.now();
       const reply=await service.handle({...seat,input,since,perf:data.perf},start);
       if(ended)return;
-      const packet=reply.packet;
-      const update=packet&&(!delta.last||packet.tick>delta.last.tick||packet.frame.over)?
-        delta.encode(packet):{};
-      socket.send(JSON.stringify({seq:input.seq,serverMs:Date.now()-start,memory:!!reply.memory,incremental:!!reply.incremental,stale:reply.stale,...update}));
+      const body=update(reply.packet);
+      if(!reply.stale){
+        if(wantsPush&&reply.memory&&delta.last&&!delta.last.frame.over){
+          if(!unsubscribe)unsubscribe=service.subscribe(push);
+        }else stop();
+      }
+      socket.send(JSON.stringify({seq:input.seq,serverMs:Date.now()-start,memory:!!reply.memory,
+        actor:service.actor||undefined,reason:reply.reason,incremental:!!reply.incremental,stale:reply.stale,...body}));
     }catch(error){
       if(!ended&&error.message==='Устаревшая команда')socket.send(JSON.stringify({seq:number,stale:true}));
       else close();

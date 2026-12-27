@@ -5,6 +5,7 @@ const bounds={
   wave:10000,cycle:100000,light:1,clientTick:2147483647,frames:MONITOR.maxFrames,ms:120000,
   fps:2000,avg:2000,min:2000,low:2000,frame:120000,frame95:120000,worst:120000,
   stalls:MONITOR.maxFrames,draw:120000,draw95:120000,up:1e9,down:1e9,
+  split:10000,conflict:10000,handoff:10000,pushes:10000,actor:10000,
   ws:10000,http:10000,ram:10000,errors:10000,stale:10000,updates:10000,
   rtt:120000,rttMax:120000,jitter:120000,gap:120000,gapMax:120000,
   decode:120000,decodeMax:120000,server:120000,serverMax:120000
