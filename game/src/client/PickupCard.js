@@ -61,12 +61,21 @@ export class PickupCard {
     const canvas=app.canvas,w=canvas.clientWidth,h=canvas.clientHeight;
     const scale=mobile?w/view.w:w/SCREEN.width;
     const px=(g.p.x-view.x)*scale,py=(g.p.y-view.y+(mobile?0:SCREEN.top))*scale;
+    // In landscape the sticks share the field. Reserve their actual size, including large pads.
+    const landscape=mobile&&matchMedia('(orientation:landscape)').matches;
+    const inset=landscape?Math.ceil(app.controls.fire.offsetWidth+w*.035+9):6;
+    const gap=w-2*inset,tight=landscape&&gap<240;
+    const maxWidth=landscape&&!tight?gap+'px':'';
+    if(card.style.maxWidth!==maxWidth)card.style.maxWidth=maxWidth;
     const cw=card.offsetWidth,ch=card.offsetHeight;
-    const margin=Math.max(42,scale*85,scene.danger?45*scale+32:0),bar=mobile?Math.ceil(56*mobile.ui):SCREEN.top*scale;
+    const margin=Math.max(43,scale*85,scene.danger?45*scale+39:0);
+    const bar=mobile?Math.ceil(56*mobile.ui):SCREEN.top*scale;
     const below=py+Math.max(31,scale*58),above=py-margin-ch;
-    const compact=h<470;
-    const useBelow=above<bar+4||compact&&w>535&&below+ch<h-63;
-    const x=clamp(px-cw/2,6,w-cw-6),y=clamp(useBelow?below:above,bar+4,h-ch-7);
+    const limit=landscape?h-64:h-7;
+    const clearTop=mobile&&!landscape?Math.ceil(121*mobile.ui):bar+4;
+    const useBelow=!tight&&below+ch<=limit&&(above<clearTop||landscape&&h<470);
+    const side=landscape&&!tight?inset:6;
+    const x=clamp(px-cw/2,side,w-cw-side),y=clamp(useBelow?below:above,bar+4,limit-ch);
     const pos='translate('+Math.round(canvas.offsetLeft+x)+'px,'+Math.round(canvas.offsetTop+y)+'px)';
     if(card.style.transform!==pos)card.style.transform=pos;
   }

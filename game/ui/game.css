@@ -215,7 +215,15 @@ main:has(#touchControls:not([hidden])) #expand:active{background:#c9f642}
   #pickupAmmo{font-size:11px}
   #takeGun{width:85px;font-size:14px}
 }
-@media (orientation:landscape) and (max-height:360px){
+@media (orientation:landscape) and (max-height:375px), (orientation:landscape) and (max-width:620px){
   #pickupCard:not([hidden]){width:min(324px,88%);padding:4px 8px}
   #pickupDetails{display:none}
+}
+
+@media (orientation:landscape) and (max-width:710px) {
+  #pickupCard:not([hidden]){grid-template-columns:37px minmax(0,1fr) auto;gap:4px;padding:4px 6px}
+  #pickupIcon{width:37px;height:37px}
+  #pickupTitle{font-size:13px}
+  #pickupAmmo{font-size:10px}
+  #takeGun{width:78px;font-size:14px}
 }

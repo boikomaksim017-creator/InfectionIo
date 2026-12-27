@@ -93,6 +93,7 @@ async function checkInterface(page,shot){
   await page.evaluate(()=>{
     const a=window.fixture;
     a.start('',1);
+    a.controls.panel.dataset.size='large';
     const g=a.session.match,p=g.p;
     g.foes=[];g.packs=[];g.waveNotice=0;
     p.gun=0;p.ammo=0;
@@ -105,12 +106,13 @@ async function checkInterface(page,shot){
     };
   });
   const button=page.locator('#takeGun');
-  for(const [width,height,name] of [[568,320,'small'],[844,390,'critical'],[320,568,'narrow'],[393,748,'pickup']]){
+  for(const [width,height,name] of [[375,320,'tiny'],[568,320,'small'],[748,393,'wide'],[844,390,'critical'],[320,568,'narrow'],[393,748,'pickup']]){
     await page.setViewportSize({width,height});
     await page.waitForTimeout(140);
     await page.evaluate(()=>{
       const g=window.fixture.session.match;
       g.clock+=2;g.score=1200;
+      window.paintHud(100,0);g.clock+=2;
       window.paintHud(100,85);
     });
     assert(await button.isDisabled());
@@ -143,5 +145,5 @@ async function checkInterface(page,shot){
   assert(await page.evaluate(()=>window.fixture.readInput().swap));
   await page.evaluate(()=>window.fixture.stop());
   assert(await button.isHidden());
-  console.log('FEEL HUD 4 sizes, distance gate, one swap without firing, alternate control, pause');
+  console.log('FEEL HUD 6 sizes with large sticks, distance gate, one swap without firing, alternate control, pause');
 }
