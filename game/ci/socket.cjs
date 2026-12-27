@@ -3,17 +3,36 @@ const assert=require('node:assert/strict');
 // Only use the private lobby. Do not retain request payloads or the room code in logs.
 module.exports=async function checkSocket(browser,url){
   const pages=[],errors=[],ticks=[-1,-1],frames=[0,0],memory=[0,0],changes=[0,0];
+  let initialRoster,restored=false,reconnectedFrames=0,cut=false,httpReplies=0;
   try{
     for(let i=0;i<2;i++){
       const page=await browser.newPage({viewport:{width:1200,height:720}});
       pages.push(page);
       page.setDefaultTimeout(10000);
       page.on('pageerror',err=>errors.push(err.message));
+      if(!i){
+        await page.addInitScript(()=>{
+          window.WebSocket=class extends WebSocket{
+            constructor(...args){super(...args);window.gameSocket=this}
+          };
+        });
+        page.on('response',res=>{
+          if(cut&&res.url().endsWith('/api')&&res.ok()&&res.request().postDataJSON().action==='poll')httpReplies++;
+        });
+      }
       page.on('websocket',socket=>{
         if(!socket.url().endsWith('/stream'))return;
+        const recovered=!i&&cut;
         socket.on('framereceived',({payload})=>{
           const msg=JSON.parse(String(payload)),packet=msg.packet||msg.changes;
           if(!packet)return;
+          if(!i&&msg.packet){
+            const roster=packet.players.map(p=>[p.id,p.serial]);
+            if(!initialRoster)initialRoster=roster;
+            if(recovered&&packet.frame.wave===7&&packet.players.length===2&&
+                JSON.stringify(roster)===JSON.stringify(initialRoster))restored=true;
+          }
+          if(recovered)reconnectedFrames++;
           if(msg.changes&&msg.base!==ticks[i])errors.push('lost delta base');
           ticks[i]=packet.tick;frames[i]++;
           if(msg.memory)memory[i]++;
@@ -21,6 +40,8 @@ module.exports=async function checkSocket(browser,url){
         });
       });
       await page.goto(url);
+      await page.waitForSelector('#launch:enabled');
+      if(!i)await page.selectOption('#startWave','7');
       await page.click('#coopOpen');
     }
     const [a,b]=pages;
@@ -36,6 +57,13 @@ module.exports=async function checkSocket(browser,url){
     await a.keyboard.up('KeyW');await b.mouse.up();
     console.log('LIVE Chrome frames='+frames+' RAM='+memory+' incremental='+changes);
     assert(frames.every(n=>n>=10));
+    const before=ticks[0],start=Date.now();
+    cut=true;
+    await a.evaluate(()=>window.gameSocket.close());
+    for(let i=0;i<100&&reconnectedFrames<5;i++)await a.waitForTimeout(100);
+    console.log('LIVE Chrome wave 7 reconnect ms='+ (Date.now()-start)+' HTTP replies='+httpReplies+
+      ' new WS frames='+reconnectedFrames+' same roster='+restored);
+    assert(httpReplies>0&&restored&&reconnectedFrames>=5&&ticks[0]>before);
     assert.deepEqual(errors,[]);
   }finally{
     for(const page of pages){

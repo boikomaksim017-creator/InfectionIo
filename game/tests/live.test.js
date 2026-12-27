@@ -211,6 +211,21 @@ if(event?.head_commit?.message?.includes('[check-live]')){
       await delay(200);
       await a.poll();
       assert.equal(a.id,id);assert.equal(a.frame().players.length,1);assert(a.decoder.tick>seen);
+      const old=a.channel,atFallback=a.decoder.tick,serial=a.frame().p.serial;
+      const retry=performance.now();
+      while(performance.now()-retry<8000){
+        const now=performance.now();
+        a.advance((now-previous)/1000,()=>({dx:0,dy:0,trigger:true,angle:0}),()=>{});
+        previous=now;
+        if(a.channel!==old&&a.channel?.memory&&a.channel.updates>=5)break;
+        assert(!a.error);
+        await delay(16);
+      }
+      console.log('LIVE solo reconnect transport='+a.transport+' memory='+!!a.channel?.memory+
+        ' ticks gained='+(a.decoder.tick-atFallback)+' rtt='+Math.round(a.rtt)+'ms');
+      assert(a.channel!==old&&a.channel?.memory&&a.channel.updates>=5);
+      assert.equal(a.transport,'WS');
+      assert(a.decoder.tick>atFallback&&a.frame().p.serial===serial&&a.frame().players.length===1);
     }finally{await a.close();await b.close()}
   });
 }
