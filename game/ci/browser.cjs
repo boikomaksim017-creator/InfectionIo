@@ -143,26 +143,22 @@ async function run(){
     await b.waitForSelector('#quick');
     assert.equal((await packet(tab)).players.length,1);
     await tab.close();
-    // Isolated HTTP session. Delay responses in Chrome, never on a public server.
+    // Delay the test server's replies after the Worker has measured its own work.
     const lag=await browser.newPage({viewport:{width:1200,height:720}});
     lag.setDefaultTimeout(10000);
-    await lag.route('**/api',async route=>{
-      if(route.request().postDataJSON().action!=='poll')return route.continue();
-      try{
-        const response=await route.fetch();
-        await new Promise(f=>setTimeout(f,140));
-        await route.fulfill({response});
-      }catch(e){if(!lag.isClosed())errors.push(e.message)}
-    });
-    await enter(lag);
-    await lag.keyboard.press('F3');
-    await lag.waitForFunction(()=>document.querySelector('#perfPanel').textContent.includes('Последний №'));
-    assert.match(await lag.textContent('#perfPanel'),/HTTP .*мс/);
-    await lag.screenshot({path:'diagnostics/latency.png'});
-    console.log('PERF Chrome F3 reports delayed HTTP command');
-    // Let intercepted requests release their response bodies before closing Chrome.
-    await lag.unrouteAll({behavior:'wait'});
-    await lag.close();
+    lag.on('pageerror',err=>errors.push(err.message));
+    server.delayMs=140;
+    try{
+      await enter(lag);
+      await lag.keyboard.press('F3');
+      await lag.waitForFunction(()=>document.querySelector('#perfPanel').textContent.includes('Последний №'));
+      assert.match(await lag.textContent('#perfPanel'),/HTTP .*мс/);
+      await lag.screenshot({path:'diagnostics/latency.png'});
+      console.log('PERF Chrome F3 reports delayed HTTP command');
+    }finally{
+      server.delayMs=0;
+      await lag.close();
+    }
     await require('./mobile.cjs')(browser,base);
     await require('./display.cjs')(browser,base);
     await require('./feedback.cjs')(browser,base,file);
