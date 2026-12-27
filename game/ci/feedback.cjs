@@ -123,6 +123,7 @@ async function checkInterface(page,shot){
     },width>height?12:26);
     await shot(name);
     assert.equal(await button.textContent(),'Взять');
+    if(width<=400&&width>height)assert(await page.locator('#pickupTitle').evaluate(el=>el.offsetHeight<18),'mini title wraps');
     assert(await button.isEnabled());
     assert(await button.evaluate(b=>{
       const r=b.getBoundingClientRect();

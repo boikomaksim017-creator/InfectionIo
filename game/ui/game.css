@@ -232,3 +232,12 @@ main:has(#touchControls:not([hidden])) #expand:active{background:#c9f642}
 #pickupCard.mini :is(#pickupIcon,#pickupDetails,#pickupAmmo){display:none}
 #pickupCard.mini #pickupTitle{font-size:clamp(10px,2.9vw,13px);overflow-wrap:anywhere;text-align:center}
 #pickupCard.mini #takeGun{width:68px;font-size:12px;box-shadow:none;padding:0 1px}
+/* Stack the weapon and action inside one hit target on the narrowest screens. */
+@media(max-width:400px){
+  #pickupCard.mini:not([hidden]){grid-template-columns:1fr;padding:0;gap:0;box-shadow:none;border:0}
+  #pickupCard.mini #pickupInfo,#pickupCard.mini #takeGun{grid-area:1/1}
+  #pickupCard.mini #pickupInfo{align-self:start;z-index:1;pointer-events:none;padding-top:6px}
+  #pickupCard.mini #pickupTitle{font-size:11px}
+  #pickupCard.mini #takeGun{width:100%;padding:14px 0 0;font-size:13px}
+  #pickupCard.mini #takeGun:disabled{background:#fffef8;border:2px solid #171914}
+}
