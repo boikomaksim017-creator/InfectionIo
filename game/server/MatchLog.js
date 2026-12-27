@@ -64,15 +64,36 @@ export class MatchLog {
 
 // Only a winning checkpoint may publish a report. A delayed write cannot undo a newer one.
 export const archive=async(db,row)=>{
+  // The owner-facing reader clips long cells. Keep the end intact in the main row
+  // and overflow older events into bounded, independently readable JSON arrays.
+  const values=row.slice(),earlier=[];
+  if(values[9].length>1400){
+    const events=JSON.parse(values[9]);
+    while(JSON.stringify(events).length>1400&&events.length>5){
+      earlier.push(JSON.stringify(events.splice(0,Math.min(5,events.length-5))));
+    }
+    values[9]=JSON.stringify(events);
+  }
   const write=db.prepare(`INSERT INTO match_reports
     (match_id,updated_ms,revision,build,mode,reason,wave,tick,players,events)
     VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(match_id) DO UPDATE SET
     updated_ms=excluded.updated_ms,revision=excluded.revision,build=excluded.build,
     reason=excluded.reason,wave=excluded.wave,tick=excluded.tick,
     players=excluded.players,events=excluded.events
-    WHERE excluded.revision>match_reports.revision`).bind(...row);
+    WHERE excluded.revision>match_reports.revision`).bind(...values);
+  const batch=[write];
+  if(earlier.length){
+    while(earlier.length<5)earlier.push('[]');
+    batch.push(db.prepare(`INSERT OR REPLACE INTO match_history
+      (match_id,earlier_1,earlier_2,earlier_3,earlier_4,earlier_5)
+      SELECT match_id,?,?,?,?,? FROM match_reports WHERE match_id=? AND revision=?`)
+      .bind(...earlier,row[0],row[2]));
+  }else if(row[2]>1){
+    batch.push(db.prepare(`DELETE FROM match_history WHERE match_id=? AND EXISTS
+      (SELECT 1 FROM match_reports WHERE match_id=? AND revision=?)`).bind(row[0],row[0],row[2]));
+  }
   const prune=db.prepare(`DELETE FROM match_reports WHERE updated_ms<? OR match_id IN
     (SELECT match_id FROM match_reports ORDER BY updated_ms DESC,match_id DESC LIMIT -1 OFFSET ?)`)
     .bind(row[1]-limits.age,limits.reports);
-  await db.batch([write,prune]);
+  await db.batch([...batch,prune]);
 };

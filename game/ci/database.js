@@ -6,6 +6,7 @@ export async function database(){
   const db=new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('../drizzle/0000_rooms.sql',import.meta.url),'utf8'));
   db.exec(readFileSync(new URL('../drizzle/0001_match_reports.sql',import.meta.url),'utf8'));
+  db.exec(readFileSync(new URL('../drizzle/0002_match_history.sql',import.meta.url),'utf8'));
   return {
     batch:async statements=>Promise.all(statements.map(s=>s.run())),
     close:()=>db.close(),

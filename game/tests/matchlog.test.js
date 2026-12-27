@@ -118,3 +118,25 @@ test('journal is bounded, prunes old reports, ignores older writes and survives 
     assert.equal((await service.handle(poll(b,1),24)).packet.players.length,1);
   }finally{db.close()}
 });
+
+test('readable report segments preserve the last two player views and all 28 events',sql,async()=>{
+  const db=await database();
+  try{
+    const {service,a,b}=await setup(db);
+    const {room}=await service.read(a.code,1);
+    for(let i=0;i<28;i++)room.log.add(room.game,'hit',room.game.p,{cause:'contact',hp:50,loss:i,shield:0,armor:0});
+    for(const seat of [a,b])room.leave(room.peers.get(seat.token),20,'leave',
+      {hp:1,shownHp:12,shownTick:52,channel:'WS',alive:1,rtt:63});
+    const row=room.log.capture(room,20,99);
+    await archive(db,row);
+    const main=await read(db,a.reportId);
+    const history=()=>db.prepare('SELECT * FROM match_history WHERE match_id=?').bind(a.reportId).first();
+    const parts=await history();
+    const cells=[1,2,3,4,5].map(n=>parts['earlier_'+n]).concat(main.events);
+    assert(cells.every(v=>v.length<=1400));
+    assert.deepEqual(cells.flatMap(v=>JSON.parse(v)),room.log.data.events);
+    assert.equal(JSON.parse(main.events).filter(e=>e.client).length,2);
+    await archive(db,['BA0012345678',9*86400000,...row.slice(2)]);
+    assert.equal(await history(),undefined);
+  }finally{db.close()}
+});
