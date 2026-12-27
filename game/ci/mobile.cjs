@@ -64,4 +64,58 @@ module.exports=async function mobile(browser,base){
     await page.screenshot({path:'diagnostics/mobile-impact.png'}).catch(()=>{});
     await ctx.close();
   }
+  await touchControls(browser,base,data);
 };
+
+// Real Chrome touch events, with the network isolated from public matchmaking.
+async function touchControls(browser,base,data){
+  const ctx=await browser.newContext({viewport:{width:393,height:748},deviceScaleFactor:2.4,isMobile:true,hasTouch:true});
+  const page=await ctx.newPage();
+  const cdp=await ctx.newCDPSession(page);
+  const errors=[],commands=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  page.setDefaultTimeout(8000);
+  await page.route('**/api',route=>{
+    const {action,input}=route.request().postDataJSON();
+    if(input)commands.push(input);
+    return route.fulfill({json:action==='quick'?data:{}});
+  });
+  const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+  const point=async(selector,id)=>{
+    const b=await page.locator(selector).boundingBox();
+    assert(b&&b.y>=0&&b.y+b.height<=page.viewportSize().height,selector+' must fit');
+    return {x:b.x+b.width/2,y:b.y+b.height/2,id};
+  };
+  async function expectInput(label,check){
+    const from=commands.length;
+    for(let i=0;i<35;i++){
+      await page.waitForTimeout(40);
+      if(commands.length>=from+2&&check(commands.at(-1)))return;
+    }
+    const {dx,dy,trigger}=commands.at(-1)||{};
+    assert.fail(label+' '+JSON.stringify({dx,dy,trigger}));
+  }
+  try{
+    await page.goto(base);
+    await page.tap('#quick');
+    await page.waitForSelector('#coop',{state:'hidden'});
+    await expectInput('idle',c=>!c.trigger&&!c.dx);
+    const center=await point('main > canvas',1);
+    const aim={...center,x:center.x+70};
+    await touch('touchStart',aim);
+    await expectInput('first finger fires',c=>c.trigger);
+    const extra={...center,id:2,x:center.x-65};
+    await touch('touchStart',aim,extra);
+    await touch('touchEnd',aim);
+    await expectInput('lifting another finger must not break held fire',c=>c.trigger&&Math.cos(c.angle)>.8);
+    await touch('touchMove',{...aim,y:aim.y-50});
+    await expectInput('canvas drag stays active',c=>c.trigger&&c.angle<-.25);
+    await touch('touchCancel');
+    await expectInput('cancel stops fire',c=>!c.trigger);
+    assert.deepEqual(errors,[]);
+    console.log('MOBILE independent pointers and cancelled drag');
+  }finally{
+    await page.screenshot({path:'diagnostics/touch.png'}).catch(()=>{});
+    await ctx.close();
+  }
+}
