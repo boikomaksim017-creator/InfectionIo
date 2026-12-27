@@ -69,12 +69,14 @@ export class Realtime {
       AND coalesce(json_array_length(state,'$.queue'),0)=?
       AND coalesce(json_extract(state,'$.stop'),0)=0
       AND (coalesce(json_extract(state,'$.lease'),0)<=? OR ?=0)`);
+    const report=room.log.capture(room,live.time,key[2]+1);
     const changed=(await query.bind(Checkpoint.encode(room,live.tickAt),until,
       live.time+timeoutFor(room.code),...key,live.consumed,now,Number(claim)).run()).meta.changes;
     if(!changed)return false;
     live.consumed=0;
     key[2]++;
     live.until=until;live.nextWrite=now+NET.saveMs;
+    if(report)await service.report(report);
     return true;
   }
   flush(service,live,stop=false){

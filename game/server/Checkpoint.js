@@ -1,3 +1,4 @@
+import { MatchLog } from './MatchLog.js';
 import { Room,Peer } from './Rooms.js';
 import { Arena } from '../src/world/Arena.js';
 import { Match } from '../src/simulation/Match.js';
@@ -18,7 +19,7 @@ export class Checkpoint {
     const chains=[...new Set(game.drums.map(b=>b.chain).filter(Boolean))];
     game.drums=game.drums.map(({chain,...b})=>({...b,link:chains.indexOf(chain)}));
     const foes=game.foes.map(({point,...z})=>({...z,point:point&&{x:point.x,y:point.y}}));
-    return JSON.stringify({code:room.code,started:room.started,at,layout:arena.layout,cover,peers,
+    return JSON.stringify({code:room.code,log:room.log.data,started:room.started,at,layout:arena.layout,cover,peers,
       seed:random.state(),game:{...game,foes},ai,groups,chains,drop:drops.untilDrop,bossId:boss?.id});
   }
   static decode(raw,geometry){
@@ -40,7 +41,7 @@ export class Checkpoint {
       if(drum.link>=0)drum.chain=s.chains[drum.link];
       delete drum.link;
     }
-    const room=Object.assign(Object.create(Room.prototype),{code:s.code,started:s.started,game:g,peers:new Map()});
+    const room=Object.assign(Object.create(Room.prototype),{code:s.code,started:s.started,game:g,peers:new Map(),log:new MatchLog(s.log)});
     for(const {id,...item} of s.peers){
       const player=g.players.find(p=>p.id===id);
       room.peers.set(item.token,Object.assign(Object.create(Peer.prototype),item,{player}));

@@ -102,10 +102,11 @@ export class GameApp {
     this.mode=dead?'dead':'pause';this.clearInput();
     const g=this.session.frame();
     const {remote,couch}=this.session;
-    if(remote&&dead)this.session.close();
+    if(remote&&dead)this.session.close(true);
     $('h1').textContent=dead?'ИГРА ОКОНЧЕНА':remote?'МАТЧ ИДЁТ':'ПАУЗА';
     const extra=remote?'Лично '+g.p.points+' · Убито '+g.p.kills:couch?'Команда':'Рекорд '+this.best;
     $('#result').textContent='Волна '+g.wave+' из '+g.rules.waves+'　·　Очки '+g.score+'　·　'+extra;
+    if(remote&&this.session.reportId)$('#result').textContent+=' · Матч № '+this.session.reportId+' · Игрок '+g.p.id;
     $('#setup').hidden=!dead||!!remote;
     $('#mainMenu').hidden=!!remote&&dead&&!this.session.publicMatch;
     $('#onlineBar').hidden=$('#coopOpen').hidden=true;
@@ -148,7 +149,7 @@ export class GameApp {
     this.last=now;
     if(this.mode==='play'||this.mode==='pause'&&this.session.remote){
       if(this.session.error){
-        const reason=this.session.error;
+        const reason=this.session.error+(this.session.reportId?' · Матч № '+this.session.reportId:'');
         this.menu($('#mapSelect').value);
         $('#result').textContent=reason;
         requestAnimationFrame(t=>this.frame(t));return;
@@ -165,6 +166,7 @@ export class GameApp {
       }
       if(g.over)this.stop(true);
       this.scene.draw(g);
+      if(!g.over&&this.mode==='play')this.session.rendered?.();
       this.controls.pickup.update(this.scene);
     }
     requestAnimationFrame(t=>this.frame(t));

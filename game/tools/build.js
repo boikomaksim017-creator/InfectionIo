@@ -36,7 +36,7 @@ console.log(compiled.size+' modules → '+out);
 compiled.clear();
 lines.length=2;
 bundle('server/Worker.js');
-const worker=lines.join('\n')+'\nexport default modules["server/Worker.js"].worker('+JSON.stringify(html)+');\n';
+const worker=lines.join('\n').replaceAll('{{BUILD}}',version)+'\nexport default modules["server/Worker.js"].worker('+JSON.stringify(html)+');\n';
 fs.mkdirSync(path.join(root,'dist/server'),{recursive:true});
 fs.mkdirSync(path.join(root,'dist/.openai'),{recursive:true});
 fs.writeFileSync(path.join(root,'dist/server/index.js'),worker);

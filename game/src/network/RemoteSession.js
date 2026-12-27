@@ -37,6 +37,7 @@ export class RemoteSession {
   async connect(options){
     this.publicMatch=options.action==='quick';
     const data=await this.request(options);
+    if(/^[0-9A-F]{12}$/.test(data.reportId))this.reportId=data.reportId;
     this.stream=data.stream===1&&typeof WebSocket==='function';
     this.period=data.period||NET.pollMs;
     if(data.period)this.limit=NET.inFlight;
@@ -144,14 +145,22 @@ export class RemoteSession {
     }
   }
   frame(){return this.current}
-  close(){
+  rendered(){
+    this.shownHp=this.current.p.hp;
+    this.shownTick=this.decoder.tick;
+  }
+  close(gameOver=false){
+    const g=this.current;
+    const observation=this.reportId&&g?{gameOver,over:g.over,hp:g.p.hp,tick:this.decoder.tick,
+      alive:g.players.filter(p=>p.hp).length,shownHp:this.shownHp,shownTick:this.shownTick,
+      channel:this.transport,rtt:Math.round(this.rtt)}:undefined;
     this.closed=true;
     this.channel?.close();
     this.retryAt=0;
     for(const request of this.requests)request.abort();
     this.requests.clear();
     if(!this.token)return;
-    const leave=this.request({action:'leave'}).catch(()=>{});
+    const leave=this.request({action:'leave',observation}).catch(()=>{});
     this.token=null;
     return leave;
   }

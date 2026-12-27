@@ -1,3 +1,4 @@
+import { archive } from './MatchLog.js';
 import { Rooms,freeArena,publicArena,timeoutFor,profileKey } from './Rooms.js';
 import { Checkpoint } from './Checkpoint.js';
 import { GAME } from '../src/config/rules.js';
@@ -7,6 +8,12 @@ import { PROTOCOL,command } from '../src/network/protocol.js';
 // A Worker may be evicted between any two requests. All authoritative state lives in D1.
 export class HostedRooms {
   constructor(db,geometry,ctx){this.db=db;this.geometry=geometry;this.ctx=ctx}
+  async report(row){
+    if(!row)return;
+    const task=archive(this.db,row).catch(()=>console.error('Match report unavailable'));
+    if(this.ctx?.waitUntil)this.ctx.waitUntil(task);
+    else await task;
+  }
   async insert(room,now){
     return (await this.db.prepare(
       'INSERT OR IGNORE INTO rooms (code,generation,revision,expires,state) SELECT ?,?,0,?,? WHERE (SELECT COUNT(*) FROM rooms) < ?'
@@ -16,7 +23,7 @@ export class HostedRooms {
     const rooms=new Rooms();
     const result=rooms.handle(data,now);
     if(!await this.insert(rooms.list.get(result.code),now))throw Error('Нет свободной комнаты. Повтори попытку позже');
-    return {...result,period:NET.cloudPollMs};
+    return {...result,period:NET.cloudPollMs,reportId:rooms.list.get(result.code).log.data.id};
   }
   advance(room,at,now,entry){
     const apply=()=>{
@@ -70,22 +77,27 @@ export class HostedRooms {
       tickAt=this.advance(room,tickAt,time,entry);
     }
     time=Math.max(time,now);
-    for(const peer of room.peers.values())if(time-peer.lastSeen>timeoutFor(code))room.leave(peer);
+    for(const peer of room.peers.values())if(time-peer.lastSeen>timeoutFor(code))room.leave(peer,time,'timeout');
     if(!room.peers.size)return null;
     tickAt=this.advance(room,tickAt,time);
     return {room,time,tickAt,consumed:queue.length,key:[code,row.generation,row.revision]};
   }
   async save({room,time,tickAt,key,consumed}){
+    const report=room.log.capture(room,time,key[2]+1);
     if(!room.peers.size){
       const op=this.db.prepare('DELETE FROM rooms WHERE code=? AND generation=? AND revision=?').bind(...key);
-      return (await op.run()).meta.changes;
+      const changed=(await op.run()).meta.changes;
+      if(changed)await this.report(report);
+      return changed;
     }
     // Trim only this checkpoint's prefix. Later commands must survive a slow writer.
     const op=this.db.prepare(`UPDATE rooms SET state=json_set(?, '$.queue',
       json((SELECT json_group_array(json(value)) FROM json_each(rooms.state,'$.queue') WHERE key>=?))),
       expires=max(expires,?),revision=revision+1 WHERE code=? AND generation=? AND revision=?`)
       .bind(Checkpoint.encode(room,tickAt),consumed,time+timeoutFor(room.code),...key);
-    return (await op.run()).meta.changes;
+    const changed=(await op.run()).meta.changes;
+    if(changed)await this.report(report);
+    return changed;
   }
   async quick(now,name,key){
     // Scan only on admission. Keep private maps and tokens out of matchmaking.
@@ -100,7 +112,7 @@ export class HostedRooms {
         const live=await this.read(code,now);
         if(!live||live.room.game.over||(live.room.peers.size>=COOP.capacity&&!live.room.previous(key)))continue;
         const result=live.room.join(live.time,name,key);
-        if(await this.save(live))return {...result,period:NET.cloudPollMs};
+        if(await this.save(live))return {...result,period:NET.cloudPollMs,reportId:live.room.log.data.id};
         conflict=true;
         break;
       }
@@ -108,7 +120,7 @@ export class HostedRooms {
       // Concurrent first arrivals pick the same free key. Only one INSERT wins.
       const room=publicArena(freeArena(new Set(arenas.map(a=>a.code))));
       const result=room.join(now,name,key);
-      if(await this.insert(room,now))return {...result,period:NET.cloudPollMs};
+      if(await this.insert(room,now))return {...result,period:NET.cloudPollMs,reportId:room.log.data.id};
       const count=await this.db.prepare('SELECT COUNT(*) AS n FROM rooms WHERE expires>?').bind(now).first();
       if(count.n>=NET.rooms&&attempt>0)break;
     }
@@ -176,7 +188,7 @@ export class HostedRooms {
     if(this.ctx?.waitUntil){
       const checkpoint=this.streaming?live.consumed%NET.streamCheckpoint===0:
         live.consumed===1||live.consumed%NET.checkpointEvery===0;
-      if(checkpoint)
+      if(checkpoint||room.log.dirty)
         this.ctx.waitUntil(this.save(live).catch(()=>console.error('Checkpoint deferred')));
     }else await this.save(live);
     const peer=room.peers.get(token);
@@ -205,7 +217,7 @@ export class HostedRooms {
       const rooms=new Rooms();
       rooms.list.set(data.code,live.room);
       const result=rooms.handle(data,live.time);
-      if(await this.save(live))return data.action==='join'?{...result,period:NET.cloudPollMs}:result;
+      if(await this.save(live))return data.action==='join'?{...result,period:NET.cloudPollMs,reportId:live.room.log.data.id}:result;
     }
     throw Error('Комната перегружена. Войди снова');
   }

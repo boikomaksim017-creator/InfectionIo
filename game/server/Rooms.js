@@ -1,3 +1,4 @@
+import { MatchLog } from './MatchLog.js';
 import { COOP,NET } from '../src/config/coop.js';
 import { command,PROTOCOL,snapshot } from '../src/network/protocol.js';
 import { stockCity } from '../src/world/layout.js';
@@ -70,6 +71,7 @@ export class Room {
   constructor(code,layout,first){
     this.code=code;
     this.game=new Match(layout,crypto.getRandomValues(new Uint32Array(1))[0],first);
+    this.log=new MatchLog();
     this.peers=new Map();
     this.started=false;
   }
@@ -91,6 +93,7 @@ export class Room {
     const peer=new Peer(p,now);
     if(key)peer.profile=key;
     this.peers.set(peer.token,peer);
+    this.log.add(this.game,previous?'resume':'join',p,{id,hp:p.hp});
     if(this.peers.size>=2)this.started=true;
     return {code:this.code,token:peer.token,id:p.id,layout:this.game.arena.layout,...this.state(peer)};
   }
@@ -105,19 +108,23 @@ export class Room {
     peer.events=[];
     return {packet};
   }
-  leave(peer){
+  leave(peer,now=peer.lastSeen,why='leave',client){
+    this.log.departure(this,peer,now,why,client);
     this.peers.delete(peer.token);
     this.game.players=this.game.players.filter(a=>a!==peer.player);
     this.game.follow();
+    if(this.game.over)this.log.finish(this,now,this.peers.size?'last_alive_'+why:'empty_'+why);
   }
   step(now){
     const inputs={};
     for(const peer of this.peers.values()){
-      if(now-peer.lastSeen>timeoutFor(this.code))this.leave(peer);
+      if(now-peer.lastSeen>timeoutFor(this.code))this.leave(peer,now,'timeout');
       else inputs[peer.player.id]=peer.consume(now);
     }
     if(!this.started||this.game.over)return;
+    const down=this.game.players.some(p=>!p.hp)?this.game.players.filter(p=>!p.hp):null;
     const events=this.game.stepTeam(inputs);
+    this.log.step(this,now,events,down);
     for(const peer of this.peers.values()){
       if(now-peer.lastSeen>NET.awayMs){peer.events=[];continue}
       peer.events.push(...events);
@@ -162,7 +169,7 @@ export class Rooms {
     const peer=room.peers.get(token);
     if(!peer)throw Error('Подключение завершено');
     if(action==='leave'){
-      room.leave(peer);
+      room.leave(peer,now,'leave',data.observation);
       if(!room.peers.size)this.list.delete(room.code);
       return {};
     }
