@@ -15,10 +15,13 @@ module.exports=async function feedback(browser,base,file){
     await p.goto(base+'/feel');
     await p.waitForSelector('#launch:enabled');
     await p.tap('#touchSettings summary');
+    await p.check('#showPerf');
     await p.uncheck('#shake');await p.check('#reduced');
     await p.reload();await p.waitForSelector('#launch:enabled');
+    assert(await p.isChecked('#showPerf'));
     assert(!await p.isChecked('#shake')&&await p.isChecked('#reduced'));
     await p.tap('#touchSettings summary');
+    await p.uncheck('#showPerf');
     await p.check('#shake');await p.uncheck('#reduced');
     await p.evaluate(layout=>{
       const app=window.fixture;

@@ -3,7 +3,12 @@ const assert=require('node:assert/strict');
 // Only use the private lobby. Do not retain request payloads or the room code in logs.
 module.exports=async function checkSocket(browser,url){
   const pages=[],errors=[],ticks=[-1,-1],frames=[0,0],memory=[0,0],changes=[0,0];
-  const departed=new Set();
+  const departed=new Set(),measured=new Set();
+  function sample(i,m){
+    if(m?.wave===7&&m.ms>=4500&&m.playersMax===2&&m.frames>0&&m.avg>0&&m.low>0&&
+       m.ws>0&&m.up>0&&m.down>0&&m.decode>=0&&m.jitter>=0&&m.draw>=0&&m.server>=0)
+      measured.add(i);
+  }
   const reports=[new Set(),new Set()];
   let initialRoster,restored=false,reconnectedFrames=0,cut=false,httpReplies=0;
   try{
@@ -14,7 +19,8 @@ module.exports=async function checkSocket(browser,url){
       page.on('pageerror',err=>errors.push(err.message));
       page.on('response',res=>{
         if(!res.url().endsWith('/api')||!res.ok())return;
-        const {action,observation}=res.request().postDataJSON();
+        const {action,observation,perf}=res.request().postDataJSON();
+        sample(i,perf);
         if(action==='leave'&&Number.isInteger(observation?.shownTick)&&Number.isFinite(observation.shownHp))
           departed.add(i);
       });
@@ -31,6 +37,7 @@ module.exports=async function checkSocket(browser,url){
       page.on('websocket',socket=>{
         if(!socket.url().endsWith('/stream'))return;
         const recovered=!i&&cut;
+        socket.on('framesent',({payload})=>sample(i,JSON.parse(String(payload)).perf));
         socket.on('framereceived',({payload})=>{
           const msg=JSON.parse(String(payload)),packet=msg.packet||msg.changes;
           if(!packet)return;
@@ -84,6 +91,9 @@ module.exports=async function checkSocket(browser,url){
     const shared=[...reports[0]].filter(shot=>reports[1].has(shot)).length;
     console.log('FEEL live matching shot events across clients='+shared);
     assert(shared>0);
+    for(let n=0;n<40&&measured.size<2;n++)await a.waitForTimeout(100);
+    assert.equal(measured.size,2,'missing per-player performance window on wave 7');
+    console.log('PERF live wave 7 samples from both players before exit');
     const ids=[];
     for(const page of pages){
       await page.keyboard.press('Escape');
