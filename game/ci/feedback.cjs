@@ -106,7 +106,7 @@ async function checkInterface(page,shot){
     };
   });
   const button=page.locator('#takeGun');
-  for(const [width,height,name] of [[375,320,'tiny'],[568,320,'small'],[748,393,'wide'],[844,390,'critical'],[320,568,'narrow'],[393,748,'pickup']]){
+  for(const [width,height,name] of [[320,290,'mini'],[375,320,'tiny'],[568,320,'small'],[748,393,'wide'],[844,390,'critical'],[320,568,'narrow'],[393,748,'pickup']]){
     await page.setViewportSize({width,height});
     await page.waitForTimeout(140);
     await page.evaluate(()=>{
@@ -145,5 +145,5 @@ async function checkInterface(page,shot){
   assert(await page.evaluate(()=>window.fixture.readInput().swap));
   await page.evaluate(()=>window.fixture.stop());
   assert(await button.isHidden());
-  console.log('FEEL HUD 6 sizes with large sticks, distance gate, one swap without firing, alternate control, pause');
+  console.log('FEEL HUD 7 sizes with large sticks, distance gate, one swap without firing, alternate control, pause');
 }

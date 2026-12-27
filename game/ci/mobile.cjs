@@ -65,6 +65,7 @@ module.exports=async function mobile(browser,base){
     await ctx.close();
   }
   // Feed the real remote client a nearby weapon without entering a public match.
+  player.hp=14;player.score=7120;
   player.nearItem={x:player.x+22,y:player.y,gun:1,ammo:120};
   data.packet.frame.loot=[player.nearItem];
   await touchControls(browser,base,data);
@@ -75,6 +76,14 @@ async function touchControls(browser,base,data){
   const ctx=await browser.newContext({viewport:{width:393,height:748},deviceScaleFactor:2.4,isMobile:true,hasTouch:true});
   const page=await ctx.newPage();
   const cdp=await ctx.newCDPSession(page);
+  await page.addInitScript(()=>{
+    const draw=CanvasRenderingContext2D.prototype.fillText;
+    window.signals=new Set();
+    CanvasRenderingContext2D.prototype.fillText=function(text,...args){
+      if(text==='КРИТИЧНО'||text==='7120'||text==='ОЧКИ')window.signals.add(text);
+      return draw.call(this,text,...args);
+    };
+  });
   const errors=[],commands=[];
   page.on('pageerror',err=>errors.push(err.message));
   page.setDefaultTimeout(8000);
@@ -104,6 +113,8 @@ async function touchControls(browser,base,data){
     await page.tap('#quick');
     await page.waitForSelector('#coop',{state:'hidden'});
     await expectInput('idle',c=>!c.trigger&&!c.dx);
+    assert(await page.evaluate(()=>window.signals.size===3),'missing critical health or score in online HUD');
+    console.log('MOBILE remote frame shows critical health and score');
     const from=commands.length;
     await page.tap('#takeGun');
     for(let i=0;i<35&&!commands.slice(from).some(c=>c.swap);i++)await page.waitForTimeout(40);

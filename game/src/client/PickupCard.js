@@ -64,8 +64,11 @@ export class PickupCard {
     // In landscape the sticks share the field. Reserve their actual size, including large pads.
     const landscape=mobile&&matchMedia('(orientation:landscape)').matches;
     const inset=landscape?Math.ceil(app.controls.fire.offsetWidth+w*.035+9):6;
-    const gap=w-2*inset,tight=landscape&&gap<240;
-    const maxWidth=landscape&&!tight?gap+'px':'';
+    const gap=w-2*inset,tight=landscape&&gap<226;
+    // Very short embedded windows leave only a strip between the two HUD panels.
+    const mini=tight&&w/mobile.ui<580&&h<470;
+    if(card.classList.contains('mini')!==mini)card.classList.toggle('mini',mini);
+    const maxWidth=mini?Math.floor(w-237*mobile.ui)+'px':landscape&&!tight?gap+'px':'';
     if(card.style.maxWidth!==maxWidth)card.style.maxWidth=maxWidth;
     const cw=card.offsetWidth,ch=card.offsetHeight;
     const margin=Math.max(43,scale*85,scene.danger?45*scale+39:0);
@@ -75,7 +78,8 @@ export class PickupCard {
     const clearTop=mobile&&!landscape?Math.ceil(121*mobile.ui):bar+4;
     const useBelow=!tight&&below+ch<=limit&&(above<clearTop||landscape&&h<470);
     const side=landscape&&!tight?inset:6;
-    const x=clamp(px-cw/2,side,w-cw-side),y=clamp(useBelow?below:above,bar+4,limit-ch);
+    const x=mini?(w-cw)/2+19*mobile.ui:clamp(px-cw/2,side,w-cw-side);
+    const y=mini?bar+3:clamp(useBelow?below:above,bar+4,limit-ch);
     const pos='translate('+Math.round(canvas.offsetLeft+x)+'px,'+Math.round(canvas.offsetTop+y)+'px)';
     if(card.style.transform!==pos)card.style.transform=pos;
   }
