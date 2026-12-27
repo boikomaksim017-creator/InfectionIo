@@ -1,3 +1,4 @@
+import { PickupCard } from './PickupCard.js';
 import { Arena } from '../world/Arena.js';
 import { guns } from '../config/weapons.js';
 import { SCREEN } from '../config/rules.js';
@@ -10,6 +11,7 @@ export class Controls {
     this.move=$('#movePad');
     this.fire=$('#firePad');
     this.panel=$('#touchControls');
+    this.pickup=new PickupCard(app);
     this.touch=!!window.matchMedia?.('(pointer:coarse)').matches;
     const size=$('#padSize'),assist=$('#assist');
     try{
@@ -65,6 +67,7 @@ export class Controls {
     if(this.app.mode==='play'){this.layout=this.size();this.app.scene?.resize?.()}
   }
   reset(){
+    this.pickup.hide();
     this.panel.hidden=true;
     $('#touchRank').hidden=true;
     for(const slot of [this.walk,this.shot]){

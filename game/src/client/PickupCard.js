@@ -1,0 +1,73 @@
+import { $ } from '../editor/Palette.js';
+import { GAME,SCREEN } from '../config/rules.js';
+import { dist,clamp } from '../core/math.js';
+import { guns } from '../config/weapons.js';
+import { tiers } from '../render/Hud.js';
+
+export function pickupState(g){
+  const item=g?.nearItem;
+  if(!item||!g.p.hp||g.over)return null;
+  const ready=dist(item,g.p)<GAME.exchange;
+  return {item,ready,label:ready?(g.p.gun?'Сменить':'Взять'):'Подойди ближе'};
+}
+
+// This panel is a sibling of the arena, so tapping it never becomes a shot.
+export class PickupCard {
+  constructor(app){
+    this.app=app;
+    this.card=$('#pickupCard');
+    this.take=$('#takeGun');
+    this.pad=$('#touchSwap');
+    this.take.onclick=()=>{
+      const current=pickupState(app.scene.g);
+      if(this.card.hidden||app.mode!=='play'||!current?.ready||this.take.disabled)return;
+      app.swap=true;
+      this.take.blur();
+    };
+  }
+  hide(){
+    if(!this.card.hidden)this.card.hidden=true;
+    if(this.pad.textContent!=='Оружие')this.pad.textContent='Оружие';
+    this.last=null;
+  }
+  update(scene){
+    const {app,card}=this,{g,view,mobile}=scene;
+    const state=pickupState(g);
+    if(!state||app.mode!=='play'||app.showBoard||app.mouse.down||
+       g.foes.some(z=>(z.windup||z.flight)&&dist(g.p,z)<200)){
+      this.hide();return;
+    }
+    const {item,ready,label}=state;
+    const gun=guns[item.gun],tier=tiers[gun.tier];
+    const key=[item.gun,item.ammo,label,!!mobile].join('/');
+    if(this.last!==key){
+      this.last=key;
+      const icon=$('#pickupIcon'),c=icon.getContext('2d');
+      c.clearRect(0,0,100,100);
+      scene.sprite(gun.icon,50,50,98,false,0,c);
+      icon.style.background=tier[1];
+      $('#pickupTitle').textContent=gun.short||gun.name;
+      $('#pickupAmmo').textContent=tier[0]+' · '+item.ammo+'/'+gun.cap;
+      $('#pickupAmmo').style.color=tier[2];
+      $('#pickupPerk').textContent=gun.perk;
+      $('#pickupStats').textContent='Урон '+gun.power+(gun.pellets?' × '+gun.pellets:'')+
+        '  ·  '+(1/gun.delay).toFixed(1).replace('.',',')+' выстр./с';
+      this.take.disabled=!ready;
+      this.take.textContent=(!mobile&&ready?'E · ':'')+label;
+      this.take.setAttribute('aria-label',ready?label+' — '+gun.name:label);
+      this.pad.textContent=ready?label:'Оружие';
+      card.hidden=false;
+    }
+    const canvas=app.canvas,w=canvas.clientWidth,h=canvas.clientHeight;
+    const scale=mobile?w/view.w:w/SCREEN.width;
+    const px=(g.p.x-view.x)*scale,py=(g.p.y-view.y+(mobile?0:SCREEN.top))*scale;
+    const cw=card.offsetWidth,ch=card.offsetHeight;
+    const margin=Math.max(42,scale*85,scene.danger?45*scale+32:0),bar=mobile?Math.ceil(56*mobile.ui):SCREEN.top*scale;
+    const below=py+Math.max(31,scale*58),above=py-margin-ch;
+    const compact=h<470;
+    const useBelow=above<bar+4||compact&&w>535&&below+ch<h-63;
+    const x=clamp(px-cw/2,6,w-cw-6),y=clamp(useBelow?below:above,bar+4,h-ch-7);
+    const pos='translate('+Math.round(canvas.offsetLeft+x)+'px,'+Math.round(canvas.offsetTop+y)+'px)';
+    if(card.style.transform!==pos)card.style.transform=pos;
+  }
+}

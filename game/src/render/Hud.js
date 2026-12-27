@@ -1,3 +1,4 @@
+import { FEEL } from '../config/feedback.js';
 import { COOP } from '../config/coop.js';
 import { Painter } from './Painter.js';
 import { GAME,WORLD,DISTRICTS } from '../config/rules.js';
@@ -28,7 +29,91 @@ export function standings(players){
   return [...players].sort((a,b)=>b.points-a.points||b.kills-a.kills||a.serial-b.serial);
 }
 
+export function healthState(hp){
+  const ratio=hp/GAME.health;
+  if(hp<=0)return 'dead';
+  return ratio<=FEEL.criticalHealth?'critical':ratio<=FEEL.lowHealth?'low':ratio<=FEEL.warnHealth?'warn':'ok';
+}
+
+export class ScorePulse {
+  constructor(total){
+    this.total=total;this.gain=0;this.at=-Infinity;
+  }
+  update(total,clock){
+    if(total<this.total||clock<this.at){this.gain=0;this.at=-Infinity}
+    if(total>this.total){
+      this.gain=(clock-this.at<FEEL.scoreGroup?this.gain:0)+total-this.total;
+      this.at=clock;
+    }
+    this.total=total;
+    if(clock-this.at>=FEEL.scoreNotice)this.gain=0;
+  }
+}
+
 export class Hud extends Painter {
+  health(x,y,w,h){
+    const hp=this.g.p.hp,ratio=clamp(hp/GAME.health,0,1),c=this.c;
+    const low=this.danger,fill=low?'#fa3745':this.healthLevel==='warn'?'#ffb537':'#79e690';
+    this.rect(x,y,w,h,h*.29,low?'#751b2b':'#f1f3eb','#171914',2);
+    if(hp){
+      const inset=h*.16;
+      c.fillStyle=fill;c.fillRect(x+inset,y+inset,(w-2*inset)*ratio,h-2*inset);
+    }
+    this.text('♥  '+hp,x+w/2,y+h*.76,h*.71,low?'white':'#141a14');
+  }
+  scoreBadge(x,y,w,h,ranking=false){
+    const {gain,at,total}=this.scorePulse,c=this.c;
+    const age=this.g.clock-at;
+    const pop=gain&&!this.ui.prefs?.reduced?Math.sin(Math.PI*clamp(age/.29,0,1)):0;
+    c.save();c.translate(x+w/2,y+h/2);c.scale(1+pop*.035,1+pop*.07);
+    x=-w/2;y=-h/2;
+    this.rect(x,y+2,w,h,h*.28,'#171914','#171914',2);
+    this.rect(x,y,w,h,h*.28,gain?'#ffe878':'#ffce3c','#171914',2);
+    const starX=x+h*.52;
+    c.beginPath();
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5-Math.PI/2,r=h*(i%2?.155:.315);
+      c.lineTo(starX+Math.cos(a)*r,Math.sin(a)*r);
+    }
+    c.closePath();c.fillStyle='#171914';c.fill();
+    const label=gain?'+'+gain:'ОЧКИ';
+    c.textAlign='left';c.fillStyle=gain?'#205219':'#493909';
+    c.font='italic 900 '+h*(gain?.52:.4)+'px Arial';
+    c.fillText(label,x+h*.96,h*.16,w*.29);
+    c.textAlign='right';c.fillStyle='#151914';
+    c.font='italic 900 '+h*(.74+.08*pop)+'px Arial';
+    c.fillText(String(total),w/2-h*(ranking?.61:.3),h*.26,w*.71-h*(ranking?1.64:1.34));
+    if(ranking)this.text(this.ui.showBoard?'▴':'▾',w/2-h*.31,h*.16,h*.45);
+    c.restore();
+  }
+  warningEdges(width,top,bottom){
+    if(!this.danger)return;
+    const c=this.c,critical=this.healthLevel==='critical';
+    const pulse=this.ui.prefs?.reduced?.5:(1+Math.sin(this.g.clock*(critical?6:4)))/2;
+    const edge=Math.min(width,bottom-top)*(critical?.11:.075);
+    c.save();c.globalAlpha=(critical?.43:.26)+.17*pulse;
+    // Keep the centre clear. The very low health state also has a thicker outline.
+    c.strokeStyle='#e21130';c.lineWidth=critical?8:4;c.strokeRect(0,top,width,bottom-top);
+    for(const [x,y,a,len] of [[0,top,0,width],[width,bottom,Math.PI,width],
+      [0,bottom,-Math.PI/2,bottom-top],[width,top,Math.PI/2,bottom-top]]){
+      c.save();c.translate(x,y);c.rotate(a);
+      const gradient=c.createLinearGradient(0,0,0,edge);
+      gradient.addColorStop(0,'#ed1532');gradient.addColorStop(1,'#ed153200');
+      c.fillStyle=gradient;c.fillRect(0,0,len,edge);c.restore();
+    }
+    c.restore();
+  }
+  healthAlert(){
+    const {c,view,g:{p}}=this;
+    const k=this.mobile?Math.max(1,view.w/this.mobile.width):1.24;
+    c.save();
+    c.translate(clamp(p.x,view.x+60*k,view.x+view.w-60*k),p.y-45-14*k);
+    c.scale(k,k);
+    this.rect(-54,-11,108,22,7,'#c71c34','#2f1111',1.8);
+    this.text('♥ '+p.hp,-48,4,13,'white','left');
+    this.text(this.healthLevel==='critical'?'КРИТИЧНО':'МАЛО HP',47,4,11,'white','right');
+    c.restore();
+  }
   leaderboard(){
     const list=standings(this.g.players);
     const full=this.ui.showBoard;
@@ -92,9 +177,8 @@ export class Hud extends Painter {
   hud(){
     this.c.fillStyle='#fffef9';this.c.fillRect(0,0,1400,80);this.c.fillRect(0,800,1400,40);
     this.c.fillStyle='#171914';this.c.fillRect(0,77,1400,3);this.c.fillRect(0,800,1400,2);
-    this.rect(24,9,177,31,9,'white');
-    if(this.g.p.hp)this.c.fillStyle='#ff5452',this.c.fillRect(32,15,this.g.p.hp*1.61,19);
-    this.text('♥  '+this.g.p.hp,112,32,21);
+    this.health(24,8,177,32);
+    this.warningEdges(1400,80,800);
     this.sprite(28,38,57,31);
     this.rect(60,50,100,14,5,'#f1f3f5','#191c19',2);
     if(this.g.p.armor){this.c.fillStyle='#4cacf6';this.c.fillRect(63,53,94*this.g.p.armor/GAME.armor,8)}
@@ -112,7 +196,7 @@ export class Hud extends Painter {
     this.text(this.g.resting?'ПЕРЕДЫШКА':'ВОЛНА  '+this.g.wave+' / '+this.g.rules.waves,641,49,27);
     this.rect(762,17,100,45,12,this.g.resting?'#9bdcff':'#c7f640');
     this.text(timer(this.g.left),812,49,27);
-    this.text('ОЧКИ  '+this.g.score,1090,48,24);const session=this.ui.session;
+    this.scoreBadge(922,15,242,46);const session=this.ui.session;
     const label=session?.publicMatch?'ОНЛАЙН  '+this.g.players.filter(p=>!p.away).length+' / '+COOP.capacity:session?.remote?'КОД  '+session.code:session?.couch?'ВДВОЁМ':this.ui.practice?'ТРЕНИРОВКА':'РЕКОРД  '+this.ui.best;
     this.text(label,1290,session?.remote?34:48,18);
     if(session?.remote){

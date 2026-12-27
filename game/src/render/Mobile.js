@@ -42,9 +42,8 @@ export function mobileHud(hud,layout,timer){
   c.fillStyle=paper;c.fillRect(0,0,W,bar);
   c.fillStyle=ink;c.fillRect(0,bar-2,W,2);
   const hpWidth=compact?91:110;
-  badge(10,8,hpWidth,19,'#fff',6);
-  c.fillStyle='#ff6965';c.fillRect(14,12,(hpWidth-8)*clamp(p.hp/GAME.health,0,1),11);
-  label('♥ '+p.hp,10+hpWidth/2,22,13);
+  hud.health(10,5,hpWidth,compact?24:22);
+  hud.warningEdges(W,bar,H);
   hud.sprite(28,18,bar-15,17);
   badge(30,bar-19,hpWidth-50,8,'#edeff0',4);
   c.fillStyle='#58b7ff';c.fillRect(32,bar-17,(hpWidth-54)*p.armor/GAME.armor,4);
@@ -60,8 +59,8 @@ export function mobileHud(hud,layout,timer){
   badge(mid-34,21,68,bar-27,g.resting?'#a7eaff':'#c3f539',6);
   label(timer(g.left),mid,bar-12,18);
   const ms=Math.round(session.rtt||0);
-  const score=(session.remote?(ui.showBoard?'▴  ':'▾  '):'')+'ОЧКИ  '+g.score;
-  label(score,right-4,20,score.length>12?12:15,ink,'right');
+  const scoreW=Math.min(compact?119:143,right-mid-56);
+  hud.scoreBadge(right-scoreW-2,4,scoreW,compact?26:24,session.remote);
   const status=session.remote?(session.publicMatch?
     g.players.filter(a=>!a.away).length+'/'+COOP.capacity:session.code)+'  ·  '+
     (session.failures?'Связь…':(session.transport||'HTTP')+' '+(ms||'…')+' мс'):

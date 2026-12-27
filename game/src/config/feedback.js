@@ -1,5 +1,6 @@
 // Display-only settings. No effect on health, score or the match RNG.
 export const FEEL=Object.freeze({
+  warnHealth:.5,lowHealth:.3,criticalHealth:.15,scoreGroup:.45,scoreNotice:1.05,
   streakSeconds:3,markerSeconds:.16,deathSeconds:.24,tiltSeconds:.14,
   limit:{pools:180,spray:420,parts:150},light:{pools:90,spray:145,parts:60},
   slowFrame:.029,slowLimit:32,pulseMs:110

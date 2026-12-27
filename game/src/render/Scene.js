@@ -1,12 +1,12 @@
 import { Feedback } from './Feedback.js';
 import { COOP } from '../config/coop.js';
 import { fitCanvas,mobileView,mobileHud } from './Mobile.js';
-import { Hud,tiers,daylight,timer } from './Hud.js';
+import { Hud,tiers,daylight,timer,ScorePulse,healthState } from './Hud.js';
 import { Effects } from './Effects.js';
 import { enemies } from '../config/enemies.js';
 import { guns } from '../config/weapons.js';
 import { catalog,isWall } from '../world/layout.js';
-import { clamp,dist,TAU } from '../core/math.js';
+import { dist,TAU } from '../core/math.js';
 import { SCREEN,GAME } from '../config/rules.js';
 
 export class Scene extends Hud {
@@ -14,6 +14,7 @@ export class Scene extends Hud {
     this.g=game;this.ui=ui;this.view=game.view;
     this.effects=new Effects(this,game);
     this.feedback=new Feedback(this);
+    this.scorePulse=new ScorePulse(game.score);
   }
   resize(frame=this.g){
     const canvas=this.c.canvas;
@@ -132,25 +133,6 @@ export class Scene extends Hud {
       this.oval(z.x,y,14,14,'#de2d20');this.text('!',z.x,y+8,22,'white');
     }
   }
-  showItem(item){
-    const gun=guns[item.gun],tier=tiers[gun.tier];
-    const x=clamp(this.g.p.x,this.view.x+194,this.view.x+this.view.w-194);
-    const y=this.g.p.y-this.view.y<222?this.g.p.y+78:this.g.p.y-213;
-    const ready=dist(item,this.g.p)<GAME.exchange;
-    this.c.save();this.c.translate(x,y);
-    this.rect(-180,4,368,141,13,'#171914');
-    this.rect(-184,0,368,141,13,'#fffef9');
-    this.rect(-171,12,65,57,10,tier[1],'#171914',2);
-    this.sprite(gun.icon,-139,40,65);
-    this.text(gun.name,-93,31,20,'#141713','left');
-    this.text(tier[0]+'   ·   '+item.ammo+' / '+gun.cap,-93,56,16,tier[2],'left');
-    this.text(gun.perk,-170,87,16,'#222721','left');
-    this.text('Урон '+gun.power+(gun.pellets?' × '+gun.pellets:'')+'   ·   '+(1/gun.delay).toFixed(1).replace('.',',')+' выстр./с',-170,123,15,'#545a50','left');
-    const label=ready?(this.mobile?'Оружие':this.g.p.gun?'E   Обменять':'E   Поднять'):'Подойди';
-    this.rect(43,98,130,34,8,ready?'#ccf846':'#efefe7','#1b201c',2);
-    this.text(label,108,121,16);
-    this.c.restore();
-  }
   drawEffects(){
     for(const ball of this.g.acid){
       this.oval(ball.x,ball.y,11,11,'#385e1e');this.oval(ball.x,ball.y,8,8,'#a8ff2b');this.oval(ball.x-3,ball.y-3,3,3,'white');
@@ -234,6 +216,7 @@ export class Scene extends Hud {
       this.c.restore();
     }
     this.c.globalAlpha=1;
+    if(local&&this.danger)return;
     if(this.g.players.length>1||this.ui.session?.remote){
       const name=p.name||'И'+p.id;
       const w=Math.min(215,Math.max(42,18+name.length*15));
@@ -243,6 +226,9 @@ export class Scene extends Hud {
   }
   draw(frame=this.g){
     this.g=frame;this.resize(frame);
+    this.scorePulse.update(frame.score,frame.clock);
+    this.healthLevel=healthState(frame.p.hp);
+    this.danger=this.healthLevel==='low'||this.healthLevel==='critical';
     const c=this.c,top=this.mobile?0:SCREEN.top;
     c.save();
     if(this.mobile)c.scale(c.canvas.width/this.view.w,c.canvas.height/this.view.h);
@@ -269,12 +255,11 @@ export class Scene extends Hud {
     this.drawEffects();
     for(const p of this.g.players)if(p.hp&&this.inView(p.x,p.y))this.feedback.muzzle(p);
     this.effects.drawRewards();
+    if(this.danger)this.healthAlert();
     if(this.ui.controls?.hideCursor&&this.feedback.target){
       const {x,y}=this.feedback.target;
       this.feedback.marker(x,y);
     }
-    const item=this.g.nearItem;
-    if(item&&!this.ui.mouse.down&&!this.g.foes.some(z=>z.windup&&dist(this.g.p,z)<200))this.showItem(item);
     this.c.restore();
     if(this.g.p.hurt>.43&&this.g.p.hurt<=GAME.immunity){this.c.fillStyle=this.g.p.shieldHit?'#3294ff32':'#ff372628';this.c.fillRect(0,0,this.view.w,this.mobile?this.view.h:SCREEN.height)}
     c.restore();

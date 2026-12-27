@@ -85,6 +85,63 @@ module.exports=async function feedback(browser,base,file){
     });
     console.log('FEEL wave 10 '+JSON.stringify(stress));
     assert(stress.boss&&stress.foes>50&&stress.maxSpray<=420);
-    await shot('boss');assert.deepEqual(errors,[]);
+    await shot('boss');await checkInterface(p,shot);assert.deepEqual(errors,[]);
   }finally{await ctx.close()}
 };
+
+async function checkInterface(page,shot){
+  await page.evaluate(()=>{
+    const a=window.fixture;
+    a.start('',1);
+    const g=a.session.match,p=g.p;
+    g.foes=[];g.packs=[];g.waveNotice=0;
+    p.gun=0;p.ammo=0;
+    window.paintHud=(hp,distance,gun=1)=>{
+      p.hp=hp;
+      g.loot=distance?[{x:p.x+distance,y:p.y,gun,ammo:gun===1?120:32}]:[];
+      g.clock+=.1;
+      a.scene.draw(a.session.frame());
+      a.controls.pickup.update(a.scene);
+    };
+  });
+  const button=page.locator('#takeGun');
+  for(const [width,height,name] of [[568,320,'small'],[844,390,'critical'],[320,568,'narrow'],[393,748,'pickup']]){
+    await page.setViewportSize({width,height});
+    await page.waitForTimeout(140);
+    await page.evaluate(()=>{
+      const g=window.fixture.session.match;
+      g.clock+=2;g.score=1200;
+      window.paintHud(100,85);
+    });
+    assert(await button.isDisabled());
+    assert.equal(await button.textContent(),'Подойди ближе');
+    await page.evaluate(hp=>{
+      window.fixture.session.match.score+=25;
+      window.paintHud(hp,31);
+    },width>height?12:26);
+    await shot(name);
+    assert.equal(await button.textContent(),'Взять');
+    assert(await button.isEnabled());
+    assert(await button.evaluate(b=>{
+      const r=b.getBoundingClientRect();
+      return r.height>=44&&[.1,.5,.9].every(x=>[.1,.5,.9].every(y=>
+        document.elementFromPoint(r.left+x*r.width,r.top+y*r.height)===b));
+    }),name+' pickup target obstructed');
+  }
+  await button.tap();
+  const result=await page.evaluate(()=>{
+    const a=window.fixture,i=a.readInput();
+    a.session.advance(1/60,()=>i,()=>{});
+    const p=a.session.match.p;
+    a.scene.draw(a.session.frame());a.controls.pickup.update(a.scene);
+    return [i.swap,!!i.trigger,p.gun,p.ammo,document.querySelector('#pickupCard').hidden,!!a.readInput().swap];
+  });
+  assert.deepEqual(result,[true,false,1,120,true,false]);
+  await page.evaluate(()=>window.paintHud(80,20,2));
+  assert.equal(await button.textContent(),'Сменить');
+  await page.tap('#touchSwap');
+  assert(await page.evaluate(()=>window.fixture.readInput().swap));
+  await page.evaluate(()=>window.fixture.stop());
+  assert(await button.isHidden());
+  console.log('FEEL HUD 4 sizes, distance gate, one swap without firing, alternate control, pause');
+}

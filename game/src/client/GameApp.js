@@ -165,6 +165,7 @@ export class GameApp {
       }
       if(g.over)this.stop(true);
       this.scene.draw(g);
+      this.controls.pickup.update(this.scene);
     }
     requestAnimationFrame(t=>this.frame(t));
   }
