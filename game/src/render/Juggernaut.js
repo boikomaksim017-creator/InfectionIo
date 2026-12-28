@@ -18,7 +18,7 @@ export function axe(c,s){
   for(const x of [37,43])box(x,-6,4,12,1,s.rim,ink,1.5);
 }
 
-function helm(c,s,back,ice){
+export function helm(c,s,back,ice){
   const {box,poly,line,oval}=brush(c,2.8);
   poly([-22,-32,-22,-48,-14,-60,2,-64,17,-60,24,-47,23,-31,14,-20,-12,-20],s.steel);
   poly([-19,-49,-13,-58,3,-61,16,-58,19,-53,2,-57],white,null);
@@ -94,13 +94,13 @@ export function heavyFighter(c,s,x,y,flip,step,pose){
   }else grip();
   c.restore();
 }
-export function heavyPortrait(canvas,s,angle,step,time){
+export function heavyPortrait(canvas,s,angle,step){
   const c=canvas.getContext('2d'),flip=Math.cos(angle)<0,k=Math.min(canvas.width,canvas.height)/164;
   c.clearRect(0,0,canvas.width,canvas.height);
   c.save();c.translate(canvas.width/2,canvas.height/2);c.scale(k,k);
   const x=-25*Math.cos(angle),y=11-18*Math.sin(angle);
   brush(c).oval(x,y+34,34,7,'#16213238',null);
-  heavyFighter(c,s,x,y,flip,step,{angle:angle*.999});
+  heavyFighter(c,s,x,y,flip,step,{angle});
   c.restore();
 }
 export function axeStatus(p){

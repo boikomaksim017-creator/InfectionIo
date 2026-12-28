@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { healthState } from '../src/render/Hud.js';
 import { Match } from '../src/simulation/Match.js';
 import { Layout } from '../src/world/layout.js';
 import { startKit } from '../src/config/classes.js';
@@ -37,6 +38,8 @@ test('Juggernaut kit survives pickups, healing and respawn without leaking to or
   g.loot=[{x,y,gun:3,ammo:90}];g.combat.exchange();
   assert.equal(g.loot.length,1);assert.equal(g.combat.near(),undefined);
   assert.equal(p.gun,27);assert(!guns[27]&&!rareDrops.includes(27));
+  assert.equal(healthState(45,p),'low');
+  assert.equal(healthState(45),'warn');
   p.hp=145;g.supplies=[{x,y,kind:'ammo',cool:0},{x,y,kind:'med',cool:0}];
   g.drops.pickup(p);
   assert.equal(p.hp,150);assert.equal(g.supplies[0].cool,0);

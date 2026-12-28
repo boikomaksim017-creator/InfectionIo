@@ -7,7 +7,7 @@ import { fitCanvas,mobileView,mobileHud } from './Mobile.js';
 import { Hud,tiers,daylight,timer,ScorePulse,healthState } from './Hud.js';
 import { Effects } from './Effects.js';
 import { enemies } from '../config/enemies.js';
-import { juggernaut,maxHealth } from '../config/classes.js';
+import { juggernaut } from '../config/classes.js';
 import { arsenal } from '../config/weapons.js';
 import { catalog,isWall } from '../world/layout.js';
 import { dist,TAU } from '../core/math.js';
@@ -278,7 +278,7 @@ export class Scene extends Hud {
   draw(frame=this.g){
     this.g=frame;this.resize(frame);
     this.scorePulse.update(frame.score,frame.clock);
-    this.healthLevel=healthState(frame.p.hp,maxHealth(frame.p));
+    this.healthLevel=healthState(frame.p.hp,frame.p);
     this.danger=this.healthLevel==='low'||this.healthLevel==='critical';
     const c=this.c,top=this.mobile?0:SCREEN.top;
     c.save();

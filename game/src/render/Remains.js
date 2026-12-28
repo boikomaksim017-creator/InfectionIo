@@ -2,7 +2,8 @@ import { inks } from '../config/feedback.js';
 import { enemies } from '../config/enemies.js';
 import { face } from './Face.js';
 import { infectedLook } from './Survivor.js';
-import { outfit,palette } from '../config/skins.js';
+import { helm } from './Juggernaut.js';
+import { heavySkin,outfit,palette } from '../config/skins.js';
 import { arsenal } from '../config/weapons.js';
 import { clamp } from '../core/math.js';
 import { project,sole } from './iso/Projection.js';
@@ -23,6 +24,7 @@ function stump(c,x,y,dye){
 }
 function segment(c,b,p,t,dye,cloth){
   const {i,loose,u,side}=p,{variant:v,kind,mask,human,skin}=b;
+  const heavy=human&&heavySkin(skin);
   const char=kind==='fire'&&t>.18,shock=kind==='tesla'&&t<.36;
   const coat=char?'#503531':shock?'#c3fcff':cloth;
   const outline=shock?'#12428b':dark;
@@ -34,7 +36,9 @@ function segment(c,b,p,t,dye,cloth){
     if(char)oval(c,0,0,16,15,'#52332c',outline,2.4);
     else {
       c.save();c.scale(.93,.93);
-      face(c,human?outfit(skin):infectedLook(b.tone),1,false,'dead',human?'':b.tone);
+      if(heavy){
+        c.translate(0,39);helm(c,heavy,false,heavy.id===1002);
+      }else face(c,human?outfit(skin):infectedLook(b.tone),1,false,'dead',human?'':b.tone);
       c.restore();
     }
     if(shock||kind==='acid'){
@@ -47,7 +51,8 @@ function segment(c,b,p,t,dye,cloth){
     return;
   }
   if(i===0){
-    line(c,0,-13,0,9,23,outline);line(c,0,-13,0,9,18,coat);
+    line(c,0,-13,0,9,heavy?38:23,outline);line(c,0,-13,0,9,heavy?32:18,heavy?heavy.steel:coat);
+    if(heavy)line(c,-14,-8,14,-8,6,heavy.accent);
     if(human)line(c,-5,4,5,4,4,dark);
     if(shock){
       line(c,0,-12,0,7,3,ivory);
@@ -83,7 +88,7 @@ function segment(c,b,p,t,dye,cloth){
   c.rotate(a+(i%2?.2:-.2)*Math.sin(15*t+i)*(1-u));
   const len=leg?12:10;
   const ex=side*(leg?-5:6),ey=len*1.92;
-  for(const [w,col] of [[11,outline],[7,leg&&human?palette[outfit(skin).trousers]:coat]]){
+  for(const [w,col] of [[heavy?18:11,outline],[heavy?13:7,heavy?heavy.shade:leg&&human?palette[outfit(skin).trousers]:coat]]){
     line(c,0,0,0,len,w,col);line(c,0,len,ex,ey,w,col);
   }
   if(leg)line(c,ex-2,ey,ex+5,ey,5,outline);

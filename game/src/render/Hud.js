@@ -34,8 +34,8 @@ export function standings(players){
   return [...players].sort((a,b)=>b.points-a.points||b.kills-a.kills||a.serial-b.serial);
 }
 
-export function healthState(hp,cap=GAME.health){
-  const ratio=hp/cap;
+export function healthState(hp,player){
+  const ratio=hp/maxHealth(player);
   if(hp<=0)return 'dead';
   return ratio<=FEEL.criticalHealth?'critical':ratio<=FEEL.lowHealth?'low':ratio<=FEEL.warnHealth?'warn':'ok';
 }
