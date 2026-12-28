@@ -73,7 +73,7 @@ export function wildPatch(arena,i,j,posts,reject){
   const add=(u,v,stone,index)=>{
     const a=localNature([-500000-seed*64-index,Math.round(u),Math.round(v),+stone,0,0]);
     if(list.some(q=>Math.hypot(q.x-u,q.y-v)<145)||posts.some(p=>Math.abs(p.x-u)<545&&Math.abs(p.y-v)<438)||
-      reject(a)||Math.hypot(u-cx,v-cy)<335)return;
+      reject(a)||Math.hypot(u-cx,v-cy)<335||Math.hypot(u-cx,v-cy-LAND.clearing)<510)return;
     list.push(a);
   };
   if(cx>=x&&cx<x+k&&cy>=y&&cy<y+k){

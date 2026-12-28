@@ -38,7 +38,7 @@ export const USE=Object.freeze({
   food:'Сытость +42',water:'Вода +46',rounds:'Боезапас оружия',bandage:'Здоровье +28',
   meds:'−35% инфекции, пауза 150 с',serum:'Полное излечение'
 });
-export const GUIDES=Object.freeze({nearest:'Ближайшие припасы',fort:'Военная база',clinic:'Медпункт',mill:'Лесопилка',pit:'Карьер',home:'Дом',lost:'Потерянный рюкзак'});
+export const GUIDES=Object.freeze({nearest:'Ближайшие припасы',camp:'Поляна для базы',fort:'Военная база',clinic:'Медпункт',mill:'Лесопилка',pit:'Карьер',home:'Дом',lost:'Потерянный рюкзак'});
 export function taskAllowed(s){
   if(typeof s!=='string'||s.length>32)return false;
   if(['take','service','fix','empty','salvage','toggle','harvest','passage'].includes(s))return true;
@@ -57,12 +57,12 @@ export function affordable(bag,cost){return Object.entries(cost).every(([k,n])=>
 export const LAND=Object.freeze({
   patch:1400,recheck:12,hitDelay:.42,hitCount:3,wood:4,stone:3,regen:540,noise:530,
   siteStep:3,activate:2550,retire:3250,alert:1900,avoid:1050,reset:1500,defenders:190,
-  footprint:660,perimeter:480,access:100,radar:3300
+  footprint:660,clearing:840,access:100,radar:3300
 });
 export const DESTINATIONS=Object.freeze({
   fort:{color:'#b74134',hint:'Оружие, патроны и электроника · особо опасно',count:24,items:['rounds','powder','chip','rounds','wire']},
   clinic:{color:'#278575',hint:'Лекарства, травы и бинты · опасно',count:9,items:['meds','bandage','herb','cloth','water']},
-  mill:{color:'#ad642b',hint:'Брёвна и инструменты · небольшая группа',count:5,items:['wood','wood','wood','scrap','food']},
+  mill:{color:'#ad642b',hint:'Дерево и металл · небольшая группа',count:5,items:['wood','wood','wood','scrap','food']},
   pit:{color:'#5d7087',hint:'Камень, металл и порох · опасно',count:8,items:['stone','stone','scrap','scrap','powder']}
 });
 

@@ -59,12 +59,11 @@ test('existing map spruce can be chopped by a peer and the other client loses it
 test('flush wall, doorway, right angle, passage safety, rotation and restoration',()=>{
   const {p,w,g,act}=setup(),a=g.arena;
   const u=a.start.x,v=a.start.y;
-  let origin;
-  for(let i=-12;i<=12&&!origin;i++)for(let j=-12;j<=12;j++){
-    const x=u+i*84,y=v+j*84;
-    if(!a.solid(x,y,340)&&!w.nodes.some(o=>dist(o,{x,y})<420)&&dist(a.start,{x,y})>450){origin={x,y};break}
-  }
-  assert(origin);
+  act('track.camp');
+  const origin=w.view(p).to;
+  assert(origin&&origin.x===u&&origin.y===v+LAND.clearing);
+  assert(!a.solid(origin.x,origin.y,340));
+  assert(!w.nodes.some(o=>dist(o,origin)<420));
   const {x,y}=origin;p.bag={wood:32,stone:10};
   p.x=x-84;p.y=y+128;act('build.timber.0',-Math.PI/2,128);
   p.x=x+84;act('build.hatch.0',-Math.PI/2,128);

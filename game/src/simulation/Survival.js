@@ -39,6 +39,7 @@ export class Survival {
       for(let i=0;i<36;i++){
         const a=random()*TAU,r=min+random()*(max-min);
         const q={x:Math.round(x+Math.cos(a)*r),y:Math.round(y+Math.sin(a)*r),kind,ready:0};
+        if(dist(q,{x:arena.start.x,y:arena.start.y+LAND.clearing})<450)continue;
         if(q.x<100||q.y<100||q.x>arena.width-100||q.y>arena.height-100||arena.solid(q.x,q.y,LIFE.clearance)||
           nearest(this.nodes,q,175)||nearest(this.g.loot,q,100))continue;
         this.nodes.push(q);break;
@@ -222,6 +223,7 @@ export class Survival {
     for(const q of this.nodes)if(!q.ready&&near(q))nodes.push({x:q.x,y:q.y,kind:q.kind});
     if(!route||route.tick+LIFE.tracePeriod<=g.tick){
       const dest=p.guide==='home'?this.base.all.find(b=>b.id===p.home)||g.arena.start:
+        p.guide==='camp'?{x:g.arena.start.x,y:g.arena.start.y+LAND.clearing}:
         p.guide==='lost'?this.bags.find(b=>b.id===p.lost):
         Object.hasOwn(DESTINATIONS,p.guide)?nearest(this.expeditions.places,p,Infinity,a=>a.kind===p.guide):
         nearest(p.guide==='wood'||p.guide==='stone'?[...this.expeditions.live,...this.nodes]:this.nodes,
