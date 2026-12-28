@@ -84,7 +84,12 @@ module.exports=async function checkSocket(browser,url){
     for(const page of pages)await page.waitForSelector('#coop',{state:'hidden'});
     await a.keyboard.down('KeyW');
     await b.mouse.move(820,364);await b.mouse.down();
+    // Keep the second shooter moving through recovery on the live seventh wave.
+    // Leaving both avatars idle can end the private match while the socket reconnects.
+    await b.keyboard.down('KeyD');
     await a.waitForTimeout(3600);
+    await b.keyboard.up('KeyD');
+    await b.keyboard.down('KeyS');
     await a.keyboard.up('KeyW');await b.mouse.up();
     console.log('LIVE Chrome frames='+frames+' RAM='+memory+' incremental='+changes);
     assert(frames.every(n=>n>=10));
@@ -94,6 +99,7 @@ module.exports=async function checkSocket(browser,url){
     for(let i=0;i<100&&reconnectedFrames<5;i++)await a.waitForTimeout(100);
     console.log('LIVE Chrome wave 7 reconnect ms='+ (Date.now()-start)+' HTTP replies='+httpReplies+
       ' new WS frames='+reconnectedFrames+' same roster='+restored);
+    await b.keyboard.up('KeyS');
     assert(httpReplies>0&&restored&&reconnectedFrames>=5&&ticks[0]>before);
     const shared=[...reports[0]].filter(shot=>reports[1].has(shot)).length;
     console.log('FEEL live matching shot events across clients='+shared);
@@ -116,7 +122,9 @@ module.exports=async function checkSocket(browser,url){
     // A real player returns to the menu before closing the tab. Allow both keepalives to complete.
     for(const [i,page] of pages.entries()){
       page.once('dialog',d=>d.accept());
-      if(await page.isVisible('#mainMenu'))await page.click('#mainMenu');
+      // In a private game the same action moves to #launch if the team dies
+      // between Escape and the click. Resolve it by its visible name each time.
+      if(!departed.has(i))await page.getByRole('button',{name:'В меню',exact:true}).click();
       for(let n=0;n<65&&!departed.has(i);n++)await page.waitForTimeout(100);
       assert(departed.has(i),'exit did not acknowledge a rendered frame');
     }
