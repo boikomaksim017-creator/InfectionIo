@@ -268,6 +268,7 @@ export class Scene extends Hud {
     }
     this.c.globalAlpha=1;
     if(local&&this.danger)return;
+    if(!local&&this.crowd)return;
     if(this.g.players.length>1||this.ui.session?.remote){
       const name=p.name||'И'+p.id;
       const w=Math.min(215,Math.max(42,18+name.length*15));
@@ -277,6 +278,7 @@ export class Scene extends Hud {
   }
   draw(frame=this.g){
     this.g=frame;this.resize(frame);
+    this.crowd=!!frame.roster&&frame.players.filter(p=>p.hp&&this.inView(p.x,p.y)).length>12;
     this.scorePulse.update(frame.score,frame.clock);
     this.healthLevel=healthState(frame.p.hp,frame.p);
     this.danger=this.healthLevel==='low'||this.healthLevel==='critical';
@@ -312,7 +314,8 @@ export class Scene extends Hud {
     }
     for(const z of this.g.foes)if(z.windup||z.flight)this.drawWarning(z);
     for(const z of this.g.foes)if(this.inView(z.x,z.y))this.drawEnemy(z);
-    for(const p of this.g.players)if(p.hp&&this.inView(p.x,p.y))this.drawPlayer(p);
+    for(const p of this.g.players)if(p.hp&&(!this.crowd||p!==this.g.p)&&this.inView(p.x,p.y))this.drawPlayer(p);
+    if(this.crowd&&this.g.p.hp)this.drawPlayer(this.g.p);
     this.drawEffects();
     for(const p of this.g.players)if(p.hp&&this.inView(p.x,p.y))this.feedback.muzzle(p);
     this.effects.drawRewards();

@@ -5,7 +5,6 @@ const {version}=require('../package.json');
 const {pathToFileURL}=require('node:url');
 async function run(){
   await require('./arena.cjs')();
-  await require('./region-load.cjs')();
   const file='dist/InfectionIo-'+version+'.html';
   const server=await require('./hosted.cjs')();
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

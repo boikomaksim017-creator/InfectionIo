@@ -8,6 +8,7 @@ module.exports=async function arena(){
   execFileSync('npm',['install','--prefix',target,'--ignore-scripts','--no-audit','--no-fund',
     'miniflare@4.20251011.0'],{stdio:'inherit'});
   const {Miniflare}=require(target+'/node_modules/miniflare');
+  await require('./region-load.cjs')();
   const {RemoteSession}=await import('../src/network/RemoteSession.js');
   const {FrameMonitor}=await import('../src/client/Performance.js');
   const mf=new Miniflare({modules:true,scriptPath:'dist/arena/index.js',compatibilityDate:'2025-10-01',

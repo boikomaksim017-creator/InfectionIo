@@ -148,9 +148,10 @@ export class City {
       s.sprite(guns[o.gun].icon,o.x,o.y+Math.sin(g.clock*4)*3,88);
     });
     for(const z of g.foes)add(z,a=>s.drawEnemy(a));
-    for(const p of g.players)if(p.hp)add(p,a=>s.drawPlayer(a));
+    for(const p of g.players)if(p.hp&&(!s.crowd||p!==g.p))add(p,a=>s.drawPlayer(a));
     items.sort((a,b)=>a.depth-b.depth);
     for(const item of items)at(item.o,item.draw);
+    if(s.crowd&&g.p.hp)at(g.p,a=>s.drawPlayer(a));
     const w=cam.w/cam.zoom,h=cam.h/cam.zoom;
     for(const [color,strength] of [['#f48b43',warm*.14],['#182d59',night*.34]]){
       if(!strength)continue;
