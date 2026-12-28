@@ -1,3 +1,5 @@
+import { planFinish } from './Finish.js';
+import { drawFinish } from './Remains.js';
 import { clamp,variation } from '../core/math.js';
 import { enemies } from '../config/enemies.js';
 
@@ -48,32 +50,62 @@ export class Effects {
   constructor(painter,game){
     this.painter=painter;
     this.art=new Map();
+    this.arena=game.arena;this.bodies=[];this.finishClock=0;
     this.width=game.arena.width;this.height=game.arena.height;
     this.pools=[];this.spray=[];this.popups=[];this.parts=[];
     this.clock=0;this.splatterRandom=variation(192711);
   }
   get limits(){return this.painter.ui?.prefs?.light?FEEL.light:FEEL.limit}
-  step(events,clock){
+  step(events,clock,elapsed){
+    // Interpolate the collapse even between sparse network snapshots.
+    this.finishClock+=Number.isFinite(elapsed)?clamp(elapsed,0,.1):Math.max(0,(clock||0)-this.clock);
     clock=Number.isFinite(clock)?Math.max(this.clock,clock):this.clock;
     this.clock=clock;this.tickImpacts();
-    this.parts=this.parts.filter(f=>(f.time=f.total-clock+f.born)>0);
+    this.bodies=this.bodies.filter(b=>this.finishClock-b.born<b.life);
+    for(const b of this.bodies){
+      for(const f of b.pieces){
+        if(f.landed||f.i&&!f.loose||this.finishClock-b.born<f.land)continue;
+        f.landed=true;
+        const x=b.x+f.dx,y=b.y+f.dy+24*b.scale;
+        const tone=b.kind==='acid'?'spitter':b.tone;
+        const angle=Math.atan2(f.dy,f.dx);
+        this.addPool(x,y,(f.i?9:30)*b.scale,angle,14,tone);
+        if(!f.i&&!b.light)this.drops(x,y,angle,tone,b.scale*.77,10,57,3.8,true);
+      }
+    }
+    this.parts=this.parts.filter(f=>f.casing?clock-f.born<f.total:this.finishClock-f.body.born<.98);
     for(const ev of events){
       if(ev.kind==='reward')this.award(ev,ev.value);
       if(ev.kind==='wound')this.wound(ev);
-      if(ev.kind!=='blood')continue;
-      this.bleed(ev);
-      if(!ev.lethal||!this.painter.inView(ev.x,ev.y,360))continue;
-      const scale=bloodScale(ev.type),rnd=this.splatterRandom;
-      for(let i=0;i<6;i++){
-        const angle=i*1.047+rnd()*.6,force=ev.explosive?355:ev.scatter?315:125;
-        this.parts.push({color:enemies[ev.type].color,part:i+1,x:ev.x,y:ev.y+24*scale,
-          vx:Math.cos(angle)*(ev.explosive?205:90)+ev.dx*force,
-          vy:Math.sin(angle)*(ev.explosive?164:67)+ev.dy*force,scale,
-          height:scale*(45+rnd()*40),angle,total:.92,time:.92,born:clock});
+      if(ev.kind==='blood')this.bleed(ev);
+      if(ev.kind==='blood'&&ev.lethal||ev.kind==='wound'&&ev.dead)this.finish(ev);
+    }
+    this.trimParts();
+  }
+  finish(ev,take){
+    if(!this.painter.inView(ev.x,ev.y,460))return;
+    const scale=ev.kind==='wound'?1.08:Math.min(1.86,bloodScale(ev.type));
+    const b=planFinish(ev,this.arena,scale,this.finishClock,this.limits===FEEL.light,take);
+    this.bodies.push(b);
+    for(const piece of b.pieces)this.parts.push({body:b,piece});
+    this.trimParts();
+    return b;
+  }
+  trimParts(){
+    const cap=this.limits.parts;
+    while(this.parts.length>cap){
+      const first=this.parts[0];
+      if(first.casing)this.parts.shift();
+      else{
+        this.parts.splice(0,6);
+        this.bodies=this.bodies.filter(b=>b!==first.body);
       }
     }
-    const cap=this.limits.parts;
-    if(this.parts.length>cap)this.parts.splice(0,this.parts.length-cap);
+    // Resting bodies no longer contribute to the airborne particle count.
+    while(this.bodies.length>Math.floor(cap/6))this.bodies.shift();
+  }
+  drawBodies(){
+    for(const b of this.bodies)drawFinish(this.painter,b,this.finishClock-b.born);
   }
   casing(ev){
     const gun=guns[ev.key];
@@ -82,7 +114,7 @@ export class Effects {
     this.parts.push({casing:true,shell:!!gun.pellets,x:ev.x+dx*15,y:ev.y+23+dy*15,
       vx:-dy*side*135-dx*76,vy:dx*side*85-dy*80,height:32+this.splatterRandom()*19,
       angle:this.clock*13,time:.71,total:.71,born:this.clock});
-    if(this.parts.length>this.limits.parts)this.parts.shift();
+    this.trimParts();
     return true;
   }
   addPool(x,y,r,angle,ttl,tone='normal'){
@@ -215,7 +247,7 @@ export class Effects {
   drawParts(){
     const p=this.painter,c=p.c;
     for(const f of this.parts){
-      if(!p.inView(f.x,f.y,360))continue;
+      if(!f.casing||!p.inView(f.x,f.y,360))continue;
       const t=clamp((this.clock-f.born)/f.total,0,1);
       const d=(1-(1-t)**2)*.49;
       const x=f.x+f.vx*d,y=f.y+f.vy*d;
@@ -226,19 +258,8 @@ export class Effects {
       c.save();c.globalAlpha=Math.min(1,(1-t)*5);
       p.oval(x,y,8,2.7,'#16201635');
       c.translate(x,y-h);c.rotate(f.angle+12*d*(f.part%2?-1:1));
-      if(f.casing){
-        p.rect(-7,-3.5,14,7,2,f.shell?'#e83921':'#ffce42','#422710',1.8);
-        c.fillStyle='#ffed87';c.fillRect(-6,-3,3,6);
-      }else{
-        c.scale(f.scale,f.scale);
-        if(f.part===1){
-          p.oval(0,0,11,11,'#141810');p.oval(0,0,8,8,f.color);
-          p.oval(3,-2,2,2,'black');p.oval(7,-2,1.5,2,'black');
-        }else{
-          c.strokeStyle='#121412';c.lineWidth=4;c.lineCap='round';c.beginPath();
-          c.moveTo(-10,0);c.lineTo(1,-2);c.lineTo(11,2);c.stroke();
-        }
-      }
+      p.rect(-7,-3.5,14,7,2,f.shell?'#e83921':'#ffce42','#422710',1.8);
+      c.fillStyle='#ffed87';c.fillRect(-6,-3,3,6);
       c.restore();
     }
   }

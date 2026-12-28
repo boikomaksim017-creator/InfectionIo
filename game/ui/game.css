@@ -359,3 +359,46 @@ body.cityPack{background:#f6f5e9;display:block;height:auto;overflow:auto;touch-a
  #routes header{padding:7px 0 10px}
  #routes h2{font-size:21px}
 }
+
+#filmLink,.reel a{color:#304f3c;text-underline-offset:3px}
+body.reel{display:block;height:auto;min-height:100dvh;background:#f6f5e9;color:#19221e;padding:clamp(12px,3vw,42px)}
+#studio{margin:auto;max-width:1230px}
+.reel header{display:flex;justify-content:space-between;font:900 14px Arial;letter-spacing:.04em}
+.reel h1{font:italic 1000 clamp(32px,6.1vw,84px)/1 Arial;letter-spacing:-.06em;text-transform:uppercase;margin:.36em 0}
+.reel .deck{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(355px,1fr);gap:24px;align-items:start}
+.reel .monitor,.reel .picker{border:3px solid;background:#fffef6;border-radius:20px;box-shadow:5px 5px #19221e;overflow:hidden}
+.reel .shot{position:relative;border-bottom:3px solid}
+.reel .shot strong,.reel .shot small{position:absolute;top:14px;left:14px;background:#d1ff44;
+ font:italic 1000 clamp(14px,2.1vw,26px)/1.08 Arial;letter-spacing:-.025em;padding:.35em .62em;text-transform:uppercase;border:2px solid #19221e;border-radius:9px}
+.reel .shot small{left:auto;right:14px;background:#19221e;color:#fffef6;font:900 14px Arial;letter-spacing:.06em}
+.reel canvas{cursor:pointer}
+.reel button,.reel select{border:2px solid #19221e;border-radius:10px;font:900 15px Arial;color:#19221e;box-shadow:1px 2px #19221e;background:white;padding:8px 11px}
+.reel button:hover,.reel button[aria-pressed=true],.reel #pauseFilm{background:#d1ff44}
+.reel .transport,.reel .takes{display:flex;align-items:center;gap:12px;padding:14px 18px}
+.reel .takes{border-top:2px solid #d5dacd}
+.reel .takes select{margin-left:auto}
+.reel .takes button,.reel .transport button{width:42px;height:40px;padding:0;font:900 20px Arial}
+.reel output{font:900 15px monospace;white-space:nowrap}
+.reel #seek{flex:1;min-width:0;width:40%;accent-color:#17221e;cursor:pointer}
+.reel .picker{padding:16px}
+.reel .picker label{margin-right:12px}
+.reel #subject{min-width:60%;background:#ffcf54}
+.reel #choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:15px}
+.reel #choices button{display:flex;align-items:center;gap:4px;padding:2px 6px;font-size:14px;text-align:left}
+.reel #choices canvas{width:37%;max-width:61px}
+@media(max-width:890px){
+ .reel .deck{grid-template-columns:1fr;gap:18px}
+ .reel #choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .reel .takes,.reel .transport{gap:7px;padding:10px}
+ .reel .takes span{font-size:13px}
+ .reel .takes button{width:34px;height:34px}
+ .reel .takes select{padding:6px}
+}
+@media(max-width:600px){
+ .reel #choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .reel #choices button{font-size:12px;padding:2px 4px;min-height:40px}
+ .reel .picker{padding:10px}
+ .reel .shot small{font-size:11px}
+ .reel .takes{gap:4px}
+ .reel .monitor{position:sticky;top:4px;z-index:2}
+}

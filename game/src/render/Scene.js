@@ -267,7 +267,7 @@ export class Scene extends Hud {
   classic(){
     this.street();
     this.lightCity();
-    this.effects.drawParts();this.effects.drawSpray();
+    this.effects.drawBodies();this.effects.drawParts();this.effects.drawSpray();
     for(const a of this.g.drums)if(a.live&&this.inView(a.x,a.y))this.sprite(36,a.x,a.y,a.fuse?96:78);
     for(const a of this.g.supplies)if(a.cool<=0&&this.inView(a.x,a.y))this.sprite(catalog[a.kind].icon,a.x,a.y,catalog[a.kind].size);
     this.drawCargo();

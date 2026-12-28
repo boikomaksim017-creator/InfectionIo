@@ -113,6 +113,7 @@ export class City {
     const {c,cam,g}=s,{night,warm}=daylight(g.clock);
     c.save();c.translate(cam.x,cam.y);c.scale(cam.zoom,cam.zoom);c.translate(-cam.x,-cam.y);
     this.floor(s);
+    s.effects.drawBodies();
     c.save();this.plane(s);s.effects.drawParts();s.effects.drawSpray();c.restore();
     // Upright sprites use their original world anchor. Never mutate a network frame.
     const at=(p,draw)=>{

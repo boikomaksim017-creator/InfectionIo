@@ -165,6 +165,7 @@ async function run(){
     await require('./mobile.cjs')(browser,base);
     await require('./display.cjs')(browser,base);
     await require('./feedback.cjs')(browser,base,file);
+    await require('./finishes.cjs')(browser,base,file);
     if(process.env.GITHUB_EVENT_NAME==='push'&&
         JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')).head_commit?.message?.includes('[check-live]')){
       await require('./places.cjs')(browser,'https://infection-io-coop.alikemeerkat256.chatgpt.site');
@@ -172,6 +173,7 @@ async function run(){
       await require('./iso.cjs')(browser,'https://infection-io-coop.alikemeerkat256.chatgpt.site');
       await require('./mobile.cjs')(browser,'https://infection-io-coop.alikemeerkat256.chatgpt.site');
       await require('./display.cjs')(browser,'https://infection-io-coop.alikemeerkat256.chatgpt.site');
+      await require('./finishes.cjs')(browser,'https://infection-io-coop.alikemeerkat256.chatgpt.site');
       await require('./socket.cjs')(browser,'https://infection-io-coop.alikemeerkat256.chatgpt.site');
     }
     assert.deepEqual(errors,[]);

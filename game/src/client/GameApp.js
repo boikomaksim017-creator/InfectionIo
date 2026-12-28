@@ -1,5 +1,6 @@
 import { place,places } from '../config/places.js';
 import { browse } from './Routes.js';
+import { finaleDuration } from '../config/finishes.js';
 import { Wardrobe } from './Wardrobe.js';
 import { worldControls } from '../render/iso/Projection.js';
 import { FrameMonitor } from './Performance.js';
@@ -20,7 +21,7 @@ export class GameApp {
   constructor(canvas,sheet,createSession=(...args)=>new LocalSession(...args)){
     this.createSession=createSession;
     this.canvas=canvas;
-    this.mode='menu';this.best=0;this.last=null;
+    this.finale=null;this.mode='menu';this.best=0;this.last=null;
     this.keys=new Set();this.mouse={x:930,y:420,down:false};
     this.store=new MapStore();
     this.audio=new Sound();
@@ -95,6 +96,7 @@ export class GameApp {
     this.resume();
   }
   menu(id){
+    this.finale=null;
     this.suspendMonitor();
     this.session?.close?.();
     $('#openSkins').hidden=false;
@@ -115,6 +117,7 @@ export class GameApp {
     $('#editor').hidden=true;this.resume();
   }
   resume(){
+    this.finale=null;
     this.audio.audioStart();this.mode='play';this.last=null;
     $('#touchSettings').open=false;
     this.controls.show();
@@ -177,10 +180,27 @@ export class GameApp {
     this.tap=this.swap=this.swap2=false;
     return input;
   }
+  // Finish the final impact after the room has closed. Only advance the
+  // presentation. The match, acknowledgements and reported score stay frozen.
+  finishFrame(dt){
+    const roll=this.finale,scene=this.scene;
+    roll.age+=Math.max(0,dt);
+    const age=roll.age,g=roll.frame;
+    scene.effects.step([],roll.start+age);
+    scene.feedback.clock=scene.effects.clock;
+    const players=g.players.map(p=>({...p,hurt:p.hurt-age}));
+    const fx=g.fx.map(f=>({...f,time:f.time-age})).filter(f=>f.time>0);
+    scene.draw({...g,clock:g.clock+age,flash:g.flash-age,players,fx,p:players.find(p=>p.id===g.p.id)||g.p});
+    if(age>=finaleDuration)this.revealScore();
+  }
+  revealScore(){
+    this.finale=null;$('section').hidden=false;
+  }
   frame(now){
     const dt=(now-(this.last??now))/1000;
     this.last=now;
-    if(this.mode==='play'||this.mode==='pause'&&this.session.remote){
+    if(this.finale)this.finishFrame(dt);
+    else if(this.mode==='play'||this.mode==='pause'&&this.session.remote){
       if(this.session.error){
         const reason=this.session.error+(this.session.reportId?' · Матч № '+this.session.reportId:'');
         this.menu($('#mapSelect').value);
@@ -189,7 +209,7 @@ export class GameApp {
       }
       this.prefs.sample(dt);
       this.session.advance(dt,()=>this.readInput(),(events,clock)=>{
-        this.scene.effects.step(events,clock);
+        this.scene.effects.step(events,clock,this.session.remote?dt:undefined);
         this.scene.feedback.step(events,this.session.frame(),this.session.motion?.shot);
       });
       const g=this.session.frame();
@@ -197,7 +217,15 @@ export class GameApp {
         this.best=g.score;
         try{localStorage.setItem(this.recordKey,String(this.best))}catch{}
       }
-      if(g.over)this.stop(true);
+      if(g.over){
+        const fx=this.scene.effects;
+        const show=this.mode==='play'&&fx.bodies.some(b=>b.human&&fx.finishClock-b.born<.2);
+        this.stop(true);
+        if(show){
+          this.finale={frame:g,start:fx.clock,age:0};
+          $('section').hidden=true;
+        }
+      }
       const begin=performance.now();
       this.scene.draw(g);
       const metrics=this.session.metrics;
@@ -239,7 +267,9 @@ export class GameApp {
       if(e.persisted&&this.session?.remote&&this.session.closed)this.menu($('#mapSelect').value);
     };
     window.onpagehide=()=>{this.suspendMonitor();this.lobby.pending?.close();this.session?.close?.()};
+    this.canvas.addEventListener?.('pointerdown',()=>{if(this.finale)this.revealScore()});
     window.onkeydown=e=>{
+      if(this.finale&&e.code!=='KeyR'){this.revealScore();e.preventDefault();return}
       if($('#closet').open||$('#routes').open)return;
       if(this.mode==='editor')return this.editor.key(e);
       if(e.code==='F3'&&!e.repeat){

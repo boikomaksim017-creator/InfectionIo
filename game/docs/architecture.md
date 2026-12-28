@@ -16,6 +16,9 @@
 | src/world/lagoon.js | Генерация демонстрационной карты |
 | src/simulation | Match владеет Combat, Horde и Supplies |
 | src/client/Wardrobe.js | Гостевой выбор, вкладки локальной пары, вход и синхронизация профиля |
+| src/config/finishes.js | Параметры падений и разделения частей тела для трёх вариантов каждого удара |
+| src/render/Finish.js и Remains.js | Расчёт поз, столкновения с укрытиями и отрисовка |
+| src/client/Replay.js | Автономный просмотр анимаций через ?finishers |
 | src/render/Survivor.js | Оригинальные иллюстрации костюмов на Canvas, позы движения и портреты |
 | server/Profile.js | Доступ к профилю посетителя на ChatGPT Sites |
 | src/client/Lobby.js | Создание и поиск комнат, отмена ожидания |
