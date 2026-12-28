@@ -21,6 +21,7 @@ test('menu → brush → test match → pause → editor → stock city → rest
   }
   const get=id=>elements.get('#'+id);
   get('startWave').options=Array.from({length:10},(_,i)=>({textContent:String(i+1)}));
+  get('badgeSkin').width=get('badgeSkin').height=100;
   get('plan').width=2100;get('plan').height=1260;
   Object.assign(globalThis,{
     document:{querySelector:q=>{assert(elements.has(q),q);return elements.get(q)},createElement:el,querySelectorAll:()=>[]},
