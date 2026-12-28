@@ -40,7 +40,7 @@ test('bullet headshots double damage at the right threshold for either team',()=
   }
   assert(!('head' in command(1,{head:true,friendly:false})));
 });
-test('all 14 weapons can hurt allies without awarding points and retain the correct lethal animation',()=>{
+test('all 27 weapons can hurt allies without awarding points and retain the correct lethal animation',()=>{
   for(const [i,gun] of guns.entries()){
     const {g,a,b}=setup(i,.01);
     b.hp=1;g.combat.fire(0,100);

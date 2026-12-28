@@ -1,3 +1,5 @@
+import { survivor,infected } from './Survivor.js';
+import { weaponIcon } from './Arsenal.js';
 import { sprite,variant } from './iso/Pack.js';
 import { vector,Textures } from './art.js';
 import { WORLD } from '../config/rules.js';
@@ -13,6 +15,14 @@ export class Painter {
   inView(x,y,r){return visible(this.view,x,y,r)}
   sprite(i,x,y,s,flip=false,angle=0,ctx=this.c){
     ctx.save();ctx.translate(x,y);ctx.rotate(angle);if(flip)ctx.scale(-1,1);
+    if(i===0||i===4){
+      ctx.scale(s/100,s/100);
+      if(i===0)survivor(ctx,0,-12,4,false,0,{angle:.3,weapon:0});else infected(ctx,'normal',0);
+      ctx.restore();return;
+    }
+    ctx.save();ctx.scale(s/100,s/100);
+    const custom=weaponIcon(ctx,i);ctx.restore();
+    if(custom){ctx.restore();return}
     if(typeof i==='string'){
       ctx.scale(s/100,s/100);vector(ctx,i);ctx.restore();return;
     }
@@ -121,7 +131,7 @@ export class Painter {
     else if(o.t==='start'||o.t==='nest'){
       const player=o.t==='start',color=player?'#1764db':'#cc392b';
       this.oval(0,0,62,62,color);this.oval(0,0,52,52,player?'#d7f0ff':'#fff1c1');
-      this.sprite(d.icon,player?19:0,-2,108);
+      this.sprite(d.icon,0,-2,108);
       if(!thumb){
         this.rect(-96,-124,192,62,16,color,'#fff',6);
         this.text(player?'СТАРТ':'ОРДА',0,-77,45,'white');

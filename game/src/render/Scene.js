@@ -97,6 +97,14 @@ export class Scene extends Hud {
       c.strokeStyle='#1574f4';c.lineWidth=10;c.stroke();
       c.strokeStyle='#bafcff';c.lineWidth=5;c.stroke();
     }else{
+      if(f.kind==='blade'||f.kind==='pulse'){
+        const pulse=f.kind==='pulse',k=pulse?1-t*.76:1;
+        c.beginPath();c.moveTo(f.x,f.y);
+        for(const q of f.points)c.lineTo(f.x+(q.x-f.x)*k,f.y+(q.y-f.y)*k);
+        c.fillStyle=pulse?'#08c4ff59':'#fffad968';c.fill();
+        c.strokeStyle=pulse?'#58eaff':'#fff6d8';c.lineWidth=7;c.stroke();
+        c.restore();return;
+      }
       const fire=f.kind==='fire';
       if(fire){
         c.beginPath();c.moveTo(f.x,f.y);
@@ -133,8 +141,8 @@ export class Scene extends Hud {
   }
   drawEnemy(z){
     const def=enemies[z.type],flip=this.cam?Math.cos(azimuth(z.heading))<0:z.target?z.x>z.target.x:Math.cos(z.heading)<0;
-    const sway=def.icon?Math.sin(z.step*1.65):0;
-    const icon=def.icon||4+Math.floor(z.step)%4;
+    const sway=Math.sin(z.step*1.65);
+    const icon=z.type+':'+Math.round(sway*3);
     const size=(def.size||92)*(z.windup?1+.045*Math.sin(this.g.clock*31):1);
     const bounce=z.windup?0:Math.abs(sway)*(z.type==='runner'?6:3);
     this.oval(z.x,z.y+size*.34,def.space*1.1,def.space*.28,'#17191424');
@@ -160,6 +168,28 @@ export class Scene extends Hud {
     }
     for(const g of this.g.grenades){
       const icon=guns[g.type].icon;
+      if(g.age!=null){
+        const gun=guns[g.type],mine=gun.arm,gas=gun.cloud,ready=g.age>=mine;
+        const r=mine?gun.trigger:gun.radius;
+        this.oval(g.x,g.y,r,r,gas?'#a1cb3460':'#ff62342e');
+        this.c.lineWidth=3;this.c.strokeStyle=gas?'#639720':mine&&!ready?'#ffc844':'#e14829';this.c.stroke();
+        if(gas){
+          for(let j=0;j<10;j++){
+            const phase=j*2.4+g.age*.55,d=29+j*9;
+            this.oval(g.x+d*Math.cos(phase),g.y+d*Math.sin(phase),35,35,'#c7ff4288');
+          }
+        }else{
+          this.sprite(icon,g.x,g.y,52);
+          this.oval(g.x,g.y-12,5,5,Math.sin(g.age*24)>0?'#fff':'#ff2a0a');
+        }
+        continue;
+      }
+      if(icon==='disc'){
+        this.c.save();this.c.translate(g.x,g.y);this.c.rotate(this.g.clock*24);
+        for(let i=0;i<8;i++){this.c.rotate(Math.PI/4);this.rect(-5,-19,10,16,2,'#d7f0ff')}
+        this.oval(0,0,13,13,'#738998');this.oval(0,0,7,7,'#ffb643');this.c.restore();continue;
+      }
+      if(['gas','mine','frag'].includes(icon)){this.sprite(icon,g.x,g.y,51,false,this.g.clock*8);continue}
       if(icon==='bow'||icon==='rocket'){
         const angle=Math.atan2(g.dy,g.dx);
         this.c.save();this.c.translate(g.x,g.y);this.c.rotate(angle);
@@ -198,8 +228,8 @@ export class Scene extends Hud {
         const start=Math.min(.92,Math.max(28/len,(1-life)*.42));
         c.save();c.lineCap='round';c.globalAlpha=Math.min(1,life*1.45);
         c.beginPath();c.moveTo(f.x+f.dx*start,f.y+f.dy*start);c.lineTo(f.x+f.dx,f.y+f.dy);
-        c.strokeStyle=f.sniper?'#9442dd':'#e47a12';c.lineWidth=f.sniper?8:4;c.stroke();
-        c.strokeStyle=f.sniper?'#fceaff':'#fff89c';c.lineWidth=f.sniper?3:2;c.stroke();c.restore();
+        c.strokeStyle=f.laser?'#d0004f':f.sniper?'#9442dd':'#e47a12';c.lineWidth=f.sniper?8:4;c.stroke();
+        c.strokeStyle=f.laser?'#fffbe9':f.sniper?'#fceaff':'#fff89c';c.lineWidth=f.sniper?3:2;c.stroke();c.restore();
       }
     }
     this.c.globalAlpha=1;
@@ -218,16 +248,13 @@ export class Scene extends Hud {
     this.c.globalAlpha=p.hurt>0?.55:1;
     const gun=guns[active],kick=this.feedback.kick(p),side=flip?-1:1;
     const dx=Math.cos(a),dy=Math.sin(a);
-    if(p.skin)survivor(this.c,p.skin,p.x-dx*kick*.24,p.y-dy*kick*.22,flip,p.walk?Math.sin(this.g.clock*17):0);
-    else this.sprite(p.walk?1:0,p.x+(flip?-22:22)-dx*kick*.24,p.y-5-dy*kick*.22+(p.walk?Math.sin(this.g.clock*21)*3:0),106,flip,-side*kick*.005);
-    this.c.save();this.c.lineWidth=3.5;this.c.strokeStyle='#151914';this.c.lineCap='round';
-    this.c.beginPath();this.c.moveTo(p.x,p.y-4);
-    this.c.lineTo(p.x+dx*6-dy*7-dx*kick*.55,p.y+6+dy*6);
-    this.c.lineTo(p.x+dx*(17-kick),p.y+dy*(17-kick)+2);this.c.stroke();this.c.restore();
-    const reach=(active?gun.spin?30:23:20)-kick;
-    this.sprite(gun.icon,p.x+Math.cos(a)*reach,p.y+Math.sin(a)*reach,
-      active?gun.spin||typeof gun.icon==='string'?91:74:49,flip,a+(flip?-Math.PI:0)-side*kick*.014);
+    const phase=gun.reload&&p.reload?Math.sin(Math.PI*p.reload/gun.reload):0;
+    survivor(this.c,p.skin,p.x-dx*kick*.24,p.y-dy*kick*.22,flip,p.walk?Math.sin(this.g.clock*17):0,{
+      angle:a,weapon:active,kick,hand:p.hand,rotor:p.rotor,load:phase,clock:this.g.clock,
+      action:p.hurt>0?'hurt':kick?'shoot':(this.g.clock+p.id)%3<.095?'blink':''
+    });
     if(gun.spin&&p.spin>0){
+      const reach=28-kick*.6;
       // Barrel tips turn around the muzzle as the motor comes up to speed.
       this.c.save();this.c.translate(p.x+Math.cos(a)*reach,p.y+Math.sin(a)*reach);
       this.c.rotate(a-side*kick*.014);
@@ -242,9 +269,9 @@ export class Scene extends Hud {
     if(this.g.players.length>1||this.ui.session?.remote){
       const name=p.name||'И'+p.id;
       const w=Math.min(215,Math.max(42,18+name.length*15));
-      this.rect(p.x-w/2,p.y-67,w,23,8,color,'#161c1a',2);
-      this.text(name,p.x,p.y-50,16);
-    }else this.text('▼',p.x,p.y-44,22,'#1579ff');
+      this.rect(p.x-w/2,p.y-80,w,23,8,color,'#161c1a',2);
+      this.text(name,p.x,p.y-63,16);
+    }else this.text('▼',p.x,p.y-54,22,'#1579ff');
   }
   draw(frame=this.g){
     this.g=frame;this.resize(frame);

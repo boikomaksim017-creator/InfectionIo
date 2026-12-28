@@ -108,10 +108,10 @@ export class Motion {
     this.cooldown=Math.max(0,this.cooldown-dt);
     const gun=guns[frame.activeGun];
     if(this.weapon!==frame.activeGun){this.weapon=frame.activeGun;this.cooldown=Math.max(0,p.wait||0)}
-    if(raw.trigger&&!this.cooldown&&(!gun.spin||p.spin>=.99)){
+    if(raw.trigger&&!p.reload&&!this.cooldown&&(!gun.spin||p.spin>=.99)){
       this.shot={key:frame.activeGun,angle:raw.angle,x:p.x,y:p.y,owner:p.serial,spin:p.spin};
       this.flash=.046;
-      this.cooldown=gun.delay;
+      this.cooldown=gun.mag&&p.load===gun.mag-1&&p.ammo>1?gun.reload:gun.delay;
     }
   }
 }

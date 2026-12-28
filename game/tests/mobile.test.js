@@ -41,6 +41,8 @@ test('optional aim respects cover, weapon range, explosion radius and the visibl
   assert.equal(assistedTarget(p,camera,targets,{range:400},[],null,Math.PI),null);
   assert.equal(aim({range:400},1),front);
   assert.equal(aim({range:400,icon:'saw'},1),side);
+  assert.equal(aim({range:400,icon:'blade',cone:1.28},1),side);
+  assert.equal(aim({range:400,icon:'pulse',cone:.8},1),side);
   assert.equal(assistedTarget(p,camera,targets,{range:400},[{...wall,t:'home'}],1),side);
   assert.equal(aim({range:120}),null);
   assert.equal(aim({range:400,radius:180}),null);

@@ -406,3 +406,79 @@ body.reel{display:block;height:auto;min-height:100dvh;background:#f6f5e9;color:#
  .reel .takes{gap:4px}
  .reel .monitor{position:sticky;top:4px;z-index:2}
 }
+
+/* Fitting room */
+#closet {width:min(920px,96vw);padding:clamp(12px,1.6vw,22px);overscroll-behavior:contain}
+#closet [hidden]{display:none!important}
+#closet .locker{grid-template-columns:31% minmax(0,1fr);align-items:start}
+#fitting{min-width:0;display:grid;gap:12px}
+#lookTabs,#previewBar,#kitBar,#parts>div,.swatches,#lockerShelf{display:flex;align-items:center;gap:6px}
+#lookTabs{padding:5px;border-radius:10px;background:#e6eadf;display:grid;grid-template-columns:repeat(3,1fr)}
+#closet #lookTabs button{background:transparent;box-shadow:none;border:0;padding:7px 3px;border-radius:6px;font-size:14px}
+#closet #lookTabs [aria-pressed=true]{background:#1b2827;color:#cdff43}
+#heroCard{background-image:radial-gradient(ellipse at 50% 46%,#fff8,transparent 65%),repeating-linear-gradient(-50deg,#fff3 0 12px,transparent 12px 24px)}
+#closet #previewBar{margin-top:9px}
+#closet select{appearance:auto;background:white;font:700 14px Arial;min-width:0;padding:7px;border-radius:7px;border:2px solid #182122;color:#172224;flex:1}
+#closet #previewBar button,#closet #kitBar button{background:#fff;font-size:14px;padding:8px;white-space:nowrap}
+#closet #previewBar [aria-pressed=true],#closet #kitBar button+button{background:#baebff}
+#closet #kitBar button{flex:1}
+#parts{display:grid;gap:3px;align-content:start}
+#parts>div{min-height:51px;border-bottom:1px solid #ccd3c2;padding:4px 1px}
+#parts label{width:31%;font-size:15px}
+#closet #parts button{background:white;padding:0;width:34px;height:34px;font-size:22px;border-radius:6px;box-shadow:0 1px}
+#closet #parts select{text-align:center}
+.swatches{flex:1;flex-wrap:wrap;gap:5px}
+#closet #parts .swatches button{width:26px;height:26px;font-size:16px;box-shadow:none;border:1px solid #151e23;color:white;text-shadow:1px 1px 2px black,-1px -1px 2px black}
+#closet #parts .swatches [aria-pressed=true]{outline:2px solid #151e23;outline-offset:1px}
+#lockerShelf{flex-wrap:wrap;min-height:160px;line-height:1.55}
+#lockerShelf>div{position:relative;width:calc(25% - 5px)}
+#closet #lockerShelf button{width:100%;padding:4px;font-size:14px;background:#e3efea}
+#closet #lockerShelf button+button{position:absolute;right:2px;top:2px;width:26px;background:white;padding:1px;font-size:18px}
+#closet #lockerShelf [aria-pressed=true]{background:#c9fa43}
+#closet .lockerFoot{border-top:2px dashed #c3c6b0;margin-top:12px;padding-top:10px}
+#closet #profileNote{max-width:65%}
+@media(min-width:621px) and (max-height:960px){
+ #closet{width:min(850px,96vw);padding:14px}
+ #closet #suits{grid-template-columns:repeat(4,1fr);gap:8px}
+ #suits canvas{width:min(100%,12vh);margin:auto}
+ #previewSkin{width:min(100%,29vh);margin:auto}
+ #closet .passLine{margin:5px 0 8px;padding-bottom:5px}
+}
+@media(max-width:620px){
+ #closet{max-height:98dvh;padding:10px}
+ #closetTitle{font-size:21px}
+ #closet .locker{display:block}
+ #closet .passLine{margin:4px 0 7px;padding-bottom:4px}
+ #closet .idCard{grid-template-columns:34% minmax(0,1fr);gap:5px 9px;margin-bottom:8px}
+ #heroCard{grid-row:1/4}
+ #closet #previewBar{margin:0;grid-column:2;grid-row:3}
+ #nameField{font-size:0}
+ #skinNick{margin:0;padding:5px}
+ #closet #targets button{padding:6px 1px}
+ #closet #previewBar button,#closet #previewBar select{font-size:12px;padding:6px}
+ #fitting{gap:7px}
+ #closet #lookTabs button{font-size:13px;padding:5px 0}
+ #closet #parts label{font-size:13px;width:29%}
+ #closet #kitBar button{font-size:13px;padding:7px 2px}
+ #parts>div{min-height:40px}
+ #closet #parts select{padding:6px 1px;font-size:13px}
+ #closet .lockerFoot{padding-top:6px;margin-top:8px}
+ #closet #saveSuit{padding:9px}
+ #closet #lockerShelf button{font-size:11px}
+}
+@media(min-width:621px) and (max-height:500px){
+ #closet{max-height:99dvh}
+ #closet #suits{grid-template-columns:repeat(6,1fr)}
+ #closet #previewBar button,#closet #previewBar select{font-size:12px;padding:4px}
+ #closet .idCard{position:sticky;top:0}
+}
+@media(min-width:621px){
+ #closet #suits canvas{width:min(100%,12.5dvh);margin:auto}
+ #closet .lockerFoot{position:sticky;bottom:-1px;background:#fffef4;z-index:2;padding:8px 3px 4px}
+}
+@media(max-width:620px){
+ #closet #parts>div{padding-block:2px;min-height:36px}
+ #closet .swatches{gap:4px}
+ #closet #parts .swatches button{width:24px;height:24px}
+ #closet .lockerFoot{position:sticky;bottom:-2px;z-index:2;background:#fffef4;padding-bottom:3px}
+}

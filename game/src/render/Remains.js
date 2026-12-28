@@ -1,6 +1,8 @@
 import { inks } from '../config/feedback.js';
 import { enemies } from '../config/enemies.js';
-import { skins,skinId } from '../config/skins.js';
+import { face } from './Face.js';
+import { infectedLook } from './Survivor.js';
+import { outfit,palette } from '../config/skins.js';
 import { guns } from '../config/weapons.js';
 import { clamp } from '../core/math.js';
 import { project,sole } from './iso/Projection.js';
@@ -29,14 +31,11 @@ function segment(c,b,p,t,dye,cloth){
   if(i===1){
     c.translate(0,-22);c.rotate(side*(.21+flail*.28));c.scale(side,1);
     if(cut)stump(c,0,10,dye);
-    oval(c,0,0,11,11,char?'#52332c':human?'#fffef1':coat,outline,2.4);
-    if(human&&skin){
-      oval(c,-1,-5,12,7,coat,outline,2);
-      line(c,-10,-2,12,-2,3,dark);
-      if(skin===2){line(c,-2,-9,-2,-4,2,'#ee2839');line(c,-5,-6,1,-6,2,'#ee2839')}
-    }
-    for(const x of [1,7]){
-      line(c,x-1.6,0,x+1.5,3.1,1.8,outline);line(c,x+1.6,0,x-1.5,3.1,1.8,outline);
+    if(char)oval(c,0,0,16,15,'#52332c',outline,2.4);
+    else {
+      c.save();c.scale(.93,.93);
+      face(c,human?outfit(skin):infectedLook(b.tone),1,false,'dead',human?'':b.tone);
+      c.restore();
     }
     if(shock||kind==='acid'){
       oval(c,3,6,5,3,outline);line(c,0,5,5,5,1.2,ivory);
@@ -48,8 +47,8 @@ function segment(c,b,p,t,dye,cloth){
     return;
   }
   if(i===0){
-    line(c,0,-13,0,9,14,outline);line(c,0,-13,0,9,9,coat);
-    if(human&&skin)line(c,-5,4,5,4,4,dark);
+    line(c,0,-13,0,9,23,outline);line(c,0,-13,0,9,18,coat);
+    if(human)line(c,-5,4,5,4,4,dark);
     if(shock){
       line(c,0,-12,0,7,3,ivory);
       for(let j=0;j<3;j++)line(c,-6,-10+j*5,6,-10+j*5,2.3,ivory);
@@ -84,7 +83,7 @@ function segment(c,b,p,t,dye,cloth){
   c.rotate(a+(i%2?.2:-.2)*Math.sin(15*t+i)*(1-u));
   const len=leg?12:10;
   const ex=side*(leg?-5:6),ey=len*1.92;
-  for(const [w,col] of [[human&&skin?8:6.4,outline],[human&&skin?4.5:3,coat]]){
+  for(const [w,col] of [[11,outline],[7,leg&&human?palette[outfit(skin).trousers]:coat]]){
     line(c,0,0,0,len,w,col);line(c,0,len,ex,ey,w,col);
   }
   if(leg)line(c,ex-2,ey,ex+5,ey,5,outline);
@@ -145,7 +144,7 @@ function signature(c,b,t,p,dye){
 export function drawFinish(scene,b,age){
   const iso=!!scene.cam,c=scene.c,{scale,x,y,human,tone}=b;
   if(age<0||age>=b.life||!scene.inView(x,y,460))return;
-  const dye=inks[tone],cloth=human?skins[skinId(b.skin)][2]:enemies[tone].color;
+  const dye=inks[tone],cloth=human?palette[outfit(b.skin).cloth]:enemies[tone].color;
   const origin=iso?project(x-scene.cam.x,y-scene.cam.y):{x,y};
   const fade=b.kind==='acid'?unit((1.18-age)*2.9):unit((b.life-age)*1.6);
   if(!fade)return;

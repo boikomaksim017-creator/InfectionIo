@@ -123,7 +123,7 @@ export class Board {
       }else if(o.t==='start'||o.t==='nest'){
         const start=o.t==='start',color=start?'#1264cf':'#bf3820';
         r.oval(0,0,49,21,color);r.oval(0,0,42,16,'#fffde8');
-        r.sprite(d.icon,start?16:0,-36,102);
+        r.sprite(d.icon,0,-36,102);
         r.rect(-78,-132,156,52,15,color,'white',4);
         r.text(start?'СТАРТ':'ОРДА',0,-93,37,'white');
       }else{

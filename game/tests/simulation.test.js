@@ -23,7 +23,7 @@ function target(g,x,y=0,type='normal'){
   const z=g.horde.create(type,g.p.x+x,g.p.y+y);g.foes.push(z);return z;
 }
 test('every weapon consumes one round and depletes to the starter',()=>{
-  assert.equal(guns.length,14);
+  assert.equal(guns.length,27);
   guns.forEach((gun,id)=>{
     const g=range(id);
     advance(g,gun.spin?36:1,{trigger:true});

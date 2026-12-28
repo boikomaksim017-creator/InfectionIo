@@ -3,7 +3,7 @@ import { enemies } from '../config/enemies.js';
 import { finishes } from '../config/finishes.js';
 import { Effects } from '../render/Effects.js';
 import { Painter } from '../render/Painter.js';
-import { survivor } from '../render/Survivor.js';
+import { survivor,infected } from '../render/Survivor.js';
 import { sprite } from '../render/iso/Pack.js';
 
 const hazards=[['barrel','Взрыв бочки'],['bomber','Взрывник']];
@@ -88,8 +88,8 @@ export function replay(sheet){
     p.oval(x,y+30,52,25,'#ffffff28');c.strokeStyle='#fff9';c.lineWidth=2;c.stroke();
     if(t<0){
       p.oval(x,y+30,23,7,'#16201647');
-      if(human){survivor(c,3,x,y,true,0);p.sprite(19,x-20,y,74,true)}
-      else p.sprite(enemies[type].icon||4,x,y-3,enemies[type].size||92,true);
+      if(human){survivor(c,3,x,y,true,0,{weapon:1})}
+      else {c.save();c.translate(x,y);const k=(enemies[type].size||92)/100;c.scale(-k,k);infected(c,type,0);c.restore()}
     }else{
       fx.drawStains();fx.drawBodies();fx.drawSpray();
       if(spec.kind==='boom'&&t<.42)fx.drawBlast({x:x-58,y,size:226},1-t/.42);

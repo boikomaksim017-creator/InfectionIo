@@ -205,7 +205,8 @@ export class Hud extends Painter {
     this.rect(213,12,75,53,11,tiers[gun.tier][1],'#191c19',2);
     this.sprite(gun.icon,251,39,68);
     this.text(gun.short||gun.name,304,33,21,'#171914','left');
-    if(!this.g.activeGun&&this.g.p.gun)this.text('Нет патронов  ·  '+(guns[this.g.p.gun].short||guns[this.g.p.gun].name),304,58,14,'#bb4229','left');
+    if(this.g.p.reload)this.text('Перезарядка',304,59,17,'#bb4229','left');
+    else if(!this.g.activeGun&&this.g.p.gun)this.text('Нет патронов  ·  '+(guns[this.g.p.gun].short||guns[this.g.p.gun].name),304,58,14,'#bb4229','left');
     else if(gun.spin&&this.g.p.spin>0&&this.g.p.spin<.999){
       this.text('Раскрутка',304,57,15,'#af3919','left');
       this.rect(395,46,99,10,5,'#fff','#1b1b1a',2);
@@ -236,7 +237,7 @@ export class Hud extends Painter {
     this.text((locationName||(this.ui.custom?DISTRICTS[this.g.arena.layout.tiles[zone]]+'  ·  '+(zone+1):districts[zone])).toUpperCase(),24,827,17,'#41483a','left');
     const keys=this.ui.controls?.touch?'Слева движение     Справа огонь     Можно стрелять касанием по цели':session?.couch?'И1   WASD · ЛКМ · E       И2   Стрелки · автоогонь · Enter':
       'WASD   движение     ЛКМ   огонь     E   оружие     Esc   '+(session?.remote?'меню':'пауза')+'     M   '+(this.ui.muted?'звук выкл.':'звук');
-    if(this.g.coverId!=null&&guns[this.g.activeGun].icon!=='saw'){
+    if(this.g.coverId!=null&&(!gun.cone||gun.burn)){
       this.rect(524,807,352,28,8,'#92ecfc','#152625',2);
       this.text('Укрытие   ·   Стреляй поверх мешков',700,827,17);
     }else this.text(keys,700,827,17,'#545a50');

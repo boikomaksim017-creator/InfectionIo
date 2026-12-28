@@ -122,7 +122,10 @@ export class Layout {
       items,tiles:data.tiles.slice(),ground,settings:{waves,count,bossEvery,bossHp}};
   }
 }
-export const stockCity=Layout.read({...Layout.read(CITY),items:[...CITY.items,
+// Place new weapons in existing, validated pickup spots. Keep the four starter directions.
+const extraGear={2240:14,510:15,3285:16,963:17,695:18,3750:19,1890:20,2950:21,1470:22,1260:23,2640:24,900:25,2420:26};
+export const stockCity=Layout.read({...Layout.read(CITY),items:[...CITY.items.map(o=>
+  ['gun1','gun2','gun3','gun4'].includes(o.t)&&extraGear[o.x]?{...o,t:'gun'+extraGear[o.x]}:o),
   {t:'barricade',x:1860,y:1290,turn:1},
   {t:'barricade',x:2360,y:1240,turn:1}
 ]});

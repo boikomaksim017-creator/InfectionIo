@@ -129,6 +129,8 @@ export function expedition(id){
     }
     throw Error('Нет места для '+t);
   }
+  // Three extra pickups per district, independent of the existing starting kit.
+  const extras={port:[14,17,19],rail:[15,20,22],polar:[16,23,21],canyon:[18,24,25],garden:[19,26,17],fair:[20,23,14]}[id];
   const first={port:1,rail:4,polar:3,canyon:2,garden:8,fair:5}[id];
   supply('gun'+first,-94,32);supply('ammo',103,-65);supply('armor',25,115);
   for(const a of mirror){
@@ -149,5 +151,6 @@ export function expedition(id){
       }
     }
   }
+  extras.forEach((gun,i)=>supply('gun'+gun,[-.27,.3,.05][i]*cx,[.16,-.18,.56][i]*cy));
   return Layout.read(map);
 }

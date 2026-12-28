@@ -19,7 +19,9 @@
 | src/config/finishes.js | Параметры падений и разделения частей тела для трёх вариантов каждого удара |
 | src/render/Finish.js и Remains.js | Расчёт поз, столкновения с укрытиями и отрисовка |
 | src/client/Replay.js | Автономный просмотр анимаций через ?finishers |
-| src/render/Survivor.js | Оригинальные иллюстрации костюмов на Canvas, позы движения и портреты |
+| src/config/skins.js | Каталог деталей, палитры и упаковка выбранного образа |
+| src/render/Survivor.js и Face.js | Общие позы, жесты, лица и портреты. Кадры орды кэшируются в Feedback |
+| src/render/Ink.js и Arsenal.js | Оригинальная векторная графика Canvas, составные модели вооружения с подвижными частями |
 | server/Profile.js | Доступ к профилю посетителя на ChatGPT Sites |
 | src/client/Lobby.js | Создание и поиск комнат, отмена ожидания |
 | src/network | Команды, LocalSession, CouchSession, RemoteSession, кадры и снимки |
