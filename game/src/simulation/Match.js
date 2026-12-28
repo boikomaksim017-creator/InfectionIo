@@ -5,6 +5,7 @@ import { enemies } from '../config/enemies.js';
 import { guns } from '../config/weapons.js';
 import { GAME,SCREEN } from '../config/rules.js';
 import { clamp,variation,dist } from '../core/math.js';
+import { movementFactor } from './movement.js';
 import { Combat } from './Combat.js';
 import { Horde } from './Horde.js';
 import { Supplies } from './Supplies.js';
@@ -106,8 +107,7 @@ export class Match {
   act(p,input,dt){
     if(input.swap)this.combat.exchange(p);
     this.combat.step(dt,input,p);
-    const speed=p.slow>0?guns[p.lastShot].mobility:1;
-    const k=GAME.speed*(p.energy>0?GAME.boost:1)*speed*dt/Math.max(1,Math.hypot(input.dx,input.dy));
+    const k=movementFactor(p,input,dt);
     let dx=k*input.dx,dy=k*input.dy;
     const other=this.shared&&this.players.find(a=>a!==p&&a.hp);
     if(other){

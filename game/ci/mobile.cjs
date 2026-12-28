@@ -69,6 +69,7 @@ module.exports=async function mobile(browser,base){
   player.nearItem={x:player.x+22,y:player.y,gun:1,ammo:120};
   data.packet.frame.loot=[player.nearItem];
   await touchControls(browser,base,data);
+  await lastRoundOnPhone(browser,base);
 };
 
 // Real Chrome touch events, with the network isolated from public matchmaking.
@@ -263,4 +264,63 @@ async function touchControls(browser,base,data){
     await page.screenshot({path:'diagnostics/touch.png'}).catch(()=>{});
     await ctx.close();
   }
+}
+
+// Use the real room simulation with an isolated, deterministic last magazine.
+// Never change the inventory of anyone playing in a live arena.
+async function lastRoundOnPhone(browser,base){
+  const {Room}=await import('../server/Rooms.js');
+  const {Layout}=await import('../src/world/layout.js');
+  const room=new Room('Q00001',Layout.empty(),5),g=room.game;
+  room.started=true;
+  g.foes=[];g.packs=[];g.horde.nextSpawn=60;
+  Object.assign(g.p,{gun:5,ammo:1,energy:6});
+  const initial=room.join(0,'Runner'),peer=room.peers.get(initial.token),x=g.p.x;
+  const ctx=await browser.newContext({viewport:{width:852,height:393},isMobile:true,hasTouch:true});
+  try{
+    const page=await ctx.newPage(),cdp=await ctx.newCDPSession(page);
+    page.setDefaultTimeout(8000);
+    const errors=[],shots=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/api',route=>{
+      const {action,input}=route.request().postDataJSON();
+      if(action==='quick')return route.fulfill({json:initial});
+      if(action!=='poll')return route.fulfill({json:{}});
+      peer.accept(input,g.tick*17);
+      for(let i=0;i<2;i++){
+        room.step(g.tick*17);
+        for(const e of g.events)if(e.kind==='sound'&&e.owner===g.p.serial)shots.push(e.key);
+      }
+      return route.fulfill({json:room.state(peer)});
+    });
+    await page.addInitScript(()=>{
+      const draw=CanvasRenderingContext2D.prototype.fillText;
+      window.positions=[];
+      CanvasRenderingContext2D.prototype.fillText=function(label,x,y,...args){
+        if(label==='Runner')window.positions.push(x);
+        return draw.call(this,label,x,y,...args);
+      };
+    });
+    await page.goto(base);
+    await page.tap('#quick');
+    await page.waitForFunction(()=>window.positions.length>1);
+    const point=async(selector,id)=>{
+      const b=await page.locator(selector).boundingBox();
+      return {id,x:b.x+b.width/2,y:b.y+b.height/2};
+    };
+    const left=await point('#movePad',1),right=await point('#firePad',2);
+    const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+    await touch('touchStart',left,right);
+    await touch('touchMove',{...left,x:left.x+65},{...right,y:right.y-65});
+    for(let i=0;i<60&&shots.length<2;i++)await page.waitForTimeout(50);
+    assert.deepEqual(shots.slice(0,2),[5,0]);
+    const after=g.p.x;
+    assert(after>x);
+    await page.waitForFunction(start=>window.positions.at(-1)>start+15,after);
+    await touch('touchEnd');
+    assert(g.p.x>after);
+    assert(await page.evaluate(start=>window.positions.every(x=>Number.isFinite(x)&&x>=start-1),x));
+    assert.deepEqual(errors,[]);
+    console.log('MOBILE wave 5, held both sticks through last machine gun round and pistol, kept moving');
+  }finally{await ctx.close()}
 }

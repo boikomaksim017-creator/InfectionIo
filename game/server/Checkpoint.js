@@ -5,7 +5,7 @@ import { Match } from '../src/simulation/Match.js';
 import { Combat } from '../src/simulation/Combat.js';
 import { Supplies } from '../src/simulation/Supplies.js';
 import { Horde } from '../src/simulation/Horde.js';
-import { variation } from '../src/core/math.js';
+import { variation,hasPosition } from '../src/core/math.js';
 
 // Private storage format. Never include a checkpoint in a client response.
 export class Checkpoint {
@@ -42,6 +42,13 @@ export class Checkpoint {
       delete drum.link;
     }
     const room=Object.assign(Object.create(Room.prototype),{code:s.code,started:s.started,game:g,peers:new Map(),log:new MatchLog(s.log)});
+    // JSON stored old NaN coordinates as null. Recover only the affected
+    // player at the validated map start, without respawning or changing gear.
+    for(const p of g.players)if(!hasPosition(p)){
+      p.x=arena.start.x;p.y=arena.start.y;
+      room.log.add(g,'position_recovered',p);
+      g.follow();
+    }
     for(const {id,...item} of s.peers){
       const player=g.players.find(p=>p.id===id);
       room.peers.set(item.token,Object.assign(Object.create(Peer.prototype),item,{player}));

@@ -1,6 +1,7 @@
 import { NET } from '../config/coop.js';
 import { GAME } from '../config/rules.js';
 import { guns } from '../config/weapons.js';
+import { movementFactor } from '../simulation/movement.js';
 import { clamp,dist } from '../core/math.js';
 
 // Only presentation coordinates are predicted. Combat, drops and score stay authoritative.
@@ -14,8 +15,7 @@ export class Motion {
     this.flash=this.cooldown=0;
   }
   move(arena,p,keys,dt){
-    const speed=p.slow>0?(guns[p.lastShot].mobility||1):1;
-    const k=GAME.speed*(p.energy>0?GAME.boost:1)*speed*dt/Math.max(1,Math.hypot(keys.dx,keys.dy));
+    const k=movementFactor(p,keys,dt);
     const steps=Math.max(1,Math.ceil(dt*GAME.hz));
     for(let i=0;i<steps;i++)arena.move(p,keys.dx*k/steps,keys.dy*k/steps);
   }

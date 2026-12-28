@@ -1,7 +1,7 @@
 import { COVER } from '../config/coop.js';
 import { WORLD } from '../config/rules.js';
 import { catalog,dimensions,district,footprint,isWall } from './layout.js';
-import { clamp,dist } from '../core/math.js';
+import { clamp,dist,hasPosition } from '../core/math.js';
 
 // One spatial index per match. AABB extents are shared by rendering, movement and traces.
 export class Arena {
@@ -22,6 +22,8 @@ export class Arena {
     return this.walls.some(b=>Math.abs(x-b.x)<b.w+pad&&Math.abs(y-b.y)<b.h+pad);
   }
   move(a,dx,dy){
+    // Reject the whole step. Clamping a null coordinate would move it to the edge.
+    if(!hasPosition(a)||!Number.isFinite(dx)||!Number.isFinite(dy))return;
     const x=clamp(a.x+dx,WORLD.marginX,this.width-WORLD.marginX);
     const y=clamp(a.y+dy,WORLD.marginTop,this.height-WORLD.marginBottom);
     if(!this.solid(x,a.y))a.x=x;

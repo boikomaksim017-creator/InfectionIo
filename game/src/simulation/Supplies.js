@@ -1,6 +1,6 @@
 import { GAME } from '../config/rules.js';
 import { guns } from '../config/weapons.js';
-import { dist,visible } from '../core/math.js';
+import { dist,visible,hasPosition } from '../core/math.js';
 
 export class Supplies {
   constructor(game){
@@ -15,6 +15,7 @@ export class Supplies {
     for(const p of g.players)if(p.hp)this.pickup(p);
   }
   pickup(p){
+    if(!hasPosition(p))return;
     const g=this.g;
     for(const b of g.supplies){
       if(b.cool>0||dist(b,p)>GAME.pickup)continue;
