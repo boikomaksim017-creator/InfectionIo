@@ -35,7 +35,7 @@ export function expedition(id){
         return Math.abs(x%920-195*Math.cos(y/210))<130||v<84?'sand':'clay';
       case 'garden':
         if(Math.abs(r-640)<80||u<73||v<75)return 'pier';
-        return r<220||Math.abs(u-1030)<95&&v>330?'water':'moss';
+        return r<180?'mosaic':Math.abs(u-1030)<95&&v>330?'water':'moss';
       case 'fair':
         return r<350||Math.abs(r-770)<145||u<105||v<100?'mosaic':'grass';
     }

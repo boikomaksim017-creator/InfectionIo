@@ -8,7 +8,6 @@ module.exports=async function locations(browser,base){
     await p.goto(base+'/?maps');await p.waitForSelector('#routes[open]');
     assert.equal(await p.locator('#itinerary button').count(),6);
     await p.screenshot({path:'diagnostics/maps.png'});
-    console.log('CARDS '+(await p.screenshot({type:'jpeg',quality:44,clip:{x:180,y:70,width:1000,height:700}})).toString('base64'));
     for(const [i,z] of places.entries()){
       if(i)await p.click('#browse');
       await p.click('[data-map="'+z.id+'"]');
@@ -28,6 +27,16 @@ module.exports=async function locations(browser,base){
     await p.setViewportSize({width:390,height:844});await p.click('#browse');
     assert(await p.locator('#routes').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
     await p.click('[data-map="fair"]');assert.equal(await p.inputValue('#mapSelect'),'fair');
+    // Check client → Worker map selection only on the runner, never enter public live games.
+    if(base.startsWith('http://127.0.0.1:')){
+      await p.setViewportSize({width:1200,height:750});
+      const joined=p.waitForResponse(r=>r.url().endsWith('/api')&&r.request().postDataJSON().action==='quick');
+      await p.click('#quick');
+      const data=await (await joined).json();
+      assert.equal(data.layout?.name,places.find(z=>z.id==='fair').name);
+      await p.waitForSelector('#coop',{state:'hidden'});
+      await p.waitForTimeout(350);
+    }
     assert.deepEqual(errors,[]);
     console.log('MAPS six playable presets, cards, editor, direct links, narrow viewport');
   }finally{await p.close()}

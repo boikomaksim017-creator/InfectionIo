@@ -1,7 +1,11 @@
 import { U,V } from './Projection.js';
 import { variation } from '../../core/math.js';
 
-export const ink='#263533',paper='#fff6d8',glass='#38545a',rust='#aa553a',gold='#ffd045';
+export const ink='#263533';
+export const paper='#fff6d8';
+export const glass='#38545a';
+export const rust='#aa553a';
+export const gold='#ffd045';
 export const accents=['#c1df56','#fdc447','#68c9ce','#f87550','#8eb7ca','#f5a759','#89ce85','#e98069'];
 export const shade=['#708e37','#d5802c','#368080','#b55036','#466788','#aa5732','#438463','#9e5046'];
 

@@ -129,6 +129,8 @@ function tower(b,key,n){
     b.path([[-36,-162],[0,-188],[36,-162],[0,-154]],color);
     b.line(0,-188,0,-203);b.dot(0,-202,4,4,'#ff7156',ink);
     b.crack(-22,-103,5);
+    if(n%2)b.board(1,-8,39,-.45);
+    if(n&2)b.vine(25,-130,7);
   }else if(key==='signal'){
     b.box(-25,-22,0,50,44,13,glass,glass,ink);
     b.rect(-6,-110,12,99,paper,ink);
@@ -153,6 +155,8 @@ function tower(b,key,n){
     if(crane){
       b.line(-67,-133,10,-182,ink,4);b.line(10,-182,126,-133,ink,4);
       b.rect(-82,-146,216,15,paint,ink,3);
+      for(let j=0;j<10;j++)b.line(-77+j*20,-144,-68+j*20,-134,rust,3);
+      b.line(-66,-135,-66,-148,glass,3);
       b.rect(-58,-131,54,39,paint,ink);b.rect(-52,-125,42,19,glass,ink);
       b.line(105,-131,105,-90+n*7,ink,3);b.line(118,-131,105,-90+n*7,ink,3);
       b.hazard(89,-90+n*7,32,15);b.path([[105,-75+n*7],[105,-64+n*7],[117,-69+n*7]],null,ink,5);
@@ -179,6 +183,8 @@ function wild(b,key,n){
     b.box(-40,25,0,80,54,51,paper,color,dark);
     b.face(false,-40,79,51,()=>{b.rect(15,9,50,42,glass,ink);b.line(40,9,40,50,ink,4);b.hazard(4,0,72,8)});
     b.crack(45,-77,5);
+    if(n%2)b.board(22,16,52,.24);
+    for(const x of [-43,-34,-23])b.path([[x,-45],[x+5,-46],[x+2,-25-b.rand(11)]],paper,glass,1);
   }else if(key==='spruce'){
     b.rect(-7,-57,14,68,rust,ink);
     for(let i=0;i<3;i++){
@@ -195,6 +201,8 @@ function wild(b,key,n){
     b.dot(0,0,76,29,paper,ink,3);b.dot(0,0,56,19,'#bedbe3',glass);
     for(const x of [-60,0,60])b.line(x,0,0,-58,glass,3);
     b.dot(0,-58,9,9,color,ink);c.restore();
+    b.line(-28,-26,-52,-103,glass,3);
+    b.path([[-52,-103],[-83,-96],[-71,-86],[-52,-91]],color);
   }else if(key==='mesa'){
     for(let i=0;i<4;i++){
       const r=108-i*14-b.rand(7),y=18-i*28,x=b.rand(16)-8;
@@ -268,6 +276,7 @@ function carnival(b,key,n){
     for(const a of [-1,1]){
       b.line(a*47,5,0,-105,ink,12);b.line(a*47,5,0,-105,'#ef6d4c',7);
     }
+    b.vine(-79,-101,4+b.rand(6));b.vine(70,-68,4+b.rand(4));
     b.dot(0,-105,22,22,gold,ink,3);star(b,0,-105,18,color);
   }else if(key==='circus'){
     b.rect(-88,-68,176,77,paper,ink);b.dot(0,8,88,26,paper,ink);
@@ -283,7 +292,7 @@ function carnival(b,key,n){
     }
     b.line(0,-130,0,-159,ink,4);b.path([[0,-159],[43,-150],[0,-138]],'#f86451');
     b.dot(0,-60,19,19,gold,ink);star(b,0,-60,16,'#ff7461');
-    b.board(13,10,60,-.28);
+    b.board(13,10,60,-.28);b.vine(-68,-54,5+b.rand(5));b.crack(56,-29,5);
   }else{
     b.box(-53,-32,7,106,64,41,paper,'#ed7052',dark);
     b.face(false,-53,32,48,()=>{
