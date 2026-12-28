@@ -77,7 +77,7 @@ export function placement(layout,obj,ignore){
   }
   return '';
 }
-function dynamic(o){return !isWall(o)&&!decor(o)||catalog[o.t].hp!==undefined}
+function dynamic(o){return (!isWall(o)&&!decor(o.t))||catalog[o.t].hp!==undefined}
 export class Layout {
   static empty(size=WORLD.standard){
     if(!WORLD.sizes.includes(size))throw Error('Размер недоступен');
