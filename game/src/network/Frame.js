@@ -1,4 +1,5 @@
 import { Layout,isWall } from '../world/layout.js';
+import { hasPosition } from '../core/math.js';
 import { Arena } from '../world/Arena.js';
 import { GAME } from '../config/rules.js';
 import { PROTOCOL } from './protocol.js';
@@ -25,6 +26,10 @@ export class FrameDecoder {
     if(packet.version!==PROTOCOL||!Number.isSafeInteger(packet.tick)||packet.tick<=this.tick)return null;
     const p=packet.players.find(a=>a.id===playerId);
     if(!p)throw Error('Missing local player');
+    if(!packet.players.every(hasPosition)){
+      if(this.tick<0)throw Error('Арена прислала неверную позицию игрока');
+      return null;
+    }
     this.tick=packet.tick;
     for(const [id,hp] of packet.cover)this.arena.objects[id].hp=hp;
     this.arena.walls=this.arena.objects.filter(o=>isWall(o)&&o.hp!==0);

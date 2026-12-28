@@ -174,7 +174,8 @@ export class Combat {
     const g=this.g,type=this.active(p),gun=guns[type],dx=Math.cos(angle),dy=Math.sin(angle);
     p.wait=Math.max(-1/GAME.hz,p.wait)+gun.delay;
     p.kick=gun.kick;p.lastShot=type;
-    if(gun.mobility)p.slow=Math.min(COMBAT.slowLimit,gun.delay+COMBAT.slowTail);
+    // The last heavy round can still be slowing the player when the pistol fires.
+    p.slow=gun.mobility?Math.min(COMBAT.slowLimit,gun.delay+COMBAT.slowTail):0;
     if(type)p.ammo--;
     g.emit('sound',{key:type,x:p.x,y:p.y,angle,owner:p.serial,spin:p.spin});
     g.horde.noise(p,gun.noise);
