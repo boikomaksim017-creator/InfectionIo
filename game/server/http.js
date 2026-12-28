@@ -10,7 +10,7 @@ export function gameServer(html){
     res.setHeader('X-Content-Type-Options','nosniff');
     if(req.method==='GET'&&(req.url==='/'||req.url==='/?atlas')){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
-      res.end(html);return;
+      res.end(html.replace('id="regionHost" hidden','id="regionHost"'));return;
     }
     if(req.method!=='POST'||req.url!=='/api'){
       res.writeHead(404);res.end();return;

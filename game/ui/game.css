@@ -39,7 +39,9 @@ h1{font-size:5.2cqw}
 #coop p{font-size:.84em;margin:.9em 0 0}
 #couch{margin-top:1.15em;font-size:1.17em;width:100%}
 #coop .divider{margin:1.45em 0 1em;border-top:2px solid #d5dacd;padding-top:1.15em;font-size:.81em;letter-spacing:.11em}
-#roomControls{display:flex;gap:.65em}
+#roomControls{display:flex;gap:.65em;flex-wrap:wrap}
+#regionHost{flex:1 0 100%;background:#c9ef81}
+#regionHost:hover{background:#dfffa4}
 #roomControls button,#roomCode,#coopBack{font-size:.96em;padding:.68em .9em}
 #roomCode{border:3px solid #181915;border-radius:10px;font-weight:bold;width:7.6em;text-align:center;text-transform:uppercase;letter-spacing:.07em}
 #host{background:#7de0fc;flex:1}

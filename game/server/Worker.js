@@ -17,7 +17,7 @@ export function worker(html){
       if(request.method==='GET'&&url.pathname==='/'){
         const user=identity(request,url);
         const page=user===null?html:html.replace('id="identity" content="off"','id="identity" content="'+(user?'member':'guest')+'"');
-        const served=env.ARENAS?page:page.replace('id="regionHost"','id="regionHost" hidden');
+        const served=env.ARENAS?page.replace('id="regionHost" hidden','id="regionHost"'):page;
         return new Response(served,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
       }
       if(request.method==='GET'&&url.pathname==='/stream'&&typeof WebSocketPair!=='undefined'){

@@ -56,7 +56,7 @@ export function mobileHud(hud,layout,timer){
   label(gun.short||gun.name,gx+40,gy+15,11,ink,'left');
   label(gun.spin&&p.spin>0&&p.spin<1?Math.round(p.spin*100)+'%':ammo,gx+40,gy+29,13,
     g.activeGun&&p.ammo<=gun.cap*.2?'#bc3218':sub,'left');
-  label(g.resting?'ЗОМБИ  '+g.foes.length:'ВОЛНА  '+g.wave+' / '+g.rules.waves,mid,17,13);
+  label(g.resting?'ЗОМБИ  '+(g.totalFoes??g.foes.length):'ВОЛНА  '+g.wave+' / '+g.rules.waves,mid,17,13);
   badge(mid-34,21,68,bar-27,g.resting?'#a7eaff':'#c3f539',6);
   label(timer(g.left),mid,bar-12,18);
   const ms=Math.round(session.rtt||0);
@@ -91,7 +91,7 @@ export function mobileHud(hud,layout,timer){
     label((flight?'Сброс ':'Ящик ')+Math.ceil(flight||life)+' с',mx+mapWidth/2,my+mapWidth*.625+19,11);
   }else if(!g.resting&&!compact){
     badge(mx,my+mapWidth*.625+4,mapWidth,21,paper,6);
-    label('ЗОМБИ  '+g.foes.length,mx+mapWidth/2,my+mapWidth*.625+19,11,'#9b3024');
+    label('ЗОМБИ  '+(g.totalFoes??g.foes.length),mx+mapWidth/2,my+mapWidth*.625+19,11,'#9b3024');
   }
   c.save();
   const k=Math.min(.68,(W-(compact?20:240))/530);
@@ -114,7 +114,7 @@ export function mobileHud(hud,layout,timer){
     badge(W/2-133,y,266,28,'#fffef2ee');label(notice,W/2,y+19,13);
   }
   if(session.remote&&ui.showBoard){
-    const factor=Math.min(.89,(W-28)/488,(H-bar-20)/(42+g.players.length*41));
+    const factor=Math.min(.89,(W-28)/488,(H-bar-20)/(42+Math.min(12,(g.roster||g.players).length)*41));
     c.save();c.translate(W/2-700*factor,bar+14-215*factor);
     c.scale(factor,factor);hud.leaderboard();c.restore();
   }

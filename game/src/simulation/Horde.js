@@ -198,7 +198,7 @@ export class Horde {
       const z=g.foes[i];
       if(z.hp<=0)continue;
       // Only distant, non-attacking walkers can skip a decision. Stagger by id.
-      if(g.arena.large&&z!==g.boss&&!z.flight&&!z.windup&&!z.burn&&!z.hit&&
+      if(g.arena.large&&z!==g.boss&&!z.flight&&!z.windup&&!(z.burn>0)&&z.hit<=0&&!z.pushX&&!z.pushY&&
         !g.players.some(p=>p.hp&&(z.x-p.x)**2+(z.y-p.y)**2<=REGION.coarseRadius**2)){
         if((g.tick+z.id)%REGION.coarseStep)continue;
         this.chase(z,dt*REGION.coarseStep);

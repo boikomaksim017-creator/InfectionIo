@@ -43,7 +43,8 @@ test('band cadence, immutable unit deltas, re-entry and local effects',()=>{
   assert(room.interest.visible(p,{...location,owner:p.serial}));
   const encoder=new Delta(),decoder=new Delta(),view=new FrameDecoder(a.layout);
   function frame(t){
-    g.tick=t;
+    // Move beyond the admission samples before measuring all three bands.
+    g.tick=t+12;
     const packet=room.state(peer).packet;
     const data=decoder.decode(JSON.parse(JSON.stringify(encoder.encode(packet,true))));
     return view.accept(data,a.id);
