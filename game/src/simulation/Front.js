@@ -4,8 +4,7 @@ import { dist,visible } from '../core/math.js';
 
 // Place a complete wave at once. All ranks use the same bearing and a fixed rally
 // point. The front is never recomputed as a player moves or an enemy dies.
-export function deployment(g,types){
-  if(!types.length)return [];
+export function deployment(g,types,total){
   const {arena,random}=g,team=g.players.filter(p=>p.hp);
   const views=team.map(p=>g.viewFor(p));
   const anchor=team[Math.floor(random()*team.length)];
@@ -60,10 +59,24 @@ export function deployment(g,types){
     }
     return false;
   }
-  if(!trySites(arena.nests.filter(safe))){
+  const nests=arena.nests.filter(safe);
+  const local=nests.filter(q=>dist(q,anchor)<=REGION.spawnRadius);
+  if(types.length&&!trySites(local.length?local:nests)){
     const open=arena.sitesNear(anchor).filter(safe);
     const nearby=open.filter(q=>Math.abs(dist(q,anchor)-distance)<=band);
     if(!trySites(nearby))trySites(open);
+  }
+  // A full map must not turn later waves into empty countdowns. Rally idle
+  // survivors on the same side in place, keeping HP, positions and identities.
+  if(best.length<total){
+    const idle=g.foes.filter(z=>!z.target&&!z.windup&&!z.flight&&z.type!=='gold'&&
+      z.hp>0&&dist(z,anchor)>=FRONT.minAdvance);
+    const lead=best[0]||idle[Math.floor(random()*idle.length)];
+    if(lead)for(const z of idle){
+      if(best.length>=total)break;
+      const dot=(lead.x-anchor.x)*(z.x-anchor.x)+(lead.y-anchor.y)*(z.y-anchor.y);
+      if(dot>=Math.SQRT1_2*dist(lead,anchor)*dist(z,anchor))best.push({existing:z});
+    }
   }
   return best.map(z=>({...z,target:{x:anchor.x,y:anchor.y}}));
 }

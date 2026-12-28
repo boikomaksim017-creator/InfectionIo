@@ -28,11 +28,11 @@ export const GAME = Object.freeze({
 });
 export const SUPPLY=Object.freeze({
   med:120,ammo:60,armor:90,energy:75,
-  starterRadius:200,scatter:.75,spacing:98,playerGap:220,localRange:1050,attempts:96,retry:3
+  starterRadius:200,scatter:.75,spacing:98,playerGap:220,localRange:1050,clearance:74,attempts:96,retry:3
 });
 export const FRONT=Object.freeze({
   distance:1080,band:210,spread:780,depth:700,spacing:50,offset:6,
-  carry:20,approach:26,margin:65,minAdvance:540,fronts:5
+  carry:20,approach:26,margin:65,minAdvance:540,fronts:5,stagger:.5
 });
 export const SCREEN = Object.freeze({width:1400,height:840,top:80,viewport:720});
 export const STANDARD = Object.freeze({waves:10,count:0,bossEvery:10,bossHp:180});

@@ -1,7 +1,7 @@
 import { maxHealth,juggernaut } from '../config/classes.js';
 import { GAME,SUPPLY } from '../config/rules.js';
 import { guns } from '../config/weapons.js';
-import { dist,visible,hasPosition } from '../core/math.js';
+import { dist,visible,hasPosition,TAU } from '../core/math.js';
 
 export class Supplies {
   constructor(game){
@@ -25,11 +25,18 @@ export class Supplies {
   }
   relocate(item,origin){
     const {arena,loot,supplies,players,cargo,random}=this.g;
-    const area=arena.sitesNear(origin);
-    const sites=arena.large?area.filter(q=>dist(q,origin)<=SUPPLY.localRange):area;
+    // Sampling the local disc avoids rebuilding a regional grid per item.
+    const sites=arena.sites,pad=SUPPLY.clearance;
     const offset=Math.floor(random()*sites.length);
-    for(let i=0;i<Math.min(sites.length,SUPPLY.attempts);i++){
-      const site=sites[(offset+i)%sites.length];
+    const limit=arena.large?SUPPLY.attempts:Math.min(sites.length,SUPPLY.attempts);
+    for(let i=0;i<limit;i++){
+      let site;
+      if(arena.large){
+        const angle=random()*TAU,r=SUPPLY.localRange*Math.sqrt(random());
+        const x=origin.x+r*Math.cos(angle),y=origin.y+r*Math.sin(angle);
+        if(x<pad||x>arena.width-pad||y<pad||y>arena.height-pad||arena.solid(x,y,pad))continue;
+        site={x,y};
+      }else site=sites[(offset+i)%sites.length];
       const close=o=>dist(o,site)<SUPPLY.spacing;
       if(players.some(p=>p.hp&&dist(site,p)<SUPPLY.playerGap))continue;
       if(loot.some(close)||supplies.some(close)||cargo&&close(cargo))continue;

@@ -41,13 +41,15 @@ export class Horde {
         if(pending[type]>0){types.push(type);pending[type]--}
       }
     }
-    for(const {type,x,y,target} of deployment(g,types)){
-      const z=this.create(type,x,y);
+    for(const {type,x,y,target,existing} of deployment(g,types,total)){
+      const z=existing||this.create(type,x,y);
       if(type==='boss')g.boss=z;
-      if(type!=='gold'){
+      if(z.type!=='gold'){
         z.target=target;z.alert=FRONT.approach;z.marching=true;
+        // Spread the first route searches across frames when the front is behind cover.
+        z.point=null;z.route=(z.id%GAME.hz)/GAME.hz*FRONT.stagger;
       }
-      g.foes.push(z);
+      if(!existing)g.foes.push(z);
     }
   }
   onDeath(z){
@@ -162,6 +164,7 @@ export class Horde {
     let dx,dy,speed;
     if(z.target){
       if(arena.clear(z,z.target,WORLD.clearance))z.point=z.target;
+      else if(z.marching&&!z.point&&z.route>0)return;
       else if(!z.point||z.route<=0||dist(z,z.point)<2){
         z.point=arena.waypoint(z,z.target);
         z.route=z.marching?FRONT.approach:AI.pathRefresh;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Layout,stockCity,catalog } from '../src/world/layout.js';
+import { highlands } from '../src/world/Region.js';
 import { Match } from '../src/simulation/Match.js';
 import { GAME,SUPPLY,FRONT } from '../src/config/rules.js';
 import { COOP } from '../src/config/coop.js';
@@ -104,6 +105,33 @@ test('a single distant front approaches the old position, never follows a fleein
     for(const z of g.foes)if(z.type!=='gold')assert.deepEqual(z.target,{x,y});
   }
 });
+test('the whole front respects every living player and ignores nests in their view',()=>{
+  const map=Layout.empty(3);
+  map.items.push({t:'nest',x:340,y:660});
+  const g=new Match(map,184);
+  const partner=g.addPlayer(2);
+  Object.assign(partner,{x:340,y:660});
+  g.foes=[];g.finish(false);g.horde.begin();
+  assert.equal(g.foes.length,wavePlan(2,g.rules).total);
+  for(const z of g.foes)for(const p of g.players){
+    assert(dist(z,p)>=GAME.safeSpawn);
+    assert(!visible(g.viewFor(p),z.x,z.y,FRONT.margin));
+  }
+});
+
+test('supplies stay in their regional settlement after repeated refreshes',()=>{
+  const g=new Match(highlands(80),15);
+  const homes=g.arena.objects.filter(o=>['med','ammo','energy','armor'].includes(o.t));
+  for(let turn=0;turn<3;turn++){
+    for(const [index,b] of g.supplies.entries()){
+      assert(dist(b,homes[index])<=SUPPLY.localRange);
+      assert(!g.arena.solid(b.x,b.y));
+      b.cool=.001;
+    }
+    g.drops.collect(1/GAME.hz);
+  }
+});
+
 test('a cleared wave stays clear and wounded survivors fight during rest, then join the next wave',()=>{
   const g=new Match(Layout.empty(),11),p=g.p;
   for(const z of g.foes)g.combat.hit(z,999);
@@ -129,6 +157,19 @@ test('overlapping waves stay bounded and a timed-out boss leaves survivors intac
   const boss=g.boss;assert(boss);
   const count=g.foes.length;
   g.finish(false);assert(!g.foes.includes(boss));assert.equal(g.foes.length,count-1);
+});
+test('a saturated map can launch another attack without teleporting or cloning survivors',()=>{
+  const g=new Match(Layout.empty(),440);
+  const idle=Array.from({length:GAME.maxCount},(_,i)=>{
+    const z=g.horde.create('normal',g.p.x+(i%2?1000:-1000),g.p.y+i);
+    z.hp=1;return z;
+  });
+  const points=idle.map(({x,y,hp,id})=>({x,y,hp,id}));
+  g.foes=idle.slice();g.finish(false);g.horde.begin();
+  const active=g.foes.filter(z=>z.marching);
+  assert(active.length>0&&active.length<=g.horde.plan.total);
+  assert(active.every(z=>z.x===active[0].x));
+  assert.deepEqual(g.foes.map(({x,y,hp,id})=>({x,y,hp,id})),points);
 });
 test('server restores the same loot, moving front and future supply rolls for both players',()=>{
   const r=new Room('ABC123',stockCity,1);
