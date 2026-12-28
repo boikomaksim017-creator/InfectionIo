@@ -53,7 +53,7 @@ export function channel(socket,service){
       number=seq=input.seq;
       const timer=new Timing();
       lastInput=timer.start;
-      const reply=await service.handle({...seat,input,since,perf:data.perf},timer.start,timer);
+      const reply=await service.handle({...seat,input,since,perf:data.perf},timer.start,timer,wantsPush);
       if(ended)return;
       const body=update(reply.packet);
       if(!reply.stale){

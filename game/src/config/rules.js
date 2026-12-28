@@ -9,7 +9,7 @@ export const WORLD = Object.freeze({
 export const REGION=Object.freeze({
   sizes:[20,40,80],district:4200,metre:42,maxZoom:640,detailZoom:.8,
   maxObjects:2400,maxWalls:640,maxPaint:12000,bucket:1050,routeRange:1500,
-  nearSites:1750,spawnRadius:1850,retireRadius:3400,radar:4900
+  nearSites:1750,spawnRadius:1850,retireRadius:3400,coarseRadius:2520,coarseStep:6,radar:4900
 });
 export function regional(size){return REGION.sizes.includes(size)}
 export function sector(x,y){

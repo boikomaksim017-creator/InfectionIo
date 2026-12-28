@@ -54,7 +54,8 @@ export class Motion {
     };
     const enemies=new Map(old.foes.map(z=>[z.id,z]));
     for(const z of frame.foes)blend(z,enemies.get(z.id));
-    for(const a of frame.players)if(a!==p&&a.hp)blend(a,old.players.find(b=>b.hp&&b.serial===a.serial));
+    const allies=new Map(old.players.filter(b=>b.hp).map(b=>[b.serial,b]));
+    for(const a of frame.players)if(a!==p&&a.hp)blend(a,allies.get(a.serial));
     this.history=this.history.filter(sample=>sample.seq>ack);
     let seconds=0;
     for(let i=this.history.length-1;i>=0;i--){

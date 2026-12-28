@@ -27,15 +27,30 @@ export class FrameDecoder {
     if(packet.version!==PROTOCOL||!Number.isSafeInteger(packet.tick)||packet.tick<=this.tick)return null;
     const p=packet.players.find(a=>a.id===playerId);
     if(!p)throw Error('Missing local player');
-    if(!packet.players.every(hasPosition)){
+    let players=packet.players;
+    if(packet.units){
+      const byId=new Map(packet.frame.roster.map(a=>[a.id,a]));
+      players=[p];
+      for(const [id,x,y,angle,hp,gun,flags,reload=0,spin=0,rotor=0,wind=0,hand=0,wait=0] of packet.units){
+        const entry=byId.get(id);
+        if(!entry)throw Error('Неизвестный участник');
+        players.push({...entry,x,y,angle:angle/100,hp,gun,walk:!!(flags&1),hurt:flags&2,ammo:flags&4,
+          energy:flags&8,reload,spin,rotor,wind,hand,wait});
+      }
+    }
+    if(!players.every(hasPosition)){
       if(this.tick<0)throw Error('Арена прислала неверную позицию игрока');
       return null;
     }
-    for(const player of packet.players)player.skin=skinId(player.skin);
+    for(const player of players)player.skin=skinId(player.skin);
     this.tick=packet.tick;
-    for(const [id,hp] of packet.cover)this.arena.objects[id].hp=hp;
-    this.arena.walls=this.arena.objects.filter(o=>isWall(o)&&o.hp!==0);
-    return {...packet.frame,arena:this.arena,rules:this.arena.layout.settings,p,score:p.score,players:packet.players,
+    let dirty=false;
+    for(const [id,hp] of packet.cover){
+      const o=this.arena.objects[id];
+      if(o.hp!==hp){o.hp=hp;dirty=true}
+    }
+    if(dirty)this.arena.walls=this.arena.objects.filter(o=>isWall(o)&&o.hp!==0);
+    return {...packet.frame,arena:this.arena,rules:this.arena.layout.settings,p,score:p.score,players,
       view:p.view,activeGun:p.activeGun,nearItem:p.nearItem,coverId:p.coverId,
       clock:packet.tick/GAME.hz,foes:packet.foes,boss:packet.foes.find(z=>z.id===packet.bossId)||null};
   }

@@ -12,8 +12,8 @@ export class Channel {
     url.protocol=url.protocol==='https:'?'wss:':'ws:';
     url.pathname='/stream';
     url.search=url.hash='';
-    const socket=this.socket=session.actor?new WebSocket(url,'arena.'+session.reportId):new WebSocket(url);
-    this.seat={stream:1,compact:1,push:session.actor?1:undefined,version:PROTOCOL,code:session.code,token:session.token};
+    const socket=this.socket=session.region?new WebSocket(url,'region.'+session.code):session.actor?new WebSocket(url,'arena.'+session.reportId):new WebSocket(url);
+    this.seat={stream:1,compact:1,push:session.actor||session.region?1:undefined,version:PROTOCOL,code:session.code,token:session.token};
     const fail=()=>this.close();
     this.timer=setTimeout(fail,NET.openMs);
     socket.onopen=()=>{clearTimeout(this.timer);this.ready=true};

@@ -120,21 +120,23 @@ export class Hud extends Painter {
     c.restore();
   }
   leaderboard(){
-    const list=standings(this.g.players);
-    const full=this.ui.showBoard;
+    const sorted=standings(this.g.roster||this.g.players),full=this.ui.showBoard;
+    const list=sorted.slice(0,full?12:6);
+    const rank=sorted.findIndex(p=>p.serial===this.g.p.serial);
+    if(rank>=list.length)list[list.length-1]=sorted[rank];
     const x=full?456:1100,y=full?215:94,w=full?488:276,h=full?41:26;
     const col=full?22:14;
     this.rect(x,y,w,42+list.length*h,12,'#fffef9ee','#171914',2);
-    this.text(full?'ИГРОК':'ТОП  ·  TAB',x+col,y+23,full?17:14,'#415032','left');
+    this.text(full?'ИГРОК':this.g.roster?'ТОП · '+sorted.length:'ТОП  ·  TAB',x+col,y+23,full?17:14,'#415032','left');
     this.text('УБИТО',x+w-(full?145:83),y+23,full?17:13,'#415032','right');
     this.text('ОЧКИ',x+w-col,y+23,full?17:13,'#415032','right');
     list.forEach((p,i)=>{
       const cy=y+33+i*h;
-      if(p===this.g.p)this.rect(x+6,cy,w-12,h-1,6,'#e1fa98','transparent',0);
+      if(p.serial===this.g.p.serial)this.rect(x+6,cy,w-12,h-1,6,'#e1fa98','transparent',0);
       this.oval(x+col+4,cy+h/2,5,5,p.away?'#93948a':COOP.colors[p.id-1]);
       const size=full?19:15,base=cy+h*.7;
       const name=full||p.name.length<=9?p.name:p.name.slice(0,8)+'…';
-      this.text((i+1)+'  '+name,x+col+15,base,size,'#161914','left');
+      this.text((sorted.indexOf(p)+1)+'  '+name,x+col+15,base,size,'#161914','left');
       if(full)this.text(p.away?'Нет связи':p.hp?'♥ '+p.hp:Math.ceil(p.respawn)+' с',x+255,base,16,'#814031');
       this.text(p.kills,x+w-(full?145:83),base,size,'#161914','right');
       this.text(p.points,x+w-col,base,size,'#161914','right');
@@ -161,6 +163,12 @@ export class Hud extends Painter {
     for(const o of foes)if(near(o)&&['boss','gold'].includes(o.type))this.oval(o.x,o.y,110,110,o.type==='gold'?'#fff855':'#c83751');
     if(this.g.cargo&&near(this.g.cargo))this.oval(this.g.cargo.x,this.g.cargo.y,110,110,'#ff6327');
     c.strokeStyle='#33566f';c.lineWidth=28;c.strokeRect(this.view.x,this.view.y,this.view.w,this.view.h);
+    if(this.g.roster){
+      const ids=new Set(players.map(a=>a.id));
+      for(const a of this.g.roster)if(a.hp&&!a.away&&!ids.has(a.id)){
+        this.oval(clamp(a.x,x+100,x+210/k-100),clamp(a.y,y+100,y+126/k-100),55,55,COOP.colors[a.id-1]);
+      }
+    }
     for(const a of players)if(a.hp){
       const u=clamp(a.x,x+100,x+210/k-100),v=clamp(a.y,y+100,y+126/k-100);
       this.oval(u,v,125,125,'#17201e');this.oval(u,v,89,89,COOP.colors[a.id-1]);
@@ -245,7 +253,7 @@ export class Hud extends Painter {
       this.c.fillStyle='#ff6745';this.c.fillRect(397,48,95*this.g.p.spin,6);
     }else this.text(this.g.activeGun?this.g.p.ammo+' / '+gun.cap:'∞',304,59,20,this.g.activeGun&&this.g.p.ammo<=gun.cap*.2?'#cc3318':'#454a43','left');
     this.text(this.g.resting?'ПЕРЕРЫВ':'ВОЛНА  '+this.g.wave+' / '+this.g.rules.waves,641,35,23);
-    this.text('ЗОМБИ  '+this.g.foes.length,641,59,17,this.g.foes.length?'#9b3024':'#346329');
+    this.text('ЗОМБИ  '+(this.g.totalFoes??this.g.foes.length),641,59,17,(this.g.totalFoes??this.g.foes.length)?'#9b3024':'#346329');
     this.rect(762,17,100,45,12,this.g.resting?'#9bdcff':'#c7f640');
     this.text(timer(this.g.left),812,49,27);
     this.scoreBadge(922,15,242,46);const session=this.ui.session;
@@ -292,7 +300,7 @@ export class Hud extends Painter {
     let label='',color='white';
     if(this.g.resting){
       const next=this.g.wave%this.g.rules.waves+1;
-      const prefix=this.g.finalResult||(this.g.foes.length?'Осталось зомби: '+this.g.foes.length:
+      const prefix=this.g.finalResult||((this.g.totalFoes??this.g.foes.length)?'Осталось зомби: '+(this.g.totalFoes??this.g.foes.length):
         this.g.rules.bossEvery&&next%this.g.rules.bossEvery===0?'Приближается босс':'Зачищено');
       label=prefix+'   ·   Волна '+next+' через '+Math.ceil(this.g.left-1e-8)+' с';
       if(this.g.finalResult)color='#d6fa83';

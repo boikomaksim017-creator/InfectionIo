@@ -31,6 +31,11 @@ export class Lobby {
     $('#coopOpen').onclick=()=>this.open();
     $('#coopBack').onclick=()=>this.cancel();
     $('#couch').onclick=()=>this.app.start(undefined,undefined,true);
+    const region=$('#regionHost');
+    if(region)region.onclick=()=>{
+      $('#coopMap').textContent='Северный рубеж · 8 × 8 км · до 100 игроков';
+      this.connect({action:'region'});
+    };
     $('#host').onclick=()=>this.connect({action:'create',layout:this.map,first:this.wave});
     $('#join').onclick=()=>{
       const code=$('#roomCode').value.trim().toUpperCase();

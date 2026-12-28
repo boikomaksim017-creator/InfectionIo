@@ -3,7 +3,8 @@ import { Timing } from './Timing.js';
 import { Realtime } from './Realtime.js';
 import { openStream } from './Stream.js';
 import { HostedRooms } from './HostedRooms.js';
-import { NET } from '../src/config/coop.js';
+import { newRegionCode } from './Rooms.js';
+import { NET,regionCode } from '../src/config/coop.js';
 import { WORLD } from '../src/config/rules.js';
 
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
@@ -16,12 +17,15 @@ export function worker(html){
       if(request.method==='GET'&&url.pathname==='/'){
         const user=identity(request,url);
         const page=user===null?html:html.replace('id="identity" content="off"','id="identity" content="'+(user?'member':'guest')+'"');
-        return new Response(page,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
+        const served=env.ARENAS?page:page.replace('id="regionHost"','id="regionHost" hidden');
+        return new Response(served,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
       }
       if(request.method==='GET'&&url.pathname==='/stream'&&typeof WebSocketPair!=='undefined'){
         const origin=request.headers.get('Origin');
         if(origin&&origin!==url.origin)return new Response('Forbidden',{status:403});
         if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Upgrade required',{status:426});
+        const zone=request.headers.get('Sec-WebSocket-Protocol')?.match(/^region\.(R[A-F0-9]{5})$/)?.[1];
+        if(zone&&env.ARENAS)return env.ARENAS.get(env.ARENAS.idFromName('region.'+zone)).fetch(request);
         const route=request.headers.get('Sec-WebSocket-Protocol')?.match(/^arena\.([A-F0-9]{12})$/)?.[1];
         if(env.ARENAS&&route)return env.ARENAS.get(env.ARENAS.idFromName(route)).fetch(request);
         return openStream(env,ctx,geometry,realtime);
@@ -36,6 +40,13 @@ export function worker(html){
         const raw=await request.arrayBuffer();
         if(raw.byteLength>limit)throw Error('Карта слишком большая');
         const data=JSON.parse(new TextDecoder().decode(raw));
+        if(data?.action==='region'||regionCode(data?.code)){
+          if(!env.ARENAS)throw Error('Для большой карты нужен сервер ARENAS');
+          if(raw.byteLength>NET.bodyExtra)throw Error('Слишком большой запрос');
+          const code=data.action==='region'?newRegionCode():data.code;
+          const actor=env.ARENAS.get(env.ARENAS.idFromName('region.'+code));
+          return actor.fetch('https://arena.internal/region',{method:'POST',body:JSON.stringify({...data,code})});
+        }
         const service=new HostedRooms(env.DB,geometry,ctx);
         if(env.ARENAS)service.onAdmission=async(route,payload)=>{
           const actor=env.ARENAS.get(env.ARENAS.idFromName(route));

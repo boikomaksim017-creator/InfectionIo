@@ -1,8 +1,13 @@
 // Match distances in world pixels, durations in seconds. Transport deadlines in ms.
 export const COVER=Object.freeze({reach:70,health:36,attackRange:39,attackDelay:.75,damage:2,bossDamage:9});
+export const REGION_NET=Object.freeze({
+  capacity:100,size:80,metres:[30,60,100],ticks:[2,4,12],rosterTicks:60,spawnRings:16
+});
+export function regionCode(code){return typeof code==='string'&&/^R[A-F0-9]{5}$/.test(code)}
+const palette=['#46deff','#ffbf44','#ce97ff','#ff8699','#8bed8a','#ffad75'];
 export const COOP=Object.freeze({
   capacity:6,privateCapacity:4,nickLength:12,respawn:5,protection:2,spacing:66,screenPadding:100,
-  colors:['#46deff','#ffbf44','#ce97ff','#ff8699','#8bed8a','#ffad75']
+  colors:Array.from({length:REGION_NET.capacity},(_,i)=>palette[i%palette.length])
 });
 export const NET=Object.freeze({
   reconnectMs:800,reconnectMaxMs:12800,stableReplies:3,

@@ -1,7 +1,9 @@
 import { juggernaut,startKit } from '../src/config/classes.js';
 import { nickname,skinId } from '../src/config/skins.js';
 import { MatchLog } from './MatchLog.js';
-import { COOP,NET } from '../src/config/coop.js';
+import { highlands } from '../src/world/Region.js';
+import { Interest } from './Interest.js';
+import { COOP,NET,REGION_NET,regionCode } from '../src/config/coop.js';
 import { command,PROTOCOL,snapshot } from '../src/network/protocol.js';
 import { expedition } from '../src/world/expedition.js';
 import { Match } from '../src/simulation/Match.js';
@@ -10,6 +12,7 @@ function randomHex(bytes){
   return Array.from(crypto.getRandomValues(new Uint8Array(bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 }
 
+export function newRegionCode(){return 'R'+randomHex(3).slice(0,5).toUpperCase()}
 // Private codes are hexadecimal. Public identifiers never appear in the code lobby.
 export function isPublic(code){return typeof code==='string'&&code.startsWith('Q')}
 export function timeoutFor(code){return isPublic(code)?NET.publicDisconnectMs:NET.disconnectMs}
@@ -34,7 +37,7 @@ function playerName(value,id,others){
   const base=nickname(value)||'Игрок '+id;
   const taken=new Set(others.map(p=>p.name.toLowerCase()));
   let name=base;
-  for(let n=2;taken.has(name.toLowerCase());n++)name=base.slice(0,COOP.nickLength-2)+' '+n;
+  for(let n=2;taken.has(name.toLowerCase());n++)name=base.slice(0,COOP.nickLength-1-String(n).length)+' '+n;
   return name;
 }
 
@@ -75,6 +78,7 @@ export class Room {
     this.log=new MatchLog();
     this.peers=new Map();
     this.started=false;
+    if(regionCode(code))this.interest=new Interest(this);
   }
   previous(key){
     return key&&[...this.peers.values()].find(peer=>peer.profile===key);
@@ -82,8 +86,8 @@ export class Room {
   join(now,name,key=null,skin){
     if(this.game.over)throw Error('Матч окончен');
     const previous=this.previous(key);
-    if(!previous&&!isPublic(this.code)&&this.peers.size>=COOP.privateCapacity)throw Error('В комнате уже четыре игрока');
-    if(!previous&&this.peers.size>=COOP.capacity)throw Error('Арена заполнена');
+    if(!previous&&!this.interest&&!isPublic(this.code)&&this.peers.size>=COOP.privateCapacity)throw Error('В комнате уже четыре игрока');
+    if(!previous&&this.peers.size>=(this.interest?REGION_NET.capacity:COOP.capacity))throw Error('Арена заполнена');
     let id=1;
     while(this.game.players.some(p=>p.id===id))id++;
     // Rotate the connection token. Delayed leave/poll from the old page cannot touch this player.
@@ -98,12 +102,14 @@ export class Room {
     const peer=new Peer(p,now);
     if(key)peer.profile=key;
     this.peers.set(peer.token,peer);
+    this.interest?.invalidate();
     this.log.add(this.game,previous?'resume':'join',p,{id,hp:p.hp});
     if(this.peers.size>=2)this.started=true;
     return {code:this.code,token:peer.token,id:p.id,layout:this.game.arena.layout,...this.state(peer)};
   }
   state(peer){
     if(!this.started)return {waiting:true};
+    if(this.interest)return {packet:this.interest.packet(peer)};
     const packet=snapshot(this.game,peer.ack);
     for(const member of this.peers.values()){
       if(peer.lastSeen-member.lastSeen>NET.awayMs)
@@ -116,6 +122,7 @@ export class Room {
   leave(peer,now=peer.lastSeen,why='leave',client){
     this.log.departure(this,peer,now,why,client);
     this.peers.delete(peer.token);
+    this.interest?.invalidate();
     this.game.players=this.game.players.filter(a=>a!==peer.player);
     this.game.follow();
     if(this.game.over)this.log.finish(this,now,this.peers.size?'last_alive_'+why:'empty_'+why);
@@ -132,7 +139,9 @@ export class Room {
     this.log.step(this,now,events,down);
     for(const peer of this.peers.values()){
       if(now-peer.lastSeen>NET.awayMs){peer.events=[];continue}
-      peer.events.push(...events);
+      if(this.interest){
+        for(const e of events)if(this.interest.visible(peer.player,e))peer.events.push(e);
+      }else peer.events.push(...events);
       if(peer.events.length>NET.eventLimit)peer.events.splice(0,peer.events.length-NET.eventLimit);
     }
   }
@@ -153,10 +162,20 @@ export class Rooms {
     this.list.set(room.code,room);
     return room.join(now,name,key,skin);
   }
+  region(code,data,now){
+    if(data?.version!==PROTOCOL)throw Error('Обновите страницу игры');
+    if(!regionCode(code)||this.list.has(code))throw Error('Код уже занят. Создайте комнату ещё раз');
+    if(this.list.size>=NET.rooms)throw Error('Сервер заполнен');
+    const room=new Room(code,highlands(REGION_NET.size),1);
+    const seat=room.join(now,data.name,profileKey(data.profile),data.skin);
+    this.list.set(code,room);
+    return seat;
+  }
   handle(data,now){
     if(data?.version!==PROTOCOL)throw Error('Обновите страницу игры');
     const {action,layout,first,token,input,name,skin}=data;
     const key=profileKey(data.profile);
+    if(action==='region')return this.region(newRegionCode(),data,now);
     if(action==='quick')return this.quick(now,name,key,skin,data.zone);
     if(action==='create'){
       if(this.list.size>=NET.rooms)throw Error('Сервер заполнен');

@@ -51,6 +51,7 @@ export class RemoteSession {
     this.publicMatch=options.action==='quick';
     const data=await this.request(options);
     if(/^[0-9A-F]{12}$/.test(data.reportId))this.reportId=data.reportId;
+    this.region=data.region===1;
     this.actor=!!this.reportId&&data.actor===1;
     this.stream=data.stream===1&&typeof WebSocket==='function';
     this.period=data.period||NET.pollMs;
@@ -164,7 +165,7 @@ export class RemoteSession {
     this.elapsed+=elapsed*1000;
     if(this.prepareStream(performance.now()))return;
     // Bound traffic and overlap round trips only on the hosted transport.
-    const companions=this.limit>1?this.current.players.filter(p=>!p.away&&p.id!==this.id).length:0;
+    const companions=!this.region&&this.limit>1?this.current.players.filter(p=>!p.away&&p.id!==this.id).length:0;
     const streaming=this.channel?.ready;
     const fast=streaming&&this.channel.memory;
     this.limit=streaming?NET.socketWindow:this.period===NET.cloudPollMs?NET.inFlight:1;
