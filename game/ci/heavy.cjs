@@ -19,7 +19,10 @@ module.exports=async function heavy(browser,base){
       await p.click('#saveSuit');await p.waitForSelector('#closet',{state:'hidden'});
       assert.equal(await p.evaluate(()=>localStorage.getItem('infectionSkin')),mobile?'1002':'1001');
       await p.click('#launch');
-      if(!mobile){
+      if(mobile){
+        await p.waitForTimeout(500);
+        assert(!await p.isVisible('#touchSwap'));
+      }else{
         await p.mouse.move(860,410);await p.mouse.down();await p.waitForTimeout(1400);
         await p.screenshot({path:'diagnostics/heavy-play.png'});await p.mouse.up();
       }

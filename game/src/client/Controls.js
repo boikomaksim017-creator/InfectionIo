@@ -63,6 +63,7 @@ export class Controls {
   }
   show(){
     this.panel.hidden=!this.touch||this.app.mode!=='play';
+    $('#touchSwap').hidden=!!arsenal[this.app.scene?.g?.activeGun]?.windup;
     $('#touchRank').hidden=this.panel.hidden||!this.app.session?.remote;
     if(this.app.mode==='play'){this.layout=this.size();this.app.scene?.resize?.()}
   }

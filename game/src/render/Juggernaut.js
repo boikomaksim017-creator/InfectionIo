@@ -57,8 +57,14 @@ export function heavyFighter(c,s,x,y,flip,step,pose){
     line(u-5,v-18,u+4,v-18,3,s.accent);
   }
   c.translate(0,-Math.abs(step)*3+recover*3);
+  const swing=Math.atan2(Math.sin(angle),Math.abs(Math.cos(angle)))*.85-.37+tilt;
   const grip=()=>{
-    c.save();c.translate(7,3);c.rotate(Math.atan2(Math.sin(angle),Math.abs(Math.cos(angle)))*.85-.37+tilt);
+    for(const h of [-10,26]){
+      const elbow=h<0?-31:31,hx=7+h*Math.cos(swing),hy=3+h*Math.sin(swing);
+      line(elbow,3,hx,hy,17);line(elbow,3,hx,hy,11,s.steel);
+      line(elbow,0,hx,hy-3,2,s.rim);
+    }
+    c.save();c.translate(7,3);c.rotate(swing);
     axe(c,s);
     for(const h of [-10,26]){
       box(h-8,-9,17,19,5,s.shade);
@@ -98,7 +104,7 @@ export function heavyPortrait(canvas,s,angle,step){
   const c=canvas.getContext('2d'),flip=Math.cos(angle)<0,k=Math.min(canvas.width,canvas.height)/164;
   c.clearRect(0,0,canvas.width,canvas.height);
   c.save();c.translate(canvas.width/2,canvas.height/2);c.scale(k,k);
-  const x=-25*Math.cos(angle),y=11-18*Math.sin(angle);
+  const x=-26*Math.cos(angle),y=11-22*Math.sin(angle);
   brush(c).oval(x,y+34,34,7,'#16213238',null);
   heavyFighter(c,s,x,y,flip,step,{angle});
   c.restore();

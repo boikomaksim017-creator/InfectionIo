@@ -100,7 +100,7 @@ export function survivor(c,id,x,y,flip=false,step=0,pose={}){
 function hitTilt(kick){return Math.min(.09,kick*.008)}
 export function portrait(canvas,id,angle=.32,weapon=1,step=0,time=0){
   const style=heavySkin(id);
-  if(style)return heavyPortrait(canvas,style,angle,step,time);
+  if(style)return heavyPortrait(canvas,style,angle,step);
   const c=canvas.getContext('2d'),size=canvas.width;
   c.clearRect(0,0,size,size);
   c.save();c.scale(size/120,size/120);
