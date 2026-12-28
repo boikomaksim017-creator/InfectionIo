@@ -10,7 +10,9 @@ module.exports=async function regionChrome(browser){
   const page=await browser.newPage({viewport:{width:1400,height:840}});
   const clients=[],errors=[];
   let timer;
-  page.on('pageerror',e=>errors.push(e.message));
+  page.on('pageerror',e=>{errors.push(e.message);console.log('REGION page error',e.message,e.stack?.slice(0,350))});
+  page.on('console',m=>{if(m.type()==='error')console.log('REGION browser error',m.text().slice(0,200))});
+  page.on('response',r=>{if(r.status()>=400)console.log('REGION HTTP',r.status(),new URL(r.url()).pathname)});
   page.setDefaultTimeout(11000);
   try{
     const base=await mf.ready;
@@ -45,7 +47,19 @@ module.exports=async function regionChrome(browser){
         s.ws.send(JSON.stringify(data));
       }
     },50);
-    await page.waitForFunction(()=>window.fixture.session?.transport==='WS'&&fixture.session.frame().players.length===100);
+    const probe=()=>page.evaluate(()=>{
+      const a=window.fixture,s=a.session;
+      return {mode:a.mode,region:s?.region,stream:s?.stream,transport:s?.transport,tick:s?.decoder?.tick,
+        players:s?.frame()?.players?.length,error:s?.error,ready:s?.channel?.ready,
+        waiting:!!a.lobby.pending,status:document.querySelector('#coopStatus').textContent.split('\\n').at(-1)};
+    });
+    try{
+      await page.waitForFunction(()=>window.fixture.session?.transport==='WS'&&fixture.session.frame().players.length===100);
+    }catch(error){
+      console.log('REGION failed UI',await probe());
+      await page.screenshot({path:'diagnostics/region-debug.png'});
+      throw error;
+    }
     const measure=await page.evaluate(async()=>{
       const app=window.fixture,s=app.session,draw=app.scene.draw;
       const start=performance.now(),tick=s.decoder.tick;

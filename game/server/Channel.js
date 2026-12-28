@@ -25,11 +25,12 @@ export function channel(socket,service){
   }
   function push(now){
     if(ended||now-lastInput>NET.pushIdleMs)return stop();
-    // A regional clock already paces the whole room. Staggered send times at
-    // the back of a large fan-out must not suppress the next shared tick.
-    if(busy||(!service.paced&&now-lastSent<NET.streamMs-3))return;
+    // Active regional clients already receive updates on their input replies.
+    // The shared timer fills gaps for idle clients and slower input streams.
+    if(busy||(service.paced?now-lastInput<NET.streamMs+4:now-lastSent<NET.streamMs-3))return;
     try{
       const packet=service.push(seat,now);
+      if(packet===false)return;
       if(!packet)return stop();
       if(packet.tick>delta.last.tick||packet.frame.over)
         socket.send(JSON.stringify({push:1,memory:true,...update(packet)}));

@@ -1,7 +1,7 @@
 import { Rooms,timeoutFor } from './Rooms.js';
 import { channel } from './Channel.js';
 import { GAME } from '../src/config/rules.js';
-import { NET } from '../src/config/coop.js';
+import { NET,REGION_NET } from '../src/config/coop.js';
 
 // A regional room never crosses a storage lease. HTTP fallback and WS enter
 // the same synchronous simulation in the same Durable Object.
@@ -41,7 +41,17 @@ export class RegionHost {
     if(!this.rooms.list.has(this.code))return new Response('Room unavailable',{status:404});
     const [client,socket]=Object.values(new WebSocketPair());
     socket.accept();
-    let initial=true;
+    let next=0;
+    const frame=(room,peer)=>{
+      const state=room.state(peer);
+      if(state.packet){
+        const every=REGION_NET.ticks[0];
+        // Coalesce a backed-up burst into one update. No input or hit is skipped.
+        next=Math.max(next+every,state.packet.tick+1);
+        if(next===state.packet.tick+1&&state.packet.tick%every===0)next++;
+      }
+      return state;
+    };
     const lookup=(data,now)=>{
       const room=this.advance(now);
       const peer=data.code===this.code&&room?.peers.get(data.token);
@@ -53,17 +63,15 @@ export class RegionHost {
       handle:(data,now,timer,pushing)=>{
         const {room,peer}=lookup(data,now);
         peer.accept(data.input,now);
-        if(initial||!pushing||room.game.over){
-          const state=room.state(peer);
-          if(state.packet)initial=false;
-          return {...state,memory:true};
-        }
+        if(!pushing||room.game.over||room.game.tick>=next)
+          return {...frame(room,peer),memory:true};
         return {memory:true};
       },
       subscribe:fn=>this.clock.subscribe(fn),
       push:(seat,now)=>{
         const {room,peer}=lookup(seat,now);
-        return room.state(peer).packet;
+        if(room.game.tick<next&&!room.game.over)return false;
+        return frame(room,peer).packet;
       }
     });
     return new Response(null,{status:101,webSocket:client,headers:{'Sec-WebSocket-Protocol':'region.'+this.code}});

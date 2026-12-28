@@ -22,7 +22,7 @@ export function worker(html){
       }
       if(request.method==='GET'&&url.pathname==='/stream'&&typeof WebSocketPair!=='undefined'){
         const origin=request.headers.get('Origin');
-        if(origin&&origin!==url.origin)return new Response('Forbidden',{status:403});
+        if(origin&&origin!==url.origin.replace(/^ws/,'http'))return new Response('Forbidden',{status:403});
         if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Upgrade required',{status:426});
         const zone=request.headers.get('Sec-WebSocket-Protocol')?.match(/^region\.(R[A-F0-9]{5})$/)?.[1];
         if(zone&&env.ARENAS)return env.ARENAS.get(env.ARENAS.idFromName('region.'+zone)).fetch(request);
