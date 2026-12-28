@@ -511,3 +511,49 @@ body.reel{display:block;height:auto;min-height:100dvh;background:#f6f5e9;color:#
  #heavyLooks span,#heavyStats b,#heavyPanel p,#axeLabel{font-size:12px}
  #closet #kitBar button{font-size:clamp(10px,3vw,13px)}
 }
+
+/* Survival keeps its controls separate from the arcade HUD and editor. */
+#longPlay{padding:.52em 1em;font-size:.95em;background:#ffc75a;white-space:nowrap}
+#lifeStart,#lifePanel{color:#1b231d;background:#fffef5;border:3px solid #142118;border-radius:18px;box-shadow:5px 6px 0 #152018}
+#lifeStart{width:min(490px,93vw);max-height:92dvh;padding:24px;font:700 clamp(14px,1.3vw,17px) Arial}
+#lifeStart::backdrop{background:#121c18a8}
+#lifeStart h2{margin:.25em 0;font:italic 1000 2.2em Arial;letter-spacing:-.06em}
+#lifeStart p{line-height:1.42;font-weight:600;color:#434c42}
+#lifeStart small{font-size:.77em;letter-spacing:.08em}
+#lifeStart button{padding:.68em .85em;font-size:1em;margin:4px 4px 4px 0;border-width:2px;box-shadow:2px 3px #142118}
+#lifeStart #lifeBack{position:absolute;top:6px;right:6px;background:#fff;padding:.18em .55em;font-size:1.25em}
+#lifeHost{background:#ffcf61}#lifeReturn{background:#99e8ef}
+#lifeHint{margin-top:12px;color:#51604a;font-size:.85em}
+#field{position:absolute;inset:0;pointer-events:none;z-index:4;font:700 clamp(12px,1.26cqw,18px)/1.3 Arial;color:#142118;text-align:left}
+#field button{pointer-events:auto;font:inherit;font-size:.91em;padding:.43em .65em;border:2px solid #17231a;box-shadow:1px 2px 0 #17231a;border-radius:9px;white-space:normal;color:inherit;background:#f9fff0;touch-action:manipulation}
+#field button:hover,#field button.active{background:#c9f863}
+#field button:disabled{opacity:.55;cursor:default;transform:none}
+.lifeTop{position:absolute;left:1.65%;top:11.4%;max-width:95%}
+#lifeStats,#lifeNotice{display:table;background:#17231ae8;color:white;border-radius:8px;padding:.37em .68em}
+#lifeNotice{background:#fff7d4eF;color:#542b18;margin-top:.4em;font-size:.9em}
+#lifeNotice:empty{display:none}
+#lifeBtns,#lifeTabs{display:flex;gap:.32em;flex-wrap:wrap;margin:.4em 0}
+#field #lifeAction{background:#ffce5c}
+#field #lifeRoute{background:#c2f4ff}
+#lifePanel{pointer-events:auto;position:absolute;left:1.65%;top:30%;width:min(445px,45%);max-height:64%;overflow:auto;overscroll-behavior:contain;padding:0 .8em .8em}
+#lifeTabs{position:sticky;top:0;background:#fffef5;padding:.6em 0 .45em;margin:0;flex-wrap:nowrap}
+#field #lifeTabs button{flex:auto;padding:.45em .35em}
+#lifeContent .entry{display:flex;align-items:center;gap:.45em;border-top:1px solid #b6beac;padding:.52em 0}
+#lifeContent .entry>span{flex:1}
+#lifeContent em{display:block;color:#54634e;font-size:.83em;font-style:normal;font-weight:600;margin-top:.12em}
+#lifeContent b{display:block;margin:.45em 0;color:#46573f}
+#lifeContent .entry i{width:.75em;height:.75em;border-radius:3px;border:1.5px solid #182016;flex:none}
+#lifeContent .entry button{white-space:nowrap}
+@media (max-width:850px),(pointer:coarse){
+  #field{font-size:clamp(11px,2.7vw,14px)}
+  .lifeTop{top:max(11%,52px);left:max(5px,env(safe-area-inset-left))}
+  #lifePanel{left:2%;top:27%;width:min(94%,400px);max-height:70%}
+  #field button{min-height:30px}
+  .gameTools{flex-wrap:wrap;justify-content:center}
+}
+@media (max-height:510px){
+  #field{font-size:11px}
+  #lifePanel{left:auto;right:4%;top:8%;max-height:84%;width:48%}
+  .lifeTop{max-width:45%}
+  #lifeBtns{gap:.25em}
+}

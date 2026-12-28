@@ -6,13 +6,15 @@ import { Interest } from './Interest.js';
 import { COOP,NET,REGION_NET,regionCode } from '../src/config/coop.js';
 import { command,PROTOCOL,snapshot } from '../src/network/protocol.js';
 import { expedition } from '../src/world/expedition.js';
+import { Survival } from '../src/simulation/Survival.js';
+import { LIFE } from '../src/config/survival.js';
 import { Match } from '../src/simulation/Match.js';
 
 function randomHex(bytes){
   return Array.from(crypto.getRandomValues(new Uint8Array(bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 }
 
-export function newRegionCode(){return 'R'+randomHex(3).slice(0,5).toUpperCase()}
+export function newRegionCode(long=false){return (long?'S':'R')+randomHex(3).slice(0,5).toUpperCase()}
 // Private codes are hexadecimal. Public identifiers never appear in the code lobby.
 export function isPublic(code){return typeof code==='string'&&code.startsWith('Q')}
 export function timeoutFor(code){return isPublic(code)?NET.publicDisconnectMs:NET.disconnectMs}
@@ -56,48 +58,69 @@ export class Peer {
     this.seq=next.seq;
     this.swap ||= next.swap;
     this.tap ||= next.trigger;
+    if(next.task&&!this.task)this.task=next.task;
     this.input=next;
     this.lastSeen=now;
   }
   consume(now){
     if(!this.input||now-this.lastSeen>NET.idleMs){
+      this.task=undefined;
       this.swap=this.tap=false;
       return;
     }
-    const input={...this.input,swap:this.swap,trigger:this.tap||this.input.trigger};
+    const input={...this.input,task:this.task,swap:this.swap,trigger:this.tap||this.input.trigger};
     this.swap=this.tap=false;
+    this.task=undefined;
     this.ack=input.seq;
     return input;
   }
 }
 
 export class Room {
-  constructor(code,layout,first){
+  constructor(code,layout,first,saved){
     this.code=code;
     this.game=new Match(layout,crypto.getRandomValues(new Uint32Array(1))[0],first);
     this.log=new MatchLog();
     this.peers=new Map();
     this.started=false;
+    if(code.startsWith('S')){
+      new Survival(this.game,saved?.world);
+      this.characters=new Map(saved?.characters||[]);
+      this.started=true;
+      if(saved)this.game.players=[];
+    }
     if(regionCode(code))this.interest=new Interest(this);
+  }
+  saveWorld(){
+    const characters=new Map(this.characters);
+    for(const peer of this.peers.values())characters.set(peer.profile,peer.player);
+    return {world:this.game.survival.save(),characters:[...characters]};
   }
   previous(key){
     return key&&[...this.peers.values()].find(peer=>peer.profile===key);
   }
   join(now,name,key=null,skin){
     if(this.game.over)throw Error('Матч окончен');
+    if(this.characters&&!key)throw Error('Для сохранения нужен профиль устройства');
+    if(this.characters&&!this.characters.has(key)&&this.characters.size>=LIFE.maxProfiles)throw Error('Мир заполнен');
     const previous=this.previous(key);
     if(!previous&&!this.interest&&!isPublic(this.code)&&this.peers.size>=COOP.privateCapacity)throw Error('В комнате уже четыре игрока');
     if(!previous&&this.peers.size>=(this.interest?REGION_NET.capacity:COOP.capacity))throw Error('Арена заполнена');
     let id=1;
     while(this.game.players.some(p=>p.id===id))id++;
     // Rotate the connection token. Delayed leave/poll from the old page cannot touch this player.
-    const p=previous?previous.player:this.peers.size?this.game.addPlayer(id):this.game.p;
+    const p=previous?previous.player:this.peers.size||!this.game.p?this.game.addPlayer(id):this.game.p;
     if(previous)this.peers.delete(previous.token);
     id=p.id;
     const next=skinId(skin??(previous?p.skin:0));
     // Rejoining can change a colour but never reset HP or switch class.
     if(!previous||juggernaut(p)===juggernaut({skin:next}))p.skin=next;
     if(!previous&&juggernaut(p))startKit(p);
+    if(this.characters&&!previous){
+      this.game.survival.enter(p,this.characters.get(key));
+      this.game.follow();
+      this.characters.set(key,p);
+    }
     p.name=playerName(name,id,this.game.players.filter(a=>a!==p));
     const peer=new Peer(p,now);
     if(key)peer.profile=key;
@@ -133,7 +156,7 @@ export class Room {
       if(now-peer.lastSeen>timeoutFor(this.code))this.leave(peer,now,'timeout');
       else inputs[peer.player.id]=peer.consume(now);
     }
-    if(!this.started||this.game.over)return;
+    if(!this.started||this.game.over||!this.peers.size)return;
     const down=this.game.players.some(p=>!p.hp)?this.game.players.filter(p=>!p.hp):null;
     const events=this.game.stepTeam(inputs);
     this.log.step(this,now,events,down);
@@ -175,7 +198,7 @@ export class Rooms {
     if(data?.version!==PROTOCOL)throw Error('Обновите страницу игры');
     const {action,layout,first,token,input,name,skin}=data;
     const key=profileKey(data.profile);
-    if(action==='region')return this.region(newRegionCode(),data,now);
+    if(action==='region'||action==='survival')return this.region(newRegionCode(action==='survival'),data,now);
     if(action==='quick')return this.quick(now,name,key,skin,data.zone);
     if(action==='create'){
       if(this.list.size>=NET.rooms)throw Error('Сервер заполнен');
@@ -195,7 +218,7 @@ export class Rooms {
     if(!peer)throw Error('Подключение завершено');
     if(action==='leave'){
       room.leave(peer,now,'leave',data.observation);
-      if(!room.peers.size)this.list.delete(room.code);
+      if(!room.peers.size&&!room.characters)this.list.delete(room.code);
       return {};
     }
     if(action!=='poll')throw Error('Неизвестный запрос');
@@ -205,7 +228,7 @@ export class Rooms {
   tick(now){
     for(const room of this.list.values()){
       room.step(now);
-      if(!room.peers.size)this.list.delete(room.code);
+      if(!room.peers.size&&!room.characters)this.list.delete(room.code);
     }
   }
 }

@@ -1,0 +1,118 @@
+import { LIFE,STRUCTURES,amount,affordable,plan } from '../config/survival.js';
+import { dist } from '../core/math.js';
+
+export function pay(bag,cost){
+  if(!affordable(bag,cost))return false;
+  for(const [k,n] of Object.entries(cost))bag[k]-=n;
+  return true;
+}
+export function transfer(from,to,k,limit,n=Infinity){
+  const count=Math.min(from[k]||0,limit-amount(to),n);
+  if(count<=0)return 0;
+  from[k]-=count;to[k]=(to[k]||0)+count;
+  return count;
+}
+export function setWalls(arena,buildings){
+  arena.walls=arena.walls.filter(w=>!w.kind);
+  for(const b of buildings)if(b.hp&&!b.open)arena.walls.push(b);
+  arena.rebuild();
+}
+function touches(b,p,r){return Math.abs(b.x-p.x)<b.w+r&&Math.abs(b.y-p.y)<b.h+r}
+export class Outpost {
+  constructor(world){this.world=world;this.all=[];this.serial=0}
+  intersects(b){
+    const g=this.world.g;
+    return [...g.players,...g.foes,g.arena.start].some(a=>touches(b,a,27));
+  }
+  build(p,kind,angle,turn){
+    const g=this.world.g,b=plan(p,kind,angle,turn),a=STRUCTURES[kind];
+    if(this.all.length>=LIFE.maxBuild)return 'Лимит построек в мире';
+    const {arena}=g;
+    if(b.x-b.w<50||b.y-b.h<50||b.x+b.w>arena.width-50||b.y+b.h>arena.height-50||
+      !arena.clear(p,b)||this.intersects(b)||[...arena.walls,...this.all].some(w=>
+        Math.abs(w.x-b.x)<b.w+w.w&&Math.abs(w.y-b.y)<b.h+w.h)||
+      [...this.world.nodes,...this.world.bags,...g.loot,...g.drums].some(q=>touches(b,q,17)))
+      return 'Место занято. Измени направление или отойди';
+    if(!pay(p.bag,a.cost))return 'Недостаточно материалов';
+    Object.assign(b,{t:'barricade',id:--this.serial,hp:a.hp});
+    if(kind==='chest')b.store={};
+    if(kind==='bed'){p.home=b.id;p.guide='home'}
+    if(kind==='rain'){b.level=0;b.fill=LIFE.rain}
+    if(kind==='turret'){b.ammo=0;b.cool=0;b.angle=angle}
+    this.all.push(b);setWalls(arena,this.all);
+    return a.label+' · готово';
+  }
+  work(p,b,op,key){
+    if(!b)return 'Подойди к постройке';
+    const a=STRUCTURES[b.kind];
+    if(op==='fix'){
+      if(b.hp>=a.hp)return 'Постройка цела';
+      const k=Object.keys(a.cost)[0];
+      if(!pay(p.bag,{[k]:1}))return 'Нужен основной материал';
+      b.hp=Math.min(a.hp,b.hp+LIFE.repair);return 'Отремонтировано';
+    }
+    if(op==='salvage'){
+      if(b.store&&amount(b.store))return 'Сначала опустоши склад';
+      if(b.ammo||b.level)return 'Внутри ещё есть запасы';
+      const bag={};
+      for(const [k,n] of Object.entries(a.cost))if(n>1)bag[k]=Math.floor(n/2);
+      this.world.drop(b,bag);b.hp=0;this.clean();
+      return 'Разобрано · забери материалы';
+    }
+    if(b.kind==='chest'){
+      if(op==='empty'){
+        for(const k of Object.keys(p.bag))transfer(p.bag,b.store,k,LIFE.storage);
+        return 'Запас на складе · '+amount(b.store);
+      }
+      if(op==='put'||op==='get'){
+        const moved=op==='put'?transfer(p.bag,b.store,key,LIFE.storage):transfer(b.store,p.bag,key,LIFE.pack);
+        return moved?'Перенесено · '+moved:'Нет места или запасов';
+      }
+      return 'Открой рюкзак для обмена';
+    }
+    if(op!=='service')return 'Подойди к складу';
+    if(b.kind==='bed'){p.home=b.id;p.guide='home';return 'Дом отмечен на компасе'}
+    if(b.kind==='door'){
+      if(b.open&&this.intersects(b))return 'Проход занят';
+      b.open=!b.open;setWalls(this.world.g.arena,this.all);
+      return b.open?'Ворота открыты':'Ворота закрыты';
+    }
+    if(b.kind==='rain'){
+      if(!b.level)return 'Вода ещё собирается';
+      if(amount(p.bag)>=LIFE.pack)return 'Рюкзак полон';
+      b.level--;p.bag.water=(p.bag.water||0)+1;return 'Вода +1';
+    }
+    if(b.kind==='turret'){
+      if(b.ammo>LIFE.clip-LIFE.reload)return 'Магазин заполнен';
+      if(!pay(p.bag,{rounds:1}))return 'Нужны патроны';
+      b.ammo+=LIFE.reload;return 'В турели · '+b.ammo;
+    }
+    return 'Прочность · '+b.hp;
+  }
+  clean(){
+    if(!this.all.some(b=>!b.hp))return;
+    for(const b of this.all)if(!b.hp&&b.store)this.world.drop(b,b.store);
+    this.all=this.all.filter(b=>b.hp);setWalls(this.world.g.arena,this.all);
+  }
+  step(dt){
+    const g=this.world.g;
+    for(const b of this.all){
+      if(!b.hp)continue;
+      if(b.kind==='rain'&&b.level<LIFE.collector&&(b.fill-=dt)<=0){b.level++;b.fill=LIFE.rain}
+      if(b.kind!=='turret'||!b.ammo||(b.cool-=dt)>0)continue;
+      let target,range=LIFE.turretRange;
+      for(const z of g.foes){
+        if(!z.hp||z.hp<0)continue;
+        const d=dist(b,z);
+        if(d>0&&d<=range&&!g.arena.trace(b,z.x-b.x,z.y-b.y,1,0,b.id).wall){target=z;range=d}
+      }
+      if(!target){b.cool=.2;continue}
+      const dx=target.x-b.x,dy=target.y-b.y;
+      b.angle=Math.atan2(dy,dx);b.cool=LIFE.attack;b.ammo--;
+      g.fx.push({x:b.x,y:b.y,dx,dy,time:.09,total:.09});
+      g.horde.noise(b,LIFE.noise);g.sound('hit',b);
+      g.combat.hit(target,2,dx/range,dy/range,18,false,0,-1,0);
+    }
+    this.clean();
+  }
+}

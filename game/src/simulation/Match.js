@@ -37,7 +37,7 @@ export class Match {
     this.follow();this.horde.begin();
   }
   get p(){return this.players.find(a=>a.hp)||this.players[0]}
-  get over(){return !this.players.some(a=>a.hp)}
+  get over(){return !this.survival&&!this.players.some(a=>a.hp)}
   addPlayer(id){
     if(!Number.isInteger(id)||id<1||id>(this.arena.large?REGION_NET.capacity:COOP.capacity)||this.players.some(a=>a.id===id))throw Error('Нет свободного места');
     const p={id,serial:++this.serialPlayer,name:'И'+id,points:0,kills:0};
@@ -94,19 +94,19 @@ export class Match {
   notify(label){this.receipt=label;this.receiptTime=1.8}
   step(input){return this.stepTeam({1:input})}
   stepTeam(inputs){
-    if(this.over)return [];
+    if(this.over||!this.players.length)return [];
     const dt=1/GAME.hz;
     this.events=[];
     this.clock=++this.tick/GAME.hz;
     this.left-=dt;this.flash-=dt;this.bonusTimer-=dt;this.waveNotice-=dt;
-    if(this.left<1e-8){
+    if(!this.survival&&this.left<1e-8){
       if(this.resting)this.horde.begin();
       else this.finish(false);
     }
     this.fx=this.fx.filter(a=>(a.time-=dt)>0);
     for(const p of this.players){
       if(!p.hp){
-        if(!this.over&&(p.respawn-=dt)<=1e-8)this.spawnPlayer(p);
+        if(!this.over&&(p.respawn-=dt)<=1e-8){this.spawnPlayer(p);this.survival?.revive(p)}
         continue;
       }
       p.hurt-=dt;
@@ -114,13 +114,15 @@ export class Match {
     }
     this.combat.world(dt);
     this.follow();
-    if(!this.over)this.drops.step(dt);
+    if(!this.over&&!this.survival)this.drops.step(dt);
     this.horde.step(dt);
+    this.survival?.step(dt);
     if(this.arena.dirty)this.arena.rebuild();
     if(!this.resting&&this.boss&&this.boss.hp<=0&&!this.over)this.finish(true);
     return this.events;
   }
   act(p,input,dt){
+    if(input.task)this.survival?.action(p,input);
     if(input.swap)this.combat.exchange(p);
     this.combat.step(dt,input,p);
     const k=movementFactor(p,input,dt);

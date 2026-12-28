@@ -13,10 +13,11 @@ export class MatchActor {
   async fetch(request){
     const regional=request.method==='POST'&&request.url==='https://arena.internal/region';
     const data=regional?await request.json():null;
-    const code=regional?data.code:request.headers.get('Sec-WebSocket-Protocol')?.match(/^region\.(R[A-F0-9]{5})$/)?.[1];
+    const code=regional?data.code:request.headers.get('Sec-WebSocket-Protocol')?.match(/^region\.([RS][A-F0-9]{5})$/)?.[1];
     if(regionCode(code)){
       if(!this.ctx.id.equals(this.env.ARENAS.idFromName('region.'+code)))return new Response('Forbidden',{status:403});
-      this.region??=new RegionHost(code,this.clock);
+      this.region??=new RegionHost(code,this.clock,code.startsWith('S')?this.ctx:null);
+      if(this.region.loaded)await this.region.loaded;
       if(regional)return this.region.api(data);
       if(request.headers.get('Upgrade')?.toLowerCase()==='websocket')return this.region.open();
     }

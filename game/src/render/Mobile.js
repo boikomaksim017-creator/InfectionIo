@@ -56,7 +56,7 @@ export function mobileHud(hud,layout,timer){
   label(gun.short||gun.name,gx+40,gy+15,11,ink,'left');
   label(gun.spin&&p.spin>0&&p.spin<1?Math.round(p.spin*100)+'%':ammo,gx+40,gy+29,13,
     g.activeGun&&p.ammo<=gun.cap*.2?'#bc3218':sub,'left');
-  label(g.resting?'ЗОМБИ  '+(g.totalFoes??g.foes.length):'ВОЛНА  '+g.wave+' / '+g.rules.waves,mid,17,13);
+  label(g.survival?'ДЕНЬ  '+g.cycle:g.resting?'ЗОМБИ  '+(g.totalFoes??g.foes.length):'ВОЛНА  '+g.wave+' / '+g.rules.waves,mid,17,13);
   badge(mid-34,21,68,bar-27,g.resting?'#a7eaff':'#c3f539',6);
   label(timer(g.left),mid,bar-12,18);
   const ms=Math.round(session.rtt||0);

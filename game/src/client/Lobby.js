@@ -5,15 +5,15 @@ import { $ } from '../editor/Palette.js';
 
 // A public arena has one seat per browser profile. A private room can be played
 // from separate tabs. No identifier is sent until the user chooses online play.
-function seatKey(shared){
+function seatKey(shared,long=false){
   const fresh=()=>Array.from(crypto.getRandomValues(new Uint8Array(NET.tokenBytes)),
     byte=>byte.toString(16).padStart(2,'0')).join('');
   for(const scope of shared?['localStorage','sessionStorage']:['sessionStorage']){
     try{
-      const storage=globalThis[scope],key=shared?'infectionArenaSeat':'infectionRoomSeat';
+      const storage=globalThis[scope],key=long?'infectionSurvivorSeat':shared?'infectionArenaSeat':'infectionRoomSeat';
       let saved;
       try{saved=JSON.parse(storage.getItem(key))}catch{}
-      if(!saved||!(saved.until>Date.now())||typeof saved.value!=='string'){
+      if(!saved||(!long&&!(saved.until>Date.now()))||typeof saved.value!=='string'){
         saved={value:fresh(),until:Date.now()+NET.profileLifetime};
         storage.setItem(key,JSON.stringify(saved));
       }
@@ -83,12 +83,14 @@ export class Lobby {
       if(this.pending!==session)return;
       const name=$('#nickname').value.trim();
       this.app.wardrobe.rememberGuest(name);
-      const shared=options.action==='quick';
+      const long=options.action==='survival'||options.code?.startsWith('S');
+      const shared=options.action==='quick'||long;
       const profile=shared&&globalThis.navigator?.locks?
-        await navigator.locks.request('infection-arena-seat',()=>seatKey(true)):seatKey(shared);
+        await navigator.locks.request('infection-arena-seat',()=>seatKey(true,long)):seatKey(shared,long);
       if(this.pending!==session)return;
       await session.connect({...options,name,profile,skin:this.app.wardrobe.skin});
       if(this.pending!==session)return;
+      if(long)try{localStorage.setItem('infectionLastWorld',session.code)}catch{}
       this.watch(session);
     }catch(error){this.failed(session,error)}
   }

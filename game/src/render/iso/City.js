@@ -1,3 +1,4 @@
+import { settlement } from '../OutpostArt.js';
 import { floors } from '../../config/places.js';
 import { U,V,sole,project } from './Projection.js';
 import { sprite,materials,stains,variant } from './Pack.js';
@@ -147,6 +148,7 @@ export class City {
       if(guns[o.gun].spin&&dist(g.p,o)>60)s.text('★',o.x,o.y-25,24,tier[2]);
       s.sprite(guns[o.gun].icon,o.x,o.y+Math.sin(g.clock*4)*3,88);
     });
+    settlement(s,add);
     for(const z of g.foes)add(z,a=>s.drawEnemy(a));
     for(const p of g.players)if(p.hp&&(!s.crowd||p!==g.p))add(p,a=>s.drawPlayer(a));
     items.sort((a,b)=>a.depth-b.depth);

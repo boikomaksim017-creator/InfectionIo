@@ -1,7 +1,9 @@
 import { clamp } from '../core/math.js';
 import { WORLD,GAME } from '../config/rules.js';
 
-export const PROTOCOL=15;
+import { taskAllowed } from '../config/survival.js';
+
+export const PROTOCOL=16;
 const maxAim=WORLD.districtW*4;
 const finite=value=>Number.isFinite(value)?value:0;
 export function command(seq,input={}){
@@ -9,7 +11,8 @@ export function command(seq,input={}){
   return {
     version:PROTOCOL,seq,dx:clamp(finite(input.dx),-1,1),dy:clamp(finite(input.dy),-1,1),
     angle:finite(input.angle),distance:clamp(finite(input.distance),0,maxAim),
-    trigger:input.trigger===true,swap:input.swap===true
+    trigger:input.trigger===true,swap:input.swap===true,
+    ...(taskAllowed(input.task)?{task:input.task}:{})
   };
 }
 // Detached presentation record. The layout travels once at join. The seed remains on the server.

@@ -25,17 +25,17 @@ export async function checkTarget(config){
     fail('Привязки Worker отличаются от ожидаемых DB и ARENAS. Операция отменена.');
   const before=await liveVersion();
   console.log(url+'  ·  '+before+'  ·  D1 и ARENAS проверены.');
-  if(before==='0.7.0'){console.log('Сервер уже отдаёт 0.7.0. Обновление не требуется.');return false}
-  if(!['0.5.0','0.6.0','0.6.1','0.6.2'].includes(before))fail('Исходная версия изменилась. Публикация отменена.');
+  if(before==='0.8.0'){console.log('Сервер уже отдаёт 0.8.0. Обновление не требуется.');return false}
+  if(!['0.5.0','0.6.0','0.6.1','0.6.2','0.7.0'].includes(before))fail('Исходная версия изменилась. Публикация отменена.');
   return true;
 }
 export async function confirmRelease(){
   for(let i=0;i<8;i++){
     await new Promise(resolve=>setTimeout(resolve,3000));
-    if(await liveVersion().catch(()=>null)==='0.7.0'){
-      console.log('ГОТОВО. Сервер отдаёт Infection.io 0.7.0.\n'+url);
+    if(await liveVersion().catch(()=>null)==='0.8.0'){
+      console.log('ГОТОВО. Сервер отдаёт Infection.io 0.8.0.\n'+url);
       return;
     }
   }
-  fail('Публикация отправлена, но сайт пока не подтвердил версию 0.7.0. Проверьте через минуту '+url);
+  fail('Публикация отправлена, но сайт пока не подтвердил версию 0.8.0. Проверьте через минуту '+url);
 }

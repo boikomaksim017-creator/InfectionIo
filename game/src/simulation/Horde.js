@@ -1,3 +1,4 @@
+import { LIFE } from '../config/survival.js';
 import { extraRadius } from '../config/classes.js';
 import { COVER } from '../config/coop.js';
 import { enemies,wavePlan } from '../config/enemies.js';
@@ -154,6 +155,7 @@ export class Horde {
         return;
       }
     }
+    if(g.survival&&z.drift&&z.drift<=g.clock&&!z.target){z.drift=0;z.roam=0;z.heading+=random()*TAU}
     if((z.sees||z===g.boss)&&z.type!=='gold'){
       if(z.marching)z.route=0;
       z.marching=false;z.home=null;z.target={x:p.x,y:p.y};z.alert=AI.alertSeconds;
@@ -182,6 +184,11 @@ export class Horde {
       }
       dx=Math.cos(z.heading);dy=Math.sin(z.heading);speed=AI.wanderSpeed;
     }
+    // A roaming direction has unit length. Migration is actual world motion.
+    if(g.survival&&!z.target){
+      const stride=z.drift>g.clock?LIFE.drift:AI.wanderSpeed;
+      dx*=stride*dt;dy*=stride*dt;speed=stride;
+    }
     const s=Math.min(1,speed*dt/(Math.hypot(dx,dy)||1)),x=z.x,y=z.y;
     arena.move(z,dx*s,dy*s);
     if(x===z.x&&y===z.y){z.roam=0;z.route=0}
@@ -191,7 +198,7 @@ export class Horde {
     const g=this.g;
     g.foes=g.foes.filter(z=>z.hp>0);
     if(g.arena.large&&g.tick%GAME.hz===0){
-      g.foes=g.foes.filter(z=>z===g.boss||g.players.some(p=>p.hp&&dist(z,p)<REGION.retireRadius));
+      g.foes=g.foes.filter(z=>z===g.boss||(g.survival&&g.clock-z.born<LIFE.retire)||g.players.some(p=>p.hp&&dist(z,p)<REGION.retireRadius));
       for(const pack of g.packs)pack.members=pack.members.filter(z=>g.foes.includes(z));
     }
     for(let i=0;i<g.foes.length;i++){

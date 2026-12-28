@@ -1,3 +1,4 @@
+import { Field } from './Field.js';
 import { place,places } from '../config/places.js';
 import { browse } from './Routes.js';
 import { finaleDuration } from '../config/finishes.js';
@@ -39,6 +40,7 @@ export class GameApp {
     });
     this.display=new Display(this);
     this.lobby=new Lobby(this);
+    this.field=new Field(this);
     const params=new URLSearchParams(globalThis.location?.search);
     this.bind();this.menu(place(params.get('map'))?.id||'');this.soundLabel();
     $('#browse').onclick=()=>browse(this);
@@ -48,6 +50,7 @@ export class GameApp {
     requestAnimationFrame(now=>this.frame(now));
   }
   clearInput(){
+    this.field?.reset();
     this.controls.reset();
     this.session?.clearPending?.();
     this.keys.clear();this.showBoard=false;this.mouse.down=this.swap=this.tap=this.swap2=false;
@@ -97,6 +100,7 @@ export class GameApp {
     this.resume();
   }
   menu(id){
+    if($('#longPlay'))$('#longPlay').hidden=false;
     this.finale=null;
     this.suspendMonitor();
     this.session?.close?.();
@@ -132,22 +136,26 @@ export class GameApp {
     this.suspendMonitor();
     this.mode=dead?'dead':'pause';this.clearInput();
     const g=this.session.frame();
+    this.field?.save();
+    if($('#longPlay'))$('#longPlay').hidden=true;
     const {remote,couch}=this.session;
     if(remote&&dead)this.session.close(true);
     $('h1').textContent=dead?'ИГРА ОКОНЧЕНА':remote?'МАТЧ ИДЁТ':'ПАУЗА';
     const extra=remote?'Лично '+g.p.points+' · Убито '+g.p.kills:couch?'Команда':'Рекорд '+this.best;
     $('#result').textContent='Волна '+g.wave+' из '+g.rules.waves+'　·　Очки '+g.score+'　·　'+extra;
+    if(g.survival)$('#result').textContent='Выживание · День '+g.cycle+' · Убито '+g.p.kills+(remote?' · Код '+this.session.code:this.field.storageError?' · Ошибка сохранения':' · Мир сохранён');
     if(remote&&this.session.reportId)$('#result').textContent+=' · Матч № '+this.session.reportId+' · Игрок '+g.p.id;
     $('#setup').hidden=!dead||!!remote;
     $('#mainMenu').hidden=!!remote&&dead&&!this.session.publicMatch;
     $('#openSkins').hidden=true;
     $('#onlineBar').hidden=$('#coopOpen').hidden=true;
-    $('#editMap').hidden=!!remote||!dead&&!this.custom;
+    $('#editMap').hidden=!!g.survival||!!remote||!dead&&!this.custom;
     $('#editMap').textContent=this.custom?'К редактору':'Редактор карт';
     $('#launch').textContent=dead?(remote&&!this.session.publicMatch?'В меню':'Ещё раз · R'):'Продолжить';
     $('section').hidden=false;
   }
   restart(){
+    if(this.session.frame().survival)return this.resume();
     if(this.session.remote){
       const quick=this.session.publicMatch;
       this.menu($('#mapSelect').value);
@@ -178,6 +186,7 @@ export class GameApp {
       worldControls(input);
       if(input.second)worldControls(input.second);
     }
+    this.field?.input(input,p);
     this.tap=this.swap=this.swap2=false;
     return input;
   }
@@ -229,6 +238,7 @@ export class GameApp {
       }
       const begin=performance.now();
       this.scene.draw(g);
+      this.field?.draw(g);
       const metrics=this.session.metrics;
       if(this.mode==='play'&&!document.hidden&&metrics){
         metrics.show=this.prefs.showPerf;
@@ -271,6 +281,7 @@ export class GameApp {
     this.canvas.addEventListener?.('pointerdown',()=>{if(this.finale)this.revealScore()});
     window.onkeydown=e=>{
       if(this.finale&&e.code!=='KeyR'){this.revealScore();e.preventDefault();return}
+      if(this.field?.key(e))return;
       if($('#closet').open||$('#routes').open)return;
       if(this.mode==='editor')return this.editor.key(e);
       if(e.code==='F3'&&!e.repeat){

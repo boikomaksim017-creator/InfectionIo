@@ -1,3 +1,4 @@
+import { setWalls } from '../simulation/Outpost.js';
 import { skinId } from '../config/skins.js';
 import { Layout,isWall } from '../world/layout.js';
 import { hasPosition } from '../core/math.js';
@@ -13,6 +14,7 @@ export function localFrame(g){
   const packs=g.packs.filter(q=>q.members.filter(z=>z.hp>0&&z.home).length>=4).map(({x,y})=>({x,y}));
   return {arena:{width:arena.width,height:arena.height,layout:arena.layout,objects:arena.objects,walls:arena.walls},
     p,players,over,view,clock,foes,drums,loot,supplies,acid,grenades,fx,boss,cargo,rules,score,packs,
+    survival:g.survival?.view(p),
     wave,cycle,resting,left,waveNotice,flash,bonusTimer,combo,finalResult,receipt,receiptTime,
     activeGun:g.combat.active(p),nearItem:p.hp?g.combat.near(GAME.itemPreview,p):null,coverId:p.hp?arena.coverAt(p)?.id:null};
 }
@@ -50,6 +52,11 @@ export class FrameDecoder {
       if(o.hp!==hp){o.hp=hp;dirty=true}
     }
     if(dirty)this.arena.walls=this.arena.objects.filter(o=>isWall(o)&&o.hp!==0);
+    if(packet.frame.survival){
+      const blocks=packet.frame.survival.blocks;
+      const signature=blocks.map(b=>b.id+'/'+(b.open?1:0)).join(',');
+      if(dirty||this.signature!==signature){setWalls(this.arena,blocks);this.signature=signature}
+    }
     return {...packet.frame,arena:this.arena,rules:this.arena.layout.settings,p,score:p.score,players,
       view:p.view,activeGun:p.activeGun,nearItem:p.nearItem,coverId:p.coverId,
       clock:packet.tick/GAME.hz,foes:packet.foes,boss:packet.foes.find(z=>z.id===packet.bossId)||null};

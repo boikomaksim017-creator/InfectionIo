@@ -1,3 +1,4 @@
+import { settlement } from './OutpostArt.js';
 import { survivor } from './Survivor.js';
 import { City } from './iso/City.js';
 import { camera,offset,inverse,azimuth } from './iso/Projection.js';
@@ -341,6 +342,7 @@ export class Scene extends Hud {
       this.c.globalAlpha=1;
       this.sprite(arsenal[a.gun].icon,a.x,a.y+Math.sin(this.g.clock*4)*3,88);
     }
+    settlement(this,(q,draw)=>{if(this.inView(q.x,q.y,180))draw(q)});
     for(const z of this.g.foes)if(z.windup||z.flight)this.drawWarning(z);
     for(const z of this.g.foes)if(this.inView(z.x,z.y))this.drawEnemy(z);
     for(const p of this.g.players)if(p.hp&&(!this.crowd||p!==this.g.p)&&this.inView(p.x,p.y))this.drawPlayer(p);

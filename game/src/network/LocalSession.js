@@ -20,7 +20,7 @@ export class LocalSession {
   advance(elapsed,readInput,onEvents){
     this.accumulator+=Math.min(GAME.maxFrame,Math.max(0,elapsed));
     const dt=1/GAME.hz;
-    while(this.accumulator+1e-10>=dt&&this.match.p.hp){
+    while(this.accumulator+1e-10>=dt&&(this.match.p.hp||this.match.survival)){
       const raw=readInput();
       const events=this.submit(command(this.ack+1,raw),raw.second);
       onEvents(events,this.match.clock);

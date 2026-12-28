@@ -163,6 +163,12 @@ export class Hud extends Painter {
     for(const o of foes)if(near(o)&&['boss','gold'].includes(o.type))this.oval(o.x,o.y,110,110,o.type==='gold'?'#fff855':'#c83751');
     if(this.g.cargo&&near(this.g.cargo))this.oval(this.g.cargo.x,this.g.cargo.y,110,110,'#ff6327');
     c.strokeStyle='#33566f';c.lineWidth=28;c.strokeRect(this.view.x,this.view.y,this.view.w,this.view.h);
+    if(this.g.survival){
+      for(const q of this.g.survival.nodes)this.oval(q.x,q.y,62,62,'#ffc725');
+      for(const q of this.g.survival.blocks)this.rect(q.x-65,q.y-65,130,130,12,'#fcfff5','#162522',26);
+      const q=this.g.survival.to;
+      if(q)this.oval(clamp(q.x,x+100,x+210/k-100),clamp(q.y,y+100,y+126/k-100),100,100,'#16dfff');
+    }
     if(this.g.roster){
       const ids=new Set(players.map(a=>a.id));
       for(const a of this.g.roster)if(a.hp&&!a.away&&!ids.has(a.id)){
@@ -252,12 +258,12 @@ export class Hud extends Painter {
       this.rect(395,46,99,10,5,'#fff','#1b1b1a',2);
       this.c.fillStyle='#ff6745';this.c.fillRect(397,48,95*this.g.p.spin,6);
     }else this.text(this.g.activeGun?this.g.p.ammo+' / '+gun.cap:'∞',304,59,20,this.g.activeGun&&this.g.p.ammo<=gun.cap*.2?'#cc3318':'#454a43','left');
-    this.text(this.g.resting?'ПЕРЕРЫВ':'ВОЛНА  '+this.g.wave+' / '+this.g.rules.waves,641,35,23);
+    this.text(this.g.survival?'ДЕНЬ  '+this.g.cycle:this.g.resting?'ПЕРЕРЫВ':'ВОЛНА  '+this.g.wave+' / '+this.g.rules.waves,641,35,23);
     this.text('ЗОМБИ  '+(this.g.totalFoes??this.g.foes.length),641,59,17,(this.g.totalFoes??this.g.foes.length)?'#9b3024':'#346329');
     this.rect(762,17,100,45,12,this.g.resting?'#9bdcff':'#c7f640');
     this.text(timer(this.g.left),812,49,27);
     this.scoreBadge(922,15,242,46);const session=this.ui.session;
-    const label=session?.publicMatch?'ОНЛАЙН  '+this.g.players.filter(p=>!p.away).length+' / '+COOP.capacity:session?.remote?'КОД  '+session.code:session?.couch?'ВДВОЁМ':this.ui.practice?'ТРЕНИРОВКА':'РЕКОРД  '+this.ui.best;
+    const label=this.g.survival&&!session?.remote?'ВЫЖИВАНИЕ':session?.publicMatch?'ОНЛАЙН  '+this.g.players.filter(p=>!p.away).length+' / '+COOP.capacity:session?.remote?'КОД  '+session.code:session?.couch?'ВДВОЁМ':this.ui.practice?'ТРЕНИРОВКА':'РЕКОРД  '+this.ui.best;
     this.text(label,1290,session?.remote?34:48,18);
     if(session?.remote){
       const ms=Math.round(session.rtt||0);
@@ -276,13 +282,13 @@ export class Hud extends Painter {
     const zone=district(this.g.p.x,this.g.p.y,this.g.arena.layout.size);
     const locationName=regional(this.g.arena.layout.size)?'Сектор '+sector(this.g.p.x,this.g.p.y):places.find(z=>z.name===this.g.arena.layout.name)?.name;
     this.text((locationName||(this.ui.custom?DISTRICTS[this.g.arena.layout.tiles[zone]]+'  ·  '+(zone+1):districts[zone])).toUpperCase(),24,827,17,'#41483a','left');
-    const keys=this.ui.controls?.touch?'Слева движение     Справа огонь     Можно стрелять касанием по цели':session?.couch?'И1   WASD · ЛКМ · E       И2   Стрелки · автоогонь · Enter':
+    const keys=this.g.survival?'I   рюкзак     B   строить     G   сбор     C   крафт     L   поиск':this.ui.controls?.touch?'Слева движение     Справа огонь     Можно стрелять касанием по цели':session?.couch?'И1   WASD · ЛКМ · E       И2   Стрелки · автоогонь · Enter':
       'WASD   движение     ЛКМ   '+(gun.windup?'удар секирой':'огонь     E   оружие')+'     Esc   '+(session?.remote?'меню':'пауза')+'     M   '+(this.ui.muted?'звук выкл.':'звук');
     if(this.g.coverId!=null&&(!gun.cone||gun.burn)){
       this.rect(524,807,352,28,8,'#92ecfc','#152625',2);
       this.text('Укрытие   ·   Стреляй поверх мешков',700,827,17);
     }else this.text(keys,700,827,17,'#545a50');
-    this.text('ЦИКЛ  '+this.g.cycle,1375,827,17,'#41483a','right');
+    this.text(this.g.survival?'УБИТО  '+this.g.p.kills:'ЦИКЛ  '+this.g.cycle,1375,827,17,'#41483a','right');
     this.minimap();
     this.eventHud();
     this.encounterHud();

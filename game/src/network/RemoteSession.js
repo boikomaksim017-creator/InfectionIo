@@ -158,8 +158,8 @@ export class RemoteSession {
     }
     this.motion.step(elapsed,raw,this.seq+1);
     const prev=this.sent;
-    const urgent=!prev||raw.dx!==prev.dx||raw.dy!==prev.dy||raw.swap||!!raw.trigger!==prev.trigger;
-    this.pending={...raw,swap:raw.swap||this.pending.swap,trigger:raw.trigger||(!prev?.trigger&&this.pending.trigger)};
+    const urgent=raw.task||!prev||raw.dx!==prev.dx||raw.dy!==prev.dy||raw.swap||!!raw.trigger!==prev.trigger;
+    this.pending={...raw,task:this.pending.task||raw.task,swap:raw.swap||this.pending.swap,trigger:raw.trigger||(!prev?.trigger&&this.pending.trigger)};
     onEvents(this.events,this.current.clock);
     this.events=[];
     this.elapsed+=elapsed*1000;

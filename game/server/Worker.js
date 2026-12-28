@@ -24,7 +24,7 @@ export function worker(html){
         const origin=request.headers.get('Origin');
         if(origin&&origin!==url.origin)return new Response('Forbidden',{status:403});
         if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Upgrade required',{status:426});
-        const zone=request.headers.get('Sec-WebSocket-Protocol')?.match(/^region\.(R[A-F0-9]{5})$/)?.[1];
+        const zone=request.headers.get('Sec-WebSocket-Protocol')?.match(/^region\.([RS][A-F0-9]{5})$/)?.[1];
         if(zone&&env.ARENAS)return env.ARENAS.get(env.ARENAS.idFromName('region.'+zone)).fetch(request);
         const route=request.headers.get('Sec-WebSocket-Protocol')?.match(/^arena\.([A-F0-9]{12})$/)?.[1];
         if(env.ARENAS&&route)return env.ARENAS.get(env.ARENAS.idFromName(route)).fetch(request);
@@ -40,10 +40,15 @@ export function worker(html){
         const raw=await request.arrayBuffer();
         if(raw.byteLength>limit)throw Error('Карта слишком большая');
         const data=JSON.parse(new TextDecoder().decode(raw));
-        if(data?.action==='region'||regionCode(data?.code)){
+        if(data?.action==='region'||data?.action==='survival'||regionCode(data?.code)){
           if(!env.ARENAS)throw Error('Для большой карты нужен сервер ARENAS');
           if(raw.byteLength>NET.bodyExtra)throw Error('Слишком большой запрос');
-          const code=data.action==='region'?newRegionCode():data.code;
+          const code=data.action==='region'||data.action==='survival'?newRegionCode(data.action==='survival'):data.code;
+          if(code.startsWith('S')&&(data.action==='survival'||data.action==='join')){
+            if(typeof data.profile!=='string'||!/^[a-f0-9]{48}$/.test(data.profile))throw Error('Нужен профиль устройства');
+            const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code+':'+data.profile));
+            data.profile=Array.from(new Uint8Array(digest).slice(0,24),n=>n.toString(16).padStart(2,'0')).join('');
+          }
           const actor=env.ARENAS.get(env.ARENAS.idFromName('region.'+code));
           return actor.fetch('https://arena.internal/region',{method:'POST',body:JSON.stringify({...data,code})});
         }

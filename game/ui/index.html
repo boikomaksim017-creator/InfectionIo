@@ -4,6 +4,33 @@
 <style>{{CSS}}</style>
 
 <main><canvas width="1400" height="840"></canvas>
+<dialog id="lifeStart" aria-labelledby="lifeTitle">
+  <button type="button" id="lifeBack" aria-label="Закрыть">×</button>
+  <small>СЕВЕРНЫЙ РУБЕЖ　 /　8 × 8 КМ</small>
+  <h2 id="lifeTitle">ВЫЖИВАНИЕ</h2>
+  <p>Найди питьевую воду и еду. Принеси дерево для склада, затем добудь ткань для кровати. Шум собирает орду.</p>
+  <p>После гибели рюкзак остаётся на земле на 20 минут. При заражении ищи лекарство или собирай травы и ткань.</p>
+  <button id="lifeSolo" type="button">Начать соло</button>
+  <button id="lifeHost" type="button" hidden>Создать мир по коду</button>
+  <button id="lifeReturn" type="button" hidden>Войти по коду</button>
+  <div id="lifeHint"></div>
+</dialog>
+<div id="field" hidden>
+  <div class="lifeTop">
+    <div id="lifeStats"></div>
+    <div id="lifeBtns">
+      <button data-field="bag">I · Рюкзак</button><button data-field="build">B · База</button>
+      <button id="lifeAction" data-field="action">G</button>
+      <button data-field="turn" hidden>Повернуть</button><button data-field="cancel" hidden>×</button>
+    </div>
+    <button id="lifeRoute" data-field="route"></button>
+    <div id="lifeNotice"></div>
+  </div>
+  <div id="lifePanel" hidden>
+    <div id="lifeTabs"><button data-field="bag">Вещи</button><button data-field="make">Крафт</button><button data-field="build">База</button><button data-field="route">Поиск</button><button aria-label="Закрыть" data-field="close">×</button></div>
+    <div id="lifeContent"></div>
+  </div>
+</div>
 <div id="perfPanel" hidden></div>
 <button id="expand" type="button" aria-label="На весь экран">
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -44,7 +71,7 @@
 <option value="9">Волна 9</option>
 <option value="10">Волна 10 · Босс</option>
 </select><span id="rules">Старт со второй волны и дальше — тренировка без рекорда</span></div>
-<button id="launch" disabled>Загрузка…</button><button id="coopOpen">Кооператив</button><button id="editMap" disabled>Редактор карт</button><button id="mainMenu" hidden>В меню</button><div class="gameTools"><button id="sound" title="Включить или выключить звук (M)">Звук вкл.</button><button type="button" id="fullMenu">На весь экран</button></div>
+<button id="launch" disabled>Загрузка…</button><button id="coopOpen">Кооператив</button><button id="editMap" disabled>Редактор карт</button><button id="mainMenu" hidden>В меню</button><div class="gameTools"><button type="button" id="longPlay">Выживание</button><button id="sound" title="Включить или выключить звук (M)">Звук вкл.</button><button type="button" id="fullMenu">На весь экран</button></div>
 <details id="touchSettings"><summary>Управление и эффекты</summary>
   <div><label><input id="iso" type="checkbox" checked> Изометрия</label>
   <a href="?atlas" target="_blank" rel="noopener" id="atlasLink">Атлас города ↗</a>
