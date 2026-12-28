@@ -1,3 +1,4 @@
+import { expedition } from '../src/world/expedition.js';
 import { recordPerformance } from './PerformanceLog.js';
 import { archive } from './MatchLog.js';
 import { Rooms,freeArena,publicArena,timeoutFor,profileKey } from './Rooms.js';
@@ -120,15 +121,17 @@ export class HostedRooms {
     }
     return changed;
   }
-  async quick(now,name,key,skin){
+  async quick(now,name,key,skin,zone){
+    const layout=expedition(zone);
     // Scan only on admission. Keep private maps and tokens out of matchmaking.
     for(let attempt=0;attempt<NET.storageRetries;attempt++){
       const row=await this.db.prepare(
-        "SELECT json_group_array(json_object('code',code,'resume',EXISTS(SELECT 1 FROM json_each(rooms.state,'$.peers') WHERE json_extract(value,'$.profile')=?),'size',(SELECT COUNT(*) FROM json_each(rooms.state,'$.peers') WHERE json_extract(value,'$.lastSeen')>=?))) AS arenas FROM rooms WHERE code GLOB 'Q*'"
+        "SELECT json_group_array(json_object('code',code,'map',json_extract(rooms.state,'$.layout.name'),'resume',EXISTS(SELECT 1 FROM json_each(rooms.state,'$.peers') WHERE json_extract(value,'$.profile')=?),'size',(SELECT COUNT(*) FROM json_each(rooms.state,'$.peers') WHERE json_extract(value,'$.lastSeen')>=?))) AS arenas FROM rooms WHERE code GLOB 'Q*'"
       ).bind(key,now-NET.publicDisconnectMs).first();
       const arenas=JSON.parse(row.arenas).sort((a,b)=>b.resume-a.resume||b.size-a.size||a.code.localeCompare(b.code));
       let conflict=false;
-      for(const {code,size,resume} of arenas){
+      for(const {code,size,resume,map} of arenas){
+        if(map!==layout.name)continue;
         if(!resume&&size>=COOP.capacity)continue;
         const live=await this.read(code,now);
         if(!live||live.room.game.over||(live.room.peers.size>=COOP.capacity&&!live.room.previous(key)))continue;
@@ -139,7 +142,7 @@ export class HostedRooms {
       }
       if(conflict)continue;
       // Concurrent first arrivals pick the same free key. Only one INSERT wins.
-      const room=publicArena(freeArena(new Set(arenas.map(a=>a.code))));
+      const room=publicArena(freeArena(new Set(arenas.map(a=>a.code))),layout);
       const result=room.join(now,name,key,skin);
       if(await this.insert(room,now))return {...result,period:NET.cloudPollMs,reportId:room.log.data.id};
       const count=await this.db.prepare('SELECT COUNT(*) AS n FROM rooms WHERE expires>?').bind(now).first();
@@ -237,7 +240,7 @@ export class HostedRooms {
     if(data?.version!==PROTOCOL)throw Error('Обновите страницу игры');
     if(data.action==='create'||data.action==='quick'){
       await this.db.prepare('DELETE FROM rooms WHERE expires <= ?').bind(now).run();
-      return data.action==='quick'?this.quick(now,data.name,profileKey(data.profile),data.skin):this.create(data,now);
+      return data.action==='quick'?this.quick(now,data.name,profileKey(data.profile),data.skin,data.zone):this.create(data,now);
     }
     if(typeof data.code!=='string'||data.code.length!==NET.codeLength)throw Error('Проверь код комнаты');
     if(data.action==='poll')return this.poll(data,now);

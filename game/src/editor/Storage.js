@@ -1,3 +1,5 @@
+import { expedition } from '../world/expedition.js';
+import { places,place } from '../config/places.js';
 import { Layout,stockCity } from '../world/layout.js';
 import { lagoon } from '../world/lagoon.js';
 import { WORLD } from '../config/rules.js';
@@ -5,7 +7,7 @@ import { WORLD } from '../config/rules.js';
 const KEY='infectionio.maps.v2',LEGACY='infectionio.maps.v1';
 export class MapStore {
   constructor(){
-    this.maps=new Map();this.ok=true;
+    this.presets=new Map();this.maps=new Map();this.ok=true;
     this.maps.set('lagoon',lagoon());
     try{
       const latest=localStorage.getItem(KEY);
@@ -17,7 +19,7 @@ export class MapStore {
     }catch{this.ok=false}
   }
   add(layout,save=true){
-    const names=new Set([...this.maps.values()].map(m=>m.name));
+    const names=new Set([...places,...this.maps.values()].map(m=>m.name));
     let name=layout.name,n=2;
     while(names.has(name))name=layout.name.slice(0,WORLD.maxName-5)+' '+n++;
     const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
@@ -25,7 +27,11 @@ export class MapStore {
     if(save)this.persist();
     return id;
   }
-  get(id){return this.maps.get(id)||stockCity}
+  get(id){
+    if(!place(id))return this.maps.get(id)||stockCity;
+    if(!this.presets.has(id))this.presets.set(id,expedition(id));
+    return this.presets.get(id);
+  }
   update(id,layout){this.maps.set(id,layout);this.persist()}
   remove(id){this.maps.delete(id);this.persist()}
   persist(){

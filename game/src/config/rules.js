@@ -18,7 +18,7 @@ export const GAME = Object.freeze({
 });
 export const SCREEN = Object.freeze({width:1400,height:840,top:80,viewport:720});
 export const STANDARD = Object.freeze({waves:10,count:0,bossEvery:10,bossHp:180});
-export const SURFACES = Object.freeze({road:'Асфальт',grass:'Трава',sand:'Песок',water:'Вода',clear:'Стереть'});
+export const SURFACES = Object.freeze({road:'Асфальт',grass:'Трава',sand:'Песок',water:'Вода',pier:'Настил',rails:'Пути',snow:'Снег',clay:'Глина',moss:'Мох',mosaic:'Мозаика',clear:'Стереть'});
 export const DISTRICTS = Object.freeze({block:'Квартал',park:'Парк',parking:'Парковка',road:'Дорога'});
 export const AI = Object.freeze({
   detect:345, detectPerWave:15, track:610, forgetDistance:1250,

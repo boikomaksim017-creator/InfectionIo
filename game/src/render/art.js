@@ -1,3 +1,5 @@
+import { floors } from '../config/places.js';
+import { sprite } from './iso/Pack.js';
 import { variation,TAU } from '../core/math.js';
 import { enemies } from '../config/enemies.js';
 
@@ -124,6 +126,7 @@ export function vector(c,id){
 export class Textures {
   constructor(){this.images=new Map()}
   get(ctx,key){
+    if(!this.images.has(key)&&floors.includes(key))this.images.set(key,sprite('biomes',floors.indexOf(key)).img);
     if(!this.images.has(key)){
       const img=document.createElement('canvas');img.width=img.height=140;
       const c=img.getContext('2d'),rng=variation(6138);

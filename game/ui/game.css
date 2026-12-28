@@ -328,3 +328,34 @@ body.cityPack{background:#f6f5e9;display:block;height:auto;overflow:auto;touch-a
   #nameField,#targets,.passLine,.lockerFoot{margin:5px 0}
   #nameField{font-size:0}
 }
+
+#setup #browse{font-size:1em;padding:.43em .65em;border:2px solid;border-radius:8px;box-shadow:1px 2px;background:#ffe06a}
+#routes{width:min(980px,95vw);max-width:96vw;max-height:93dvh;padding:0 18px 20px;
+ background:#fffef4;color:#162120;border:3px solid;border-radius:21px;box-shadow:6px 6px #141b18;overscroll-behavior:contain}
+#routes::backdrop{background:#102320ad}
+#routes header{position:sticky;top:0;display:flex;align-items:center;gap:12px;padding:15px 0 17px;background:#fffef4;z-index:1}
+#routes h2{flex:1;margin:0;font:italic 1000 clamp(21px,3vw,34px)/1 Arial;letter-spacing:-.04em;text-transform:uppercase}
+#routes button{padding:7px 12px;font:inherit;box-shadow:2px 3px #162120;border:2px solid #162120;color:inherit}
+#routes #closeMap{font-size:24px;padding:2px 9px;background:white}
+#routes button:focus-visible{outline:3px solid #0e7494;outline-offset:3px}
+#itinerary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+#itinerary button{position:relative;text-align:left;background:white;padding:0 0 13px;overflow:hidden;display:flex;flex-direction:column}
+#itinerary canvas{cursor:pointer;border-bottom:2px solid}
+#itinerary strong{font:italic 1000 clamp(16px,2vw,21px)/1.15 Arial;letter-spacing:-.03em;padding:11px 12px 5px}
+#itinerary span{font:600 14px/1.35 Arial;color:#445351;padding:0 12px}
+#itinerary small{position:absolute;right:8px;top:8px;border-radius:6px;padding:3px 6px;background:#152523;color:white;font-size:12px;letter-spacing:0}
+#itinerary button[aria-pressed=true],#itinerary button:hover{background:#dcff84}
+@media(max-width:735px){
+ #routes{padding:0 10px 15px}
+ #itinerary{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #itinerary strong{padding:8px 7px 4px;font-size:15px}
+ #itinerary span{font-size:12px;padding:0 7px}
+ #routes header{padding:8px 0 12px;gap:6px}
+ #routes #cityMap{font-size:13px}
+ #itinerary small{font-size:10px;right:4px;top:4px}
+}
+@media(max-height:500px) and (min-width:630px){
+ #itinerary{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #routes header{padding:7px 0 10px}
+ #routes h2{font-size:21px}
+}

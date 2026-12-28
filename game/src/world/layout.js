@@ -1,3 +1,4 @@
+import { landmarks } from '../config/places.js';
 import { COVER } from '../config/coop.js';
 import { WORLD, EDITOR, STANDARD, GAME, DISTRICTS, SURFACES } from '../config/rules.js';
 import { guns } from '../config/weapons.js';
@@ -28,6 +29,7 @@ guns.forEach((g,i)=>{
 for(const [id,label,size] of [[42,'Куст',106],[43,'Люк',64],[38,'Декор',62],[39,'Конус',49],[40,'Трава',46],[41,'Трещина',75],['bench','Скамья',88],['parking','Знак',61]]){
   catalog['prop'+id]={label,prop:id,size};
 }
+for(const [key,label,w,h,rise] of landmarks)catalog[key]={label,w,h,rise,size:2*Math.max(w,h*1.6)};
 // Retain the exact 0.1.5 / 0.1.6 footprints.
 catalog.prop4165={...catalog.prop41,size:65};
 for(const [kind,w,h] of [['home',117.5,87],['shop',137.5,83],['shop',142,86],['depot',182.5,115],['shop',115,91]]){
