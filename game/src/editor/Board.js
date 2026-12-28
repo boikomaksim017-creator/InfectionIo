@@ -4,7 +4,7 @@ import { variant } from '../render/iso/Pack.js';
 import { Painter } from '../render/Painter.js';
 import { tiers } from '../render/Hud.js';
 import { catalog,footprint,isWall } from '../world/layout.js';
-import { WORLD,EDITOR } from '../config/rules.js';
+import { WORLD,EDITOR,REGION,sector } from '../config/rules.js';
 import { guns } from '../config/weapons.js';
 
 function structure(o){
@@ -65,9 +65,9 @@ export class Board {
   terrain(map,v,drag){
     const c=this.floor.c,{width:w,height:h}=this.canvas,k=v.unit;
     const key=[v.iso,v.width,v.x,v.y,k].join('/');
-    if(!drag?.ground&&this.cached===key&&this.tiles===map.tiles&&this.ground===map.ground)return;
-    this.cached=drag?.ground?null:key;this.tiles=map.tiles;this.ground=map.ground;
-    const layout=drag?.ground?{...map,ground:drag.ground}:map;
+    if(!drag?.ground&&!drag?.tiles&&this.cached===key&&this.tiles===map.tiles&&this.ground===map.ground)return;
+    this.cached=drag?.ground||drag?.tiles?null:key;this.tiles=map.tiles;this.ground=map.ground;
+    const layout=drag?.tiles?{...map,tiles:drag.tiles}:drag?.ground?{...map,ground:drag.ground}:map;
     const s=this.floor;
     c.clearRect(0,0,w,h);c.save();
     if(v.iso){
@@ -90,7 +90,21 @@ export class Board {
     }
     c.restore();
   }
-  grid(v,brush){
+  grid(v,brush,wide){
+    if(v.large){
+      const c=this.r.c,k=v.unit;
+      const gap=wide?REGION.district:k>.11?(brush?WORLD.cell:WORLD.grid):k>.012?REGION.district:REGION.metre*1000;
+      const b=v.point(this.canvas.width/2,this.canvas.height/2),r=2*this.canvas.width/k;
+      c.save();v.plane(c);c.beginPath();c.rect(0,0,v.width,v.height);c.clip();
+      c.lineWidth=1.5/k;c.strokeStyle='#23393242';c.beginPath();
+      for(let x=Math.max(0,Math.floor((b.x-r)/gap))*gap;x<Math.min(v.width,b.x+r);x+=gap){
+        c.moveTo(x,0);c.lineTo(x,v.height)
+      }
+      for(let y=Math.max(0,Math.floor((b.y-r)/gap))*gap;y<Math.min(v.height,b.y+r);y+=gap){
+        c.moveTo(0,y);c.lineTo(v.width,y)
+      }
+      c.stroke();c.restore();return;
+    }
     const c=this.r.c,k=v.unit,gap=brush?WORLD.cell:v.zoom>=3?WORLD.grid:v.zoom>=2?40:100;
     c.save();v.plane(c);
     c.beginPath();c.rect(0,0,v.width,v.height);c.clip();
@@ -137,11 +151,33 @@ export class Board {
     }
     c.restore();
   }
-  draw(map,v,drag,ghost,snap,brush){
+  overview(map,v){
+    const c=this.r.c,k=v.unit,km=REGION.metre*1000;
+    c.save();c.textAlign='center';c.textBaseline='middle';
+    if(k<.022){
+      c.font='900 23px Arial';c.fillStyle='#182e2977';
+      for(let x=0;x<v.width;x+=km)for(let y=0;y<v.height;y+=km){
+        const p=v.screen({x:x+km/2,y:y+km/2});
+        c.fillText(sector(x,y),p.x,p.y);
+      }
+    }
+    const start=map.items.find(o=>o.t==='start'),p=v.screen(start);
+    for(const o of map.items){
+      if(!isWall(o))continue;
+      const b=v.screen(o),w=Math.max(3,k*footprint(o).w*2);
+      c.fillStyle=o.t==='spruce'?'#345636':'#39423b';
+      c.fillRect(b.x-w/2,b.y-w/3,w,w*.7);
+    }
+    this.r.oval(p.x,p.y,14,14,'#18241e');this.r.oval(p.x,p.y,10,10,'#bffd33');
+    c.fillStyle='#18241e';c.beginPath();c.roundRect(p.x-58,p.y-55,116,35,10);c.fill();
+    c.font='900 21px Arial';c.fillStyle='#f8ffe1';c.fillText('СТАРТ',p.x,p.y-36);c.restore();
+  }
+  draw(map,v,drag,ghost,snap,brush,wide){
     this.terrain(map,v,drag);
     const c=this.r.c;
     c.clearRect(0,0,this.canvas.width,this.canvas.height);c.drawImage(this.base,0,0);
-    if(snap)this.grid(v,brush);
+    if(snap)this.grid(v,brush,wide);
+    if(v.large&&v.unit<.066){this.overview(map,v);return}
     for(const a of v.iso?this.order(map):map.items)this.drawItem(a,v,a===ghost?.from ? .22 : 1);
     if(ghost)this.drawItem(ghost.obj,v,.78);
   }

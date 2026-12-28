@@ -77,3 +77,26 @@ footer{height:4cqw;justify-content:space-between;font-size:1.04cqw}
 #rotate{min-width:5.7em}
 #resize{min-width:8.4em}
 #editor #emptyMap{background:#e8eede}
+
+/* Обзор региона */
+#board{position:relative}
+#editor #addRegion{background:#d4fc73}
+#matchOptions #size{width:7.8em}
+#navRegion{position:absolute;top:.65em;left:.65em;display:flex;align-items:center;gap:.56em;padding:.35em .62em .48em .4em;border-radius:.72em;background:#1b201c;color:#fffef9;font-weight:800;font-size:.94em;box-shadow:0 .2em .45em #25302133}
+#navRegion strong{padding:.44em .6em;border-radius:.36em;background:#ffdc54;color:#191c18}
+#editor #navRegion button{color:#1b201c;padding:.3em .65em;box-shadow:none}
+#regionPos{font-variant-numeric:tabular-nums;padding-left:.2em;color:#d4fc73}
+#regions{width:min(94vw,29em);max-height:92vh;box-sizing:border-box;margin:auto;padding:1.55em;border:.19em solid #191e18;background:#fffef6;border-radius:1.1em;color:#191e18;font:600 clamp(14px,1.3vw,19px)/1.35 Arial,sans-serif;box-shadow:0 .35em #191e18;text-align:left}
+#regions::backdrop{background:#0d180fcc}
+#regions>small{font-size:.68em;letter-spacing:.14em;color:#527035;font-weight:900}
+#regions h2{margin:.12em 0;font:italic 1000 1.8em Arial;letter-spacing:-.04em}
+#regions p{font-size:.88em;color:#505748;margin:.55em 0 1.35em}
+#regions button{border:.15em solid #191e18;border-radius:.57em;color:inherit;background:white;font:900 1em Arial;padding:.8em .4em;box-shadow:0 .15em #191e18;cursor:pointer}
+#regions button:hover{filter:brightness(.94)}
+#regions button:active{transform:translateY(.12em);box-shadow:none}
+#regions button small{display:block;font:600 .76em Arial;margin-top:.34em}
+#regions #closeRegion{position:absolute;right:1em;top:.9em;padding:0;width:1.9em;height:1.9em;box-shadow:none}
+#sides{display:grid;grid-template-columns:repeat(3,1fr);gap:.5em;margin-bottom:1.35em}
+#sides button[aria-pressed=true]{background:#c2f435}
+#regions #highlands{width:100%;background:#ffdc54;font-size:1.08em}
+#regions #meadow{width:100%;margin-top:.75em}

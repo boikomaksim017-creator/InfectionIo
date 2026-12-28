@@ -1,4 +1,4 @@
-import { WORLD } from '../config/rules.js';
+import { WORLD,REGION,regional } from '../config/rules.js';
 import { Layout,dimensions,fits,placement } from '../world/layout.js';
 import { clamp } from '../core/math.js';
 
@@ -37,9 +37,9 @@ export class MapDocument {
   }
   resize(size){
     if(this.map.size===size)return;
-    if(!WORLD.sizes.includes(size))throw Error('Размер недоступен');
+    if(!WORLD.sizes.includes(size)||regional(this.map.size)!==regional(size))throw Error('Размер недоступен');
     if(this.map.items.length>1&&this.map.items.some(o=>!fits(o,size)))throw Error('Перенесите объекты за границей в левый верхний угол');
-    const old=this.map.size,tiles=Array(size*size).fill('block');
+    const old=this.map.size,tiles=Array(size*size).fill(regional(size)?'grass':'block');
     for(let i=0;i<Math.min(old,size);i++)for(let j=0;j<Math.min(old,size);j++)tiles[j*size+i]=this.map.tiles[j*old+i];
     const before=dimensions(old).width/WORLD.cell,after=dimensions(size).width/WORLD.cell;
     const ground={};
@@ -52,14 +52,16 @@ export class MapDocument {
     this.commit({size,tiles,ground,items});
   }
   // Rasterize the entire drag as one undoable edit, including skipped cells.
-  stroke(ground,a,b,key,radius){
-    const {width,height}=dimensions(this.map.size),cell=WORLD.cell,cols=width/cell,rows=height/cell;
+  stroke(ground,a,b,key,radius,wide=false){
+    const {width,height}=dimensions(this.map.size),cell=wide?REGION.district:WORLD.cell,cols=width/cell,rows=height/cell;
     const steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)*2/cell));
+    if(!wide&&regional(this.map.size)&&steps>REGION.maxPaint)return;
     for(let i=0;i<=steps;i++){
       const x=Math.floor((a.x+(b.x-a.x)*i/steps)/cell),y=Math.floor((a.y+(b.y-a.y)*i/steps)/cell);
       for(let j=clamp(y-radius,0,rows);j<=Math.min(y+radius,rows-1);j++){
         for(let k=clamp(x-radius,0,cols);k<=Math.min(x+radius,cols-1);k++){
-          if(key==='clear')delete ground[j*cols+k];
+          if(wide)ground[j*cols+k]=key==='clear'?'grass':key;
+          else if(key==='clear')delete ground[j*cols+k];
           else ground[j*cols+k]=key;
         }
       }

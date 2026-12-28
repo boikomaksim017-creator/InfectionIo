@@ -43,6 +43,7 @@ export class GameApp {
     this.bind();this.menu(place(params.get('map'))?.id||'');this.soundLabel();
     $('#browse').onclick=()=>browse(this);
     if(params.has('maps'))browse(this);
+    if(params.has('region'))this.editor.openRegion(80,true);
     $('#openSkins').disabled=$('#launch').disabled=$('#editMap').disabled=false;
     requestAnimationFrame(now=>this.frame(now));
   }

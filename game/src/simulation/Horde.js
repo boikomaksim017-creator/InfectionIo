@@ -1,7 +1,7 @@
 import { COVER } from '../config/coop.js';
 import { enemies,wavePlan } from '../config/enemies.js';
 import { guns,rareDrops } from '../config/weapons.js';
-import { GAME,WORLD,AI } from '../config/rules.js';
+import { GAME,WORLD,AI,REGION } from '../config/rules.js';
 import { dist,visible,TAU } from '../core/math.js';
 
 export class Horde {
@@ -46,7 +46,7 @@ export class Horde {
     const g=this.g,{p,arena}=g;
     const valid=q=>q.x>85&&q.x<arena.width-85&&q.y>95&&q.y<arena.height-90&&
       !arena.solid(q.x,q.y,AI.bossClearance)&&dist(q,g.nearest(q))>GAME.safeSpawn;
-    let spot=arena.nests.find(valid);
+    let spot=arena.nests.find(q=>(!arena.large||dist(q,p)<=REGION.spawnRadius)&&valid(q));
     const start=g.random()*TAU;
     for(const r of AI.bossRings){
       if(spot)break;
@@ -56,13 +56,15 @@ export class Horde {
         if(valid(q)&&visible(g.view,q.x,q.y,-74)&&arena.clear(p,q)){spot=q;break}
       }
     }
-    spot??=arena.sites.filter(valid).sort((a,b)=>dist(p,a)-dist(p,b))[0];
+    spot??=arena.sitesNear(p).filter(valid).sort((a,b)=>dist(p,a)-dist(p,b))[0];
     if(!spot)return this.spawn('boss');
     g.boss=this.create('boss',spot.x,spot.y);g.foes.push(g.boss);
   }
   spawn(type,local=false,leader=null,hidden=false){
     const g=this.g,{p,arena,random}=g;
-    const space=enemies[type].space,nests=arena.nests;
+    const team=arena.large?g.players.filter(a=>a.hp):null;
+    const anchor=arena.large&&!local&&type!=='boss'&&team.length?team[Math.floor(random()*team.length)]:p;
+    const space=enemies[type].space,nests=arena.large?arena.nests.filter(q=>dist(q,anchor)<REGION.spawnRadius):arena.nests;
     const offset=Math.floor(random()*nests.length);
     for(let i=0;i<GAME.spawnAttempts;i++){
       let x,y;
@@ -70,13 +72,17 @@ export class Horde {
       if(nest){
         const q=nests[(i+offset)%nests.length],r=i<nests.length?0:random()*GAME.nestRadius,a=random()*TAU;
         x=q.x+Math.cos(a)*r;y=q.y+Math.sin(a)*r;
-      }else if(leader&&i<AI.clusterAttempts){
+      }else if(leader&&i<AI.clusterAttempts&&(!arena.large||dist(leader,anchor)<REGION.spawnRadius)){
         x=leader.x+random()*240-120;y=leader.y+random()*240-120;
       }else if(local&&i<AI.nearAttempts){
         const a=random()*TAU;
         x=p.x+Math.cos(a)*(320+random()*220);y=p.y+Math.sin(a)*(245+random()*80);
       }else{
-        x=50+(arena.width-100)*random();y=60+(arena.height-120)*random();
+        if(arena.large){
+          const a=random()*TAU,d=720+random()*(REGION.spawnRadius-720);
+          x=anchor.x+Math.cos(a)*d;y=anchor.y+Math.sin(a)*d;
+          if(x<40||x>arena.width-40||y<55||y>arena.height-55)continue;
+        }else x=50+(arena.width-100)*random();if(!arena.large)y=60+(arena.height-120)*random();
       }
       if(x<40||x>arena.width-40||y<55||y>arena.height-55||arena.solid(x,y,space+8))continue;
       if(g.players.some(a=>a.hp&&(Math.hypot(x-a.x,y-a.y)<GAME.safeSpawn||hidden&&visible(g.viewFor(a),x,y,65))))continue;
@@ -85,7 +91,7 @@ export class Horde {
       if(g.foes.some(z=>Math.hypot(x-z.x,y-z.y)<space+enemies[z.type].space+6))continue;
       const z=this.create(type,x,y);
       if(nest&&type!=='gold'){
-        z.target={x:p.x,y:p.y};
+        z.target={x:anchor.x,y:anchor.y};
         z.alert=AI.soundMemory;
       }
       if(type==='boss')g.boss=z;
@@ -94,7 +100,7 @@ export class Horde {
     return null;
   }
   seedPacks(pending){
-    const g=this.g,{arena,p,random}=g,sites=arena.sites;
+    const g=this.g,{arena,p,random}=g,sites=arena.sitesNear(p);
     const count=g.wave<5?2:3;
     for(let group=0;group<count;group++){
       const size=Math.min(AI.packMin+Math.floor(g.wave/3),pending.normal);
@@ -250,13 +256,17 @@ export class Horde {
     const g=this.g;
     if(g.resting)return;
     g.foes=g.foes.filter(z=>z.hp>0);
+    if(g.arena.large&&g.tick%GAME.hz===0){
+      g.foes=g.foes.filter(z=>z===g.boss||g.players.some(p=>p.hp&&dist(z,p)<REGION.retireRadius));
+      for(const pack of g.packs)pack.members=pack.members.filter(z=>g.foes.includes(z));
+    }
     this.nextSpawn-=dt;
     if(this.nextSpawn<=0&&g.foes.length<this.plan.total){
       const missing={...this.plan.counts};
       for(const z of g.foes)if(z.type in missing)missing[z.type]--;
       const type=Object.keys(missing).find(k=>missing[k]>0);
       if(type)this.spawn(type,false,null,true);
-      this.nextSpawn=GAME.spawnInterval-g.wave*GAME.spawnReduction;
+      this.nextSpawn=g.arena.large&&g.foes.length<this.plan.total*.8 ? .12 : GAME.spawnInterval-g.wave*GAME.spawnReduction;
     }
     for(let i=0;i<g.foes.length;i++){
       const z=g.foes[i];

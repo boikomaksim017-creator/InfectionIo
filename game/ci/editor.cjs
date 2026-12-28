@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict');
 module.exports=async function editor(browser,base){
+  await require('./regions.cjs')(browser,base);
   const p=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
   p.setDefaultTimeout(7500);p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
   try{

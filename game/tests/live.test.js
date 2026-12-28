@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { highlands } from '../src/world/Region.js';
 import { stockCity } from '../src/world/layout.js';
 import { PROTOCOL,command } from '../src/network/protocol.js';
 
@@ -48,6 +49,25 @@ if(event?.head_commit?.message?.includes('[check-live]')){
     }finally{
       for(const {code,token} of clients.reverse())await post({action:'leave',code,token}).catch(()=>{});
     }
+  });
+  test('published Sites Worker: two clients share an 8 km region',async()=>{
+    const { RemoteSession }=await import('../src/network/RemoteSession.js');
+    const endpoint='https://infection-io-coop.alikemeerkat256.chatgpt.site/api';
+    const a=new RemoteSession(endpoint),b=new RemoteSession(endpoint);
+    try{
+      const map=highlands(80);
+      await a.connect({action:'create',layout:map,name:'Region A',first:1});
+      await b.connect({action:'join',code:a.code,name:'Region B'});
+      await a.poll();
+      for(const s of [a,b]){
+        const f=s.frame();
+        assert.equal(f.arena.width,336000);
+        assert.equal(f.players.length,2);
+        assert.deepEqual(f.arena.layout.tiles,map.tiles);
+        assert(Math.abs(f.p.x-map.items[0].x)<200);
+      }
+      console.log('REGION LIVE 8 km, two clients, '+map.items.length+' objects');
+    }finally{await a.close();await b.close()}
   });
   test('published Sites Worker: continuous predicted input with real transport',async()=>{
     const { RemoteSession }=await import('../src/network/RemoteSession.js');

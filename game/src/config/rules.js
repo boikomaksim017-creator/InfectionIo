@@ -1,10 +1,21 @@
 // Distances are world pixels. Durations are seconds. Size is districts per side.
 export const WORLD = Object.freeze({
-  districtW:1400, districtH:840, cell:70, sizes:[2,3,4], standard:3,
+  districtW:1400, districtH:840, cell:70, sizes:[2,3,4,20,40,80], standard:3,
   marginX:35, marginTop:48, marginBottom:45, clearance:14, corner:19,
-  maxObjects:600, maxWalls:96, maxBytes:250000, grid:20,
-  scales:[0.75,1,1.25,1.5], history:80, maxName:28, version:3
+  maxObjects:600, maxWalls:96, maxBytes:550000, grid:20,
+  scales:[0.75,1,1.25,1.5], history:80, maxName:28, classicVersion:3, version:4
 });
+// A region district spans 100 m. Gameplay continues in native world pixels.
+export const REGION=Object.freeze({
+  sizes:[20,40,80],district:4200,metre:42,maxZoom:640,detailZoom:.8,
+  maxObjects:2400,maxWalls:640,maxPaint:12000,bucket:1050,routeRange:1500,
+  nearSites:1750,spawnRadius:1850,retireRadius:3400,radar:4900
+});
+export function regional(size){return REGION.sizes.includes(size)}
+export function sector(x,y){
+  const k=REGION.metre*1000;
+  return String.fromCharCode(65+Math.floor(x/k))+(1+Math.floor(y/k));
+}
 export const GAME = Object.freeze({
   hz:60, maxFrame:0.1, speed:230, health:100, armor:50, immunity:0.65,
   pickup:44, exchange:64, itemPreview:103, restore:35, supplyCooldown:18, gearCooldown:30,

@@ -3,9 +3,10 @@ import { MapView } from './View.js';
 import { textureCount } from '../config/textures.js';
 import { MapDocument } from './Document.js';
 import { $,pressed,groups,thumbnail,label,addIcons } from './Palette.js';
-import { WORLD,GAME,SURFACES,EDITOR } from '../config/rules.js';
+import { highlands } from '../world/Region.js';
+import { WORLD,REGION,regional,sector,GAME,SURFACES,EDITOR } from '../config/rules.js';
 import { clamp,dist } from '../core/math.js';
-import { Layout,stockCity,catalog,canTransform,district,dimensions,footprint,placement } from '../world/layout.js';
+import { limits,Layout,stockCity,catalog,canTransform,district,dimensions,footprint,placement } from '../world/layout.js';
 
 export class Editor {
   constructor(app,sheet,store){
@@ -18,15 +19,23 @@ export class Editor {
   get map(){return this.doc.map}
   get dims(){return dimensions(this.map.size)}
   get brush(){return Object.hasOwn(SURFACES,this.tool)}
-  open(id,blank=false){
+  get large(){return regional(this.map.size)}
+  get wide(){return this.large&&(this.tool.startsWith('tile-')||this.brush&&$('#brushStep').value==='region')}
+  openRegion(size,populated){
+    const map=populated?highlands(size):Layout.empty(size);
+    if(!populated)map.name='Регион · '+size/10+' км';
+    $('#brushStep').value='region';
+    this.open('',false,map);
+  }
+  open(id,blank=false,draft=null){
     if(blank)id=this.store.add(Layout.empty());
     const same=id&&this.id===id&&this.store.maps.has(id);
     this.source=id;this.id=this.store.maps.has(id)?id:'';
     if(!same){
-      const layout=id?this.store.get(id):{...stockCity,name:'Мой город'};
+      const layout=draft||(id?this.store.get(id):{...stockCity,name:'Мой город'});
       this.doc=new MapDocument(layout,m=>this.changed(m));
       this.camera=new MapView(this.canvas,this.dims,this.iso??this.app.prefs.iso);
-      this.group='Город';this.tool=blank?'home':'move';this.texture=undefined;
+      this.group=regional(layout.size)?'Кисть':'Город';this.tool=blank?'home':'move';this.texture=undefined;
       this.turn=0;this.scale=1;
     }
     if(!same)$('#waveTest').value=1;
@@ -43,12 +52,20 @@ export class Editor {
     this.bound();this.status();this.refresh();this.paint();
   }
   status(){
-    $('#saved').textContent=!this.id?'Копия '+(this.source?this.map.name:'Stick City'):this.store.ok?'✓  Сохранено':'Скачайте копию';
+    $('#saved').textContent=!this.id?'Копия '+(this.source||this.large?this.map.name:'Stick City'):this.store.ok?'✓  Сохранено':'Скачайте копию';
     $('#saved').classList.toggle('warn',!this.store.ok);
   }
   refresh(){
     if(document.activeElement!==$('#mapName'))$('#mapName').value=this.map.name;
-    $('#size').value=this.map.size;
+    const select=$('#size');
+    if(select.dataset.mode!==(this.large?'region':'city')){
+      select.dataset.mode=this.large?'region':'city';
+      select.replaceChildren(...WORLD.sizes.filter(n=>regional(n)===this.large)
+        .map(n=>new Option(this.large?n/10+' × '+n/10+' км':n+' × '+n,n)));
+    }
+    select.value=this.map.size;
+    $('#navRegion').hidden=$('#brushArea').hidden=!this.large;
+    $('#regionScale').textContent=this.map.size/10+' × '+this.map.size/10+' км';
     for(const key of Object.keys(this.map.settings))$(key==='count'?'#population':'#'+key).value=this.map.settings[key];
     $('#bossEvery').max=this.map.settings.waves;
     $('#bossHp').disabled=!this.map.settings.bossEvery;
@@ -73,7 +90,7 @@ export class Editor {
     $('#brushOptions').hidden=this.group!=='Кисть';
     for(const t of groups[this.group]){
       if(t==='tile-block'){
-        const divider=document.createElement('div');divider.className='divider';divider.textContent='Квартал целиком';
+        const divider=document.createElement('div');divider.className='divider';divider.textContent=this.large?'Участки по 100 м':'Квартал целиком';
         list.append(divider);
       }
       const b=document.createElement('button');
@@ -138,6 +155,7 @@ export class Editor {
   }
   preview(){
     const cursor=this.cursor,drag=this.drag;
+    if(this.large&&this.camera.unit<.066)return;
     if(!cursor||drag?.pan||(!drag?.obj&&!this.camera.contains(cursor)))return;
     const from=drag?.obj||(this.tool==='start'?this.map.items.find(a=>a.t==='start'):null);
     if(!from&&!catalog[this.tool])return;
@@ -169,7 +187,7 @@ export class Editor {
     const {canvas,r,map,camera,drag,cursor}=this,c=r.c;
     const {zoom}=camera,k=camera.unit,inside=camera.contains(cursor);
     const ghost=this.preview(),hover=!ghost&&!drag&&!this.brush&&!this.tool.startsWith('tile-')&&this.hit(cursor);
-    this.board.draw(map,camera,drag,ghost,this.snap,this.brush);
+    this.board.draw(map,camera,drag,ghost,this.snap,this.brush,this.wide);
     c.save();camera.plane(c);
     let hint=this.tool==='move'?'Выберите и перетащите объект':this.tool==='erase'?'Нажмите на объект для удаления':
       this.brush?'Ведите кисть по карте':this.tool.startsWith('tile-')?'Выберите квартал':
@@ -179,6 +197,9 @@ export class Editor {
     else if(ghost){
       this.outline(ghost.obj,ghost.error?'#ea4436':'#148545');
       if(ghost.error)hint=ghost.error;
+     }else if(inside&&this.wide){
+      const d=REGION.district,n=this.tool.startsWith('tile-')?0:this.radius;
+      r.rect((Math.floor(cursor.x/d)-n)*d,(Math.floor(cursor.y/d)-n)*d,d*(1+2*n),d*(1+2*n),1,'#ffffff3a','#162723',3/k);
     }else if(inside&&this.brush){
       const size=WORLD.cell*(1+2*this.radius);
       r.rect((Math.floor(cursor.x/WORLD.cell)-this.radius)*WORLD.cell,
@@ -194,8 +215,15 @@ export class Editor {
     canvas.style.cursor=drag?.pan||drag?.obj?'grabbing':this.tool==='move'?(hover||zoom>1?'grab':'default'):this.tool==='erase'?'pointer':'crosshair';
     $('#hint').textContent=this.message||hint;$('#hint').classList.toggle('error',!!(this.message||ghost?.error));
     $('#tip').textContent=zoom>1?'Пробел + мышь — сдвиг　·　ПКМ — удалить':'ПКМ — удалить　·　Колесо — масштаб';
-    $('#count').textContent=map.items.length+' / '+WORLD.maxObjects;
-    $('#minus').disabled=zoom<=EDITOR.minZoom;$('#plus').disabled=zoom>=EDITOR.maxZoom;$('#scale').textContent=Math.round(zoom*100)+'%';
+    if(this.large){
+      const p=inside?cursor:camera;
+      $('#regionPos').textContent=sector(p.x,p.y)+' · '+Math.floor(p.x/REGION.metre)+' / '+Math.floor(p.y/REGION.metre)+' м';
+      if(this.wide)$('#tip').textContent='Мазок · 100 м на клетку';
+      else if(k<.066)$('#tip').textContent='Нажми на участок для приближения';
+      else $('#tip').textContent='Пробел + мышь · сдвиг';
+    }
+    $('#count').textContent=map.items.length+' / '+limits(map.size).maxObjects;
+    $('#minus').disabled=zoom<=EDITOR.minZoom;$('#plus').disabled=zoom>=camera.maximum;$('#scale').textContent=this.large&&zoom>=10?'×'+Math.round(zoom):Math.round(zoom*100)+'%';
     $('#undo').disabled=!this.doc.undo.length;$('#redo').disabled=!this.doc.redo.length;
     const adjustable=canTransform(this.selected?.t||this.tool);
     $('#rotate').disabled=$('#resize').disabled=!adjustable;
@@ -226,6 +254,10 @@ export class Editor {
     el.onpointerdown=e=>{
       if(this.drag||!e.isPrimary)return;
       this.message='';const pos=this.cursor=this.point(e),a=this.hit(pos);
+      if(this.large&&this.camera.unit<.066&&this.camera.contains(pos)&&!this.wide&&!this.space&&e.button===0){
+        this.camera.focus(pos);this.cursor=null;this.paint();return;
+      }
+      if(this.large&&this.camera.unit<.066&&e.button===2&&!this.wide)return;
       const pan=this.space||e.button===1||this.tool==='move'&&!a&&e.button===0;
       if(!pan&&!this.camera.contains(pos)&&!(a&&(this.tool==='move'||this.tool==='erase'||e.button===2)&&!this.brush))return;
       if(pan&&this.camera.zoom===EDITOR.minZoom){this.selected=null;this.paint();return}
@@ -233,6 +265,12 @@ export class Editor {
         el.setPointerCapture(e.pointerId);
         if(!pan)this.selected=a;
         this.drag=pan?{pan:true,anchor:pos}:{obj:a,dx:pos.x-a.x,dy:pos.y-a.y,anchor:pos};
+      }else if(this.wide){
+        el.setPointerCapture(e.pointerId);
+        const tiles=this.map.tiles.slice(),key=e.button===2?'clear':this.tool.replace('tile-','');
+        const radius=this.tool.startsWith('tile-')?0:this.radius;
+        this.drag={tiles,key,anchor:pos,radius};
+        this.doc.stroke(tiles,pos,pos,key,radius,true);
       }else if(this.brush){
         el.setPointerCapture(e.pointerId);
         const ground={...this.map.ground},key=e.button===2?'clear':this.tool;
@@ -257,6 +295,8 @@ export class Editor {
       const point=this.cursor=this.point(e),d=this.drag;
       if(d?.pan){
         this.camera.x+=d.anchor.x-point.x;this.camera.y+=d.anchor.y-point.y;this.bound();
+      }else if(d?.tiles){
+        this.doc.stroke(d.tiles,d.anchor,point,d.key,d.radius,true);d.anchor=point;
       }else if(d?.ground){
         this.doc.stroke(d.ground,d.anchor,point,d.key,this.radius);d.anchor=point;
       }
@@ -268,8 +308,12 @@ export class Editor {
     el.onpointerup=e=>{
       if(!this.drag||!e.isPrimary)return;
       const d=this.drag,point=this.cursor=this.point(e);
-      if(d.ground){
-        this.doc.stroke(d.ground,d.anchor,point,d.key,this.radius);this.doc.commit({ground:d.ground});
+      if(d.tiles){
+        this.doc.stroke(d.tiles,d.anchor,point,d.key,d.radius,true);this.doc.commit({tiles:d.tiles});
+      }else if(d.ground){
+        this.doc.stroke(d.ground,d.anchor,point,d.key,this.radius);
+        if(this.large&&Object.keys(d.ground).length>REGION.maxPaint)this.warn('Лимит точной кисти. Выберите шаг 100 м');
+        else this.doc.commit({ground:d.ground});
       }else if(d.obj&&dist(d.anchor,point)>EDITOR.clickTolerance){
         const g=this.preview();
         if(g.error)this.warn(g.error);
@@ -284,7 +328,7 @@ export class Editor {
     this.doc.history(back);this.bound();this.paint();
   }
   key(e){
-    if($('#materials').open)return;
+    if($('#materials').open||$('#regions').open)return;
     if(['INPUT','SELECT'].includes(e.target?.tagName)){
       if(e.code==='Escape'||e.code==='Enter')e.target.blur();
       return;
@@ -302,6 +346,18 @@ export class Editor {
     }
   }
   bind(){
+    const dialog=$('#regions');
+    let side=REGION.sizes.at(-1);
+    $('#addRegion').onclick=()=>dialog.showModal();
+    $('#closeRegion').onclick=()=>dialog.close();
+    for(const b of document.querySelectorAll?.('#sides button')||[])b.onclick=()=>{
+      side=Number(b.dataset.side);
+      for(const q of document.querySelectorAll?.('#sides button')||[])pressed(q,b===q);
+    };
+    for(const key of ['highlands','meadow'])$('#'+key).onclick=()=>{dialog.close();this.openRegion(side,key==='highlands')};
+    $('#overview').onclick=()=>{this.choose('move');this.zoom(1)};
+    $('#atStart').onclick=()=>{this.choose('move');this.camera.focus(this.map.items.find(o=>o.t==='start'));this.paint()};
+    $('#brushStep').onchange=()=>this.paint();
     $('#editorIso').onclick=()=>this.projection();
     $('#textureTool').onclick=()=>this.materials();
     $('#autoMaterial').onclick=()=>this.applyTexture(undefined);

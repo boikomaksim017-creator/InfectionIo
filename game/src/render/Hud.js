@@ -3,7 +3,8 @@ import { inverse } from './iso/Projection.js';
 import { FEEL } from '../config/feedback.js';
 import { COOP } from '../config/coop.js';
 import { Painter } from './Painter.js';
-import { GAME,WORLD,DISTRICTS } from '../config/rules.js';
+import { landColors } from './RegionTerrain.js';
+import { GAME,WORLD,DISTRICTS,REGION,sector,regional } from '../config/rules.js';
 import { clamp } from '../core/math.js';
 import { guns } from '../config/weapons.js';
 import { district } from '../world/layout.js';
@@ -137,12 +138,39 @@ export class Hud extends Painter {
       this.text(p.points,x+w-col,base,size,'#161914','right');
     });
   }
+  regionRadar(){
+    const {arena,p,players,foes,loot}=this.g,{layout,width}=arena,c=this.c,k=210/REGION.radar,d=REGION.district;
+    const x=clamp(p.x-105/k,0,width-210/k),y=clamp(p.y-63/k,0,width-126/k);
+    c.save();c.translate(7,7);c.beginPath();c.rect(0,0,210,126);c.clip();c.scale(k,k);c.translate(-x,-y);
+    for(let j=Math.floor(y/d);j<Math.ceil((y+126/k)/d)&&j<layout.size;j++)
+      for(let i=Math.floor(x/d);i<Math.ceil((x+210/k)/d)&&i<layout.size;i++){
+        c.fillStyle=landColors[layout.tiles[j*layout.size+i]];c.fillRect(i*d,j*d,d+24,d+24);
+      }
+    const cols=width/WORLD.cell;
+    for(let v=Math.floor(y/WORLD.cell);v<Math.ceil((y+126/k)/WORLD.cell);v++)
+      for(let u=Math.floor(x/WORLD.cell);u<Math.min(cols,Math.ceil((x+210/k)/WORLD.cell));u++){
+        const t=layout.ground[v*cols+u];if(t){c.fillStyle=landColors[t];c.fillRect(u*WORLD.cell,v*WORLD.cell,WORLD.cell+5,WORLD.cell+5)}
+      }
+    const near=o=>o.x>x-300&&o.x<x+210/k+300&&o.y>y-300&&o.y<y+126/k+300;
+    c.fillStyle='#364745';
+    for(const b of arena.walls)if(near(b))c.fillRect(b.x-b.w,b.y-b.h,b.w*2,b.h*2);
+    for(const o of loot)if(near(o))this.oval(o.x,o.y,52,52,'#ffc035');
+    for(const o of foes)if(near(o)&&['boss','gold'].includes(o.type))this.oval(o.x,o.y,110,110,o.type==='gold'?'#fff855':'#c83751');
+    if(this.g.cargo&&near(this.g.cargo))this.oval(this.g.cargo.x,this.g.cargo.y,110,110,'#ff6327');
+    c.strokeStyle='#33566f';c.lineWidth=28;c.strokeRect(this.view.x,this.view.y,this.view.w,this.view.h);
+    for(const a of players)if(a.hp){
+      const u=clamp(a.x,x+100,x+210/k-100),v=clamp(a.y,y+100,y+126/k-100);
+      this.oval(u,v,125,125,'#17201e');this.oval(u,v,89,89,COOP.colors[a.id-1]);
+    }
+    c.restore();this.rect(9,9,36,22,6,'#162622');this.text(sector(p.x,p.y),27,25,15,'#edfd93');
+  }
   minimap(left,top){
     // Move the panel away when the player is backed into its corner.
     const right=this.g.p.x-this.view.x>1130&&this.g.p.y-this.view.y>540;
     const x=left??(right?22:1154),y=top??645;
     this.c.save();this.c.translate(x,y);
     this.rect(0,0,224,140,12,'#fffef9');
+    if(regional(this.g.arena.layout.size)){this.regionRadar();this.c.restore();return}
     this.c.translate(7,7);this.c.scale(210/this.g.arena.width,126/this.g.arena.height);
     const size=this.g.arena.layout.size;
     this.c.fillStyle='#efece5';this.c.fillRect(0,0,this.g.arena.width,this.g.arena.height);
@@ -233,7 +261,7 @@ export class Hud extends Painter {
       this.text('Возвращение через '+Math.ceil(this.g.p.respawn)+' с',700,729,23);
     }
     const zone=district(this.g.p.x,this.g.p.y,this.g.arena.layout.size);
-    const locationName=places.find(z=>z.name===this.g.arena.layout.name)?.name;
+    const locationName=regional(this.g.arena.layout.size)?'Сектор '+sector(this.g.p.x,this.g.p.y):places.find(z=>z.name===this.g.arena.layout.name)?.name;
     this.text((locationName||(this.ui.custom?DISTRICTS[this.g.arena.layout.tiles[zone]]+'  ·  '+(zone+1):districts[zone])).toUpperCase(),24,827,17,'#41483a','left');
     const keys=this.ui.controls?.touch?'Слева движение     Справа огонь     Можно стрелять касанием по цели':session?.couch?'И1   WASD · ЛКМ · E       И2   Стрелки · автоогонь · Enter':
       'WASD   движение     ЛКМ   огонь     E   оружие     Esc   '+(session?.remote?'меню':'пауза')+'     M   '+(this.ui.muted?'звук выкл.':'звук');

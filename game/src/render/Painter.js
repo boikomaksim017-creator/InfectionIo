@@ -2,7 +2,8 @@ import { survivor,infected } from './Survivor.js';
 import { weaponIcon } from './Arsenal.js';
 import { sprite,variant } from './iso/Pack.js';
 import { vector,Textures } from './art.js';
-import { WORLD } from '../config/rules.js';
+import { regionTerrain } from './RegionTerrain.js';
+import { WORLD,regional } from '../config/rules.js';
 import { catalog,dimensions } from '../world/layout.js';
 import { visible } from '../core/math.js';
 
@@ -148,6 +149,7 @@ export class Painter {
     c.restore();
   }
   ground(layout){
+    if(regional(layout.size))return regionTerrain(this,layout);
     const {c,view}=this,{size,tiles,ground}=layout,{width,height}=dimensions(size);
     const {cell,districtW:dw,districtH:dh}=WORLD;
     const patterns={};
