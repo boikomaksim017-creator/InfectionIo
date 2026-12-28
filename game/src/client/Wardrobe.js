@@ -1,4 +1,5 @@
-import { skins,skinId,nickname } from '../config/skins.js';
+import { guns } from '../config/weapons.js';
+import { choices,outfit,encodeSuit,skins,skinId,nickname } from '../config/skins.js';
 import { portrait } from '../render/Survivor.js';
 import { $ } from '../editor/Palette.js';
 
@@ -16,6 +17,16 @@ async function profile(values){
   return reply.json();
 }
 
+const sections=['Образы','Лицо','Волосы','Экипировка','Одежда','Мои'];
+const ranges=[[0,0],[0,5],[5,8],[8,10],[10,16],[0,0]];
+function title(id){return skins[id]?.[0]||'Свой образ'}
+function shelfKey(member){return 'infectionCloset.v1.'+(member?'member':'guest')}
+function savedSuits(member){
+  try{return JSON.parse(local(shelfKey(member))).filter(id=>skinId(id)===id).slice(0,8)}catch{return []}
+}
+function button(label,click){
+  const b=document.createElement('button');b.textContent=label;b.onclick=click;return b;
+}
 export class Wardrobe {
   constructor(app){
     this.app=app;
@@ -34,6 +45,30 @@ export class Wardrobe {
     $('#firstSuit').onclick=()=>this.select(0);
     $('#secondSuit').onclick=()=>this.select(1);
     $('#saveSuit').onclick=()=>this.commit();
+    this.section=0;this.angle=.28;this.weapon=1;this.shelf=savedSuits(this.member);
+    this.tabs=sections.map((label,i)=>{
+      const tab=button(label,()=>{this.section=i;this.select(this.slot)});
+      $('#lookTabs').append(tab);return tab;
+    });
+    this.dialog.onclose=()=>{this.turn(false);this.angle=.28};
+    $('#turnSuit').onclick=()=>this.turn(!this.rotating);
+    const weapons=$('#demoWeapon');
+    guns.forEach((g,i)=>weapons.add(new Option(g.short||g.name,i)));
+    weapons.value='1';
+    weapons.onchange=()=>{this.weapon=Number(weapons.value);this.draw()};
+    $('#shuffleSuit').onclick=()=>{
+      const look={};
+      for(const {key,values} of choices)look[key]=Math.floor(Math.random()*values.length);
+      this.draft[this.slot]=encodeSuit(look);this.select(this.slot);
+    };
+    $('#keepSuit').onclick=()=>{
+      const id=this.draft[this.slot];
+      if(this.shelf.length===8&&!this.shelf.includes(id)){
+        $('#profileNote').textContent='В коллекции 8 образов. Освободи место в разделе «Мои».';return;
+      }
+      this.shelf=[id,...this.shelf.filter(q=>q!==id)];
+      this.section=5;this.select(this.slot);this.storeShelf();
+    };
     this.dialog.oncancel=e=>{if(this.saving)e.preventDefault()};
     $('#login').hidden=mode!=='guest';
     $('#logout').hidden=!this.member;
@@ -64,7 +99,7 @@ export class Wardrobe {
     }
   }
   label(){
-    $('#suitLabel').textContent='Скины · '+skins[this.skin][0];
+    $('#suitLabel').textContent='Скины · '+title(this.skin);
     $('#accountLabel').textContent=this.member?'Профиль':$('#login').hidden?'Гость':'Гость · Войти';
     portrait($('#badgeSkin'),this.skin);
   }
@@ -86,7 +121,7 @@ export class Wardrobe {
   }
   open(){
     if(this.app.mode!=='menu'||this.dialog.open)return;
-    this.draft=[this.skin,this.partner];
+    this.draft=[this.skin,this.partner];this.section=0;
     $('#skinNick').value=this.field.value;
     if(!this.cards){
       this.cards=skins.map(([label,tint],i)=>{
@@ -99,6 +134,84 @@ export class Wardrobe {
     }
     this.select(0);this.dialog.showModal();
   }
+  draw(time=0){
+    portrait($('#previewSkin'),this.draft[this.slot],this.angle,this.weapon,this.rotating?Math.sin(time*8)*.72:0,time);
+  }
+  turn(run){
+    this.rotating=run;
+    $('#turnSuit').setAttribute('aria-pressed',String(run));
+    $('#turnSuit').textContent=run?'Ⅱ Стоп':'↻ Вращать';
+    if(this.raf)cancelAnimationFrame(this.raf);
+    if(!run){if(this.dialog.open)this.draw();return}
+    let last=performance.now();
+    const frame=t=>{
+      if(!this.rotating||!this.dialog.open)return;
+      if(t-last>32){
+        this.angle=(this.angle+Math.min(t-last,70)*.00145)%(2*Math.PI);
+        this.draw(t*.001);last=t;
+      }
+      this.raf=requestAnimationFrame(frame);
+    };
+    this.raf=requestAnimationFrame(frame);
+  }
+  storeShelf(){
+    $('#profileNote').textContent=save(shelfKey(this.member),JSON.stringify(this.shelf))?
+      'Коллекция сохранена в браузере. Нажми «Сохранить», чтобы играть в выбранном образе.':
+      'Память браузера недоступна. Коллекция сохранится только до обновления страницы.';
+  }
+  controls(id){
+    const target=$('#parts'),shelf=$('#lockerShelf'),look=outfit(id);
+    this.tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(this.section===i)));
+    $('#suits').hidden=this.section!==0;target.hidden=this.section===0||this.section===5;shelf.hidden=this.section!==5;
+    target.replaceChildren();shelf.replaceChildren();
+    if(!shelf.hidden){
+      if(!this.shelf.length)shelf.textContent='Здесь появятся твои образы. Нажми «В коллекцию», чтобы запомнить текущий.';
+      this.shelf.forEach((value,i)=>{
+        const cell=document.createElement('div'),pic=document.createElement('canvas');
+        pic.width=pic.height=200;portrait(pic,value);
+        const use=button('',()=>{this.draft[this.slot]=value;this.select(this.slot)});
+        use.append(pic,'Образ '+(i+1));use.setAttribute('aria-pressed',String(value===id));
+        const remove=button('×',()=>{
+          if(!confirm('Убрать образ из коллекции?'))return;
+          this.shelf.splice(i,1);this.select(this.slot);this.storeShelf();
+        });
+        remove.setAttribute('aria-label','Убрать образ '+(i+1));cell.append(use,remove);shelf.append(cell);
+      });
+    }
+    for(const {key,title,values,colors} of choices.slice(...ranges[this.section])){
+      const row=document.createElement('div'),label=document.createElement('label');
+      label.textContent=title;row.append(label);
+      const change=i=>{
+        look[key]=i;
+        if(key==='hair'&&look.hat!==5)look.hat=0;
+        if((['eyes','brow'].includes(key)&&[1,2,5,7].includes(look.gear))||
+          (['mouth','beard'].includes(key)&&[3,4,7].includes(look.gear)))look.gear=0;
+        this.draft[this.slot]=encodeSuit(look);this.select(this.slot);
+      };
+      if(colors){
+        const swatches=document.createElement('div');swatches.className='swatches';
+        values.forEach((v,i)=>{
+          const b=button(i===look[key]?'✓':'',()=>change(i));
+          b.setAttribute('aria-label',title+' '+(i+1));b.style.backgroundColor=v;
+          b.setAttribute('aria-pressed',String(i===look[key]));swatches.append(b);
+        });
+        row.append(swatches);
+      }else{
+        const control=document.createElement('select');
+        values.forEach((v,i)=>control.add(new Option(v,i)));
+        control.id='look-'+key;label.htmlFor=control.id;control.value=String(look[key]);
+        control.onchange=()=>{change(Number(control.value));$('#look-'+key).focus()};
+        const prev=button('‹',()=>change((look[key]+values.length-1)%values.length));
+        const next=button('›',()=>change((look[key]+1)%values.length));
+        prev.setAttribute('aria-label',title+' назад');next.setAttribute('aria-label',title+' дальше');
+        row.append(prev,control,next);
+      }
+      target.append(row);
+    }
+    for(const q of ['#parts button','#parts select','#lockerShelf button','#shuffleSuit','#keepSuit']){
+      for(const b of document.querySelectorAll(q))b.disabled=!!this.loading;
+    }
+  }
   select(slot){
     this.slot=slot;
     const current=this.draft[slot];
@@ -110,9 +223,10 @@ export class Wardrobe {
       card.setAttribute('aria-pressed',String(i===current));
       card.disabled=!!this.loading;
     });
-    $('#heroCard').style.backgroundColor=skins[current][1];
-    $('#skinName').textContent=skins[current][0];
-    portrait($('#previewSkin'),current);
+    this.controls(current);
+    $('#heroCard').style.backgroundColor=skins[current]?.[1]||'#cdf49f';
+    $('#skinName').textContent=title(current);
+    this.draw();
     $('#saveSuit').disabled=!!this.loading;
     $('#profileNote').textContent=this.loading?'Загружаем профиль…':this.failed?'Профиль недоступен. Выбор действует до обновления страницы.':
       slot?'Костюм напарника для игры вдвоём на одном экране. Хранится на устройстве.':
@@ -127,7 +241,7 @@ export class Wardrobe {
       note.textContent='Для ника используй буквы, цифры, пробел, дефис или подчёркивание.';return;
     }
     this.saving=true;
-    const buttons=this.dialog.querySelectorAll('button,input');
+    const buttons=this.dialog.querySelectorAll('button,input,select');
     for(const button of buttons)button.disabled=true;
     try{
       if(this.member&&!this.failed){

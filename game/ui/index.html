@@ -131,7 +131,7 @@
   <div id="itinerary"></div>
 </dialog>
 <dialog id="closet" aria-labelledby="closetTitle">
-  <div class="lockerHead"><h2 id="closetTitle">Скины</h2><button id="closeSkins" aria-label="Закрыть">×</button></div>
+  <div class="lockerHead"><h2 id="closetTitle">Снаряжение</h2><button id="closeSkins" aria-label="Закрыть">×</button></div>
   <div class="passLine"><span id="passState"></span>
     <a hidden id="login" target="_top" href="/signin-with-chatgpt?return_to=%2F%3Fwardrobe">Войти через ChatGPT</a>
     <a hidden id="logout" target="_top" href="/signout-with-chatgpt?return_to=%2F">Выйти</a>
@@ -139,10 +139,20 @@
   <div class="locker">
     <div class="idCard">
       <div id="heroCard"><canvas width="360" height="360" id="previewSkin"></canvas><strong id="skinName"></strong></div>
+      <div id="previewBar">
+        <button id="turnSuit" aria-pressed="false">↻ Вращать</button>
+        <select id="demoWeapon" aria-label="Оружие для примерки" title="Оружие только для примерки"></select>
+      </div>
       <label id="nameField">Игровой ник<input id="skinNick" maxlength="12" placeholder="Твой ник" autocomplete="off"></label>
       <div id="targets"><button id="firstSuit">Игрок 1</button><button id="secondSuit">Игрок 2</button></div>
     </div>
-    <div id="suits" role="group" aria-label="Выбор костюма"></div>
+    <div id="fitting">
+      <nav id="lookTabs" aria-label="Разделы редактора"></nav>
+      <div id="suits" role="group" aria-label="Выбор костюма"></div>
+      <div id="parts" hidden></div>
+      <div id="lockerShelf" hidden></div>
+      <div id="kitBar"><button id="shuffleSuit">Случайный образ</button><button id="keepSuit">В коллекцию</button></div>
+    </div>
   </div>
   <div class="lockerFoot"><div id="profileNote" role="status"></div><button id="saveSuit">Сохранить</button></div>
 </dialog>

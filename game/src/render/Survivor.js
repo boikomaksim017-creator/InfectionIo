@@ -6,12 +6,12 @@ import { face } from './Face.js';
 import { model } from './Arsenal.js';
 
 const dark='#374255',white='#fffcdf',gold='#ffd445';
-const infected={
+const features={
   normal:[1,1,0,0],runner:[2,3,5,0],tank:[0,0,1,0],brute:[0,1,0,0],boss:[0,3,0,5],
   bomber:[1,0,6,0],small:[1,4,0,0],gold:[0,6,3,1],spitter:[2,7,0,0],jumper:[2,2,5,0]
 };
 export function infectedLook(type){
-  const [shape,hair,hat,gear]=infected[type];
+  const [shape,hair,hat,gear]=features[type];
   return {face:shape,hair,hat,gear,skin:enemies[type].color,eyes:type==='normal'?2:0,
     brow:0,beard:0,dye:type==='boss'?5:7,accent:type==='gold'?3:type==='runner'?2:0};
 }
