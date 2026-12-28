@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { database } from '../ci/database.js';
 import { worker } from '../server/Worker.js';
-import { skins,skinId } from '../src/config/skins.js';
+import { skins,skinId,outfit,encodeSuit } from '../src/config/skins.js';
 import { Rooms } from '../server/Rooms.js';
 import { PROTOCOL } from '../src/network/protocol.js';
 import { Layout } from '../src/world/layout.js';
@@ -37,6 +37,9 @@ test('site profile is optional, account-bound and never returns identity fields'
     const update={name:'Эхо',skin:10};
     await req('a',update);
     assert.deepEqual(await (await req('a')).json(),update);
+    const custom={...update,skin:encodeSuit({...outfit(4),hair:7,hat:2,accent:11})};
+    assert.equal((await req('a',custom)).status,200);
+    assert.deepEqual(await (await req('a')).json(),custom);
   }finally{DB.close()}
 });
 test('costumes persist across respawn and checkpoint, with validated seat changes',()=>{
