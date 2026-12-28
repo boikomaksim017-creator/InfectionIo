@@ -10,10 +10,12 @@ export function deployment(g,types){
   const views=team.map(p=>g.viewFor(p));
   const anchor=team[Math.floor(random()*team.length)];
   const {spacing,spread,depth,margin,distance,band,offset}=FRONT;
+  // Match moves the player and resolves the first enemy step in the same tick.
+  const buffer=(GAME.speed*GAME.boost+enemies.runner.speed+2*GAME.maxWaves)/GAME.hz;
   function safe(q){
     return q.x>=margin&&q.x<=arena.width-margin&&q.y>=margin&&q.y<=arena.height-margin&&
       (!arena.large||dist(q,anchor)<=REGION.spawnRadius)&&
-      team.every((p,i)=>dist(q,p)>=GAME.safeSpawn&&!visible(views[i],q.x,q.y,margin));
+      team.every((p,i)=>dist(q,p)>=GAME.safeSpawn+buffer&&!visible(views[i],q.x,q.y,margin+buffer));
   }
   function fits(type,q,placed){
     const space=enemies[type].space;

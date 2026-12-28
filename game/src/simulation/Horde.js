@@ -153,6 +153,7 @@ export class Horde {
       }
     }
     if((z.sees||z===g.boss)&&z.type!=='gold'){
+      if(z.marching)z.route=0;
       z.marching=false;z.home=null;z.target={x:p.x,y:p.y};z.alert=AI.alertSeconds;
     }
     if(z!==g.boss&&z.target&&!z.sees&&(z.alert<=0||(!z.marching&&d>AI.forgetDistance)||dist(z,z.target)<14)){
