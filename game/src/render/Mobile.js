@@ -77,8 +77,9 @@ export function mobileHud(hud,layout,timer){
   }
   if(g.cargo){
     const {x,y,life,flight}=g.cargo;
-    const dx=x-p.x,dy=y-p.y;
-    const px=(x-view.x)*W/view.w,py=(y-view.y)*H/view.h;
+    const q=hud.screen({x,y}),origin=hud.screen(p);
+    const dx=q.x-origin.x,dy=q.y-origin.y;
+    const px=q.x*W/view.w,py=q.y*H/view.h;
     const tx=clamp(px,20,W-20),ty=clamp(py,bar+78,H-25);
     if(tx!==px||ty!==py){
       c.save();c.translate(tx,ty);c.rotate(Math.atan2(dy,dx));

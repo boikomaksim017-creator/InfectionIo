@@ -113,7 +113,7 @@ export class Feedback {
     if(!shot)return;
     const gun=guns[shot.key],life=1-(this.clock-shot.at)/(gun.spin?.038:.082);
     if(life<=0||gun.cone||gun.icon==='bow')return;
-    const {c}=this.scene,a=shot.angle;
+    const {c}=this.scene,a=this.scene.displayAngle(shot.angle);
     const reach=shot.key?gun.spin?63:53:36;
     const length=gun.pellets?47:gun.pierce?64:gun.radius?38:gun.spin?36:shot.key?30:22;
     c.save();c.translate(p.x,p.y);c.rotate(a);c.translate(reach-this.kick(p),gun.offset?(p.hand||1)*gun.offset:0);

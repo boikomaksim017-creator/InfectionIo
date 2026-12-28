@@ -1,3 +1,4 @@
+import { offset } from '../render/iso/Projection.js';
 import { GAME } from '../config/rules.js';
 import { enemies } from '../config/enemies.js';
 import { MONITOR } from '../config/coop.js';
@@ -10,10 +11,15 @@ const sorted=list=>list.slice().sort((a,b)=>a-b);
 const p95=list=>sorted(list)[Math.ceil(list.length*.95)-1];
 const peak=list=>list.length?round(Math.max(...list)):undefined;
 
+function onScreen(cam,o,w,h){
+  const q=offset(cam,o);
+  return q.x>=-w&&q.x<=cam.w+w&&q.y>=-h&&q.y<=cam.h+h;
+}
+
 // Count intersecting bounds, not the renderer's generous offscreen padding.
 // Spawn markers and the map definitions for dynamic pickups are not sprites.
-export function sceneLoad({g,view:v,effects}){
-  const visible=(o,w,h=w)=>o.x+w>=v.x&&o.y+h>=v.y&&o.x-w<=v.x+v.w&&o.y-h<=v.y+v.h;
+export function sceneLoad({g,view:v,effects,cam}){
+  const visible=(o,w,h=w)=>cam?onScreen(cam,o,w,h):o.x+w>=v.x&&o.y+h>=v.y&&o.x-w<=v.x+v.w&&o.y-h<=v.y+v.h;
   let objects=0,zombies=0,total=0;
   for(const o of g.arena.objects){
     if(o.hp===0||!(isWall(o)||o.t==='lamp'||catalog[o.t].prop!==undefined))continue;

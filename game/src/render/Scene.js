@@ -1,3 +1,5 @@
+import { City } from './iso/City.js';
+import { camera,offset,inverse,azimuth } from './iso/Projection.js';
 import { Feedback } from './Feedback.js';
 import { COOP } from '../config/coop.js';
 import { fitCanvas,mobileView,mobileHud } from './Mobile.js';
@@ -12,6 +14,7 @@ import { SCREEN,GAME } from '../config/rules.js';
 export class Scene extends Hud {
   bind(game,ui){
     this.g=game;this.ui=ui;this.view=game.view;
+    this.city=new City(game.arena);this.cam=null;
     this.effects=new Effects(this,game);
     this.feedback=new Feedback(this);
     this.scorePulse=new ScorePulse(game.score);
@@ -20,11 +23,28 @@ export class Scene extends Hud {
     const canvas=this.c.canvas;
     this.mobile=this.ui.controls?.touch&&canvas?.clientWidth?fitCanvas(canvas,globalThis.devicePixelRatio):null;
     this.view=this.mobile?mobileView(frame,this.mobile.width,this.mobile.height,this.ui.session.couch):frame.view;
+    this.cam=this.ui.prefs.iso?camera(frame,this.view,this.ui.session.couch):null;
+    if(this.cam){
+      const {x,y,w,h}=this.cam;
+      this.view={x:x-w/2,y:y-h/2,w,h};
+    }
+  }
+  screen(p){return this.cam?offset(this.cam,p):{x:p.x-this.view.x,y:p.y-this.view.y}}
+  inView(x,y,r=100){
+    if(!this.cam)return super.inView(x,y,r);
+    const q=this.screen({x,y});
+    return q.x>=-r&&q.y>=-r&&q.x<this.cam.w+r&&q.y<this.cam.h+r;
+  }
+  aim(){
+    const p=this.screen(this.g.p),{mouse}=this.ui;
+    const x=mouse.x-p.x,y=mouse.y-SCREEN.top-p.y;
+    return this.cam?inverse(x/this.cam.zoom,y/this.cam.zoom):{x,y};
   }
   angleToCursor(){
-    const {p}=this.g,{mouse}=this.ui,view=this.view;
-    return Math.atan2(mouse.y+view.y-SCREEN.top-p.y,mouse.x+view.x-p.x);
+    const {x,y}=this.aim();
+    return Math.atan2(y,x);
   }
+  displayAngle(a){return this.cam?azimuth(a):a}
   street(){
     this.ground(this.g.arena.layout);
     this.effects.drawStains();
@@ -111,7 +131,7 @@ export class Scene extends Hud {
     this.c.restore();
   }
   drawEnemy(z){
-    const def=enemies[z.type],flip=z.target?z.x>z.target.x:Math.cos(z.heading)<0;
+    const def=enemies[z.type],flip=this.cam?Math.cos(azimuth(z.heading))<0:z.target?z.x>z.target.x:Math.cos(z.heading)<0;
     const sway=def.icon?Math.sin(z.step*1.65):0;
     const icon=def.icon||4+Math.floor(z.step)%4;
     const size=(def.size||92)*(z.windup?1+.045*Math.sin(this.g.clock*31):1);
@@ -185,7 +205,7 @@ export class Scene extends Hud {
   }
   drawPlayer(p){
     const local=p===this.g.p,active=p.ammo?p.gun:0;
-    const color=COOP.colors[p.id-1],a=local?this.angleToCursor():p.angle,flip=Math.cos(a)<0;
+    const color=COOP.colors[p.id-1],a=this.displayAngle(local?this.angleToCursor():p.angle),flip=Math.cos(a)<0;
     if(p.energy>0){
       this.oval(p.x,p.y+35,36,13,'#ffbf19');
       for(let i=0;i<5;i++){
@@ -233,6 +253,16 @@ export class Scene extends Hud {
     c.save();
     if(this.mobile)c.scale(c.canvas.width/this.view.w,c.canvas.height/this.view.h);
     c.save();c.translate(-this.view.x,top-this.view.y);this.feedback.camera();
+    if(this.cam)this.city.draw(this);
+    else this.classic();
+    this.c.restore();
+    if(this.g.p.hurt>.43&&this.g.p.hurt<=GAME.immunity){this.c.fillStyle=this.g.p.shieldHit?'#3294ff32':'#ff372628';this.c.fillRect(0,0,this.view.w,this.mobile?this.view.h:SCREEN.height)}
+    c.restore();
+    if(this.mobile)mobileHud(this,this.mobile,timer);
+    else this.hud();
+    this.cursor();
+  }
+  classic(){
     this.street();
     this.lightCity();
     this.effects.drawParts();this.effects.drawSpray();
@@ -260,11 +290,9 @@ export class Scene extends Hud {
       const {x,y}=this.feedback.target;
       this.feedback.marker(x,y);
     }
-    this.c.restore();
-    if(this.g.p.hurt>.43&&this.g.p.hurt<=GAME.immunity){this.c.fillStyle=this.g.p.shieldHit?'#3294ff32':'#ff372628';this.c.fillRect(0,0,this.view.w,this.mobile?this.view.h:SCREEN.height)}
-    c.restore();
-    if(this.mobile)mobileHud(this,this.mobile,timer);
-    else this.hud();
+  }
+  cursor(){
+    const c=this.c;
     if(this.ui.mode==='play'&&!this.ui.controls?.hideCursor){
       c.save();
       if(this.mobile){c.scale(c.canvas.width/this.view.w,c.canvas.height/this.view.h);c.translate(0,-SCREEN.top)}

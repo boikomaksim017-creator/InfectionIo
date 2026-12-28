@@ -7,6 +7,13 @@ module.exports=async function display(browser,base){
   const shot=name=>p.screenshot({path:'diagnostics/'+name+'.png',scale:'css'});
   const box=q=>p.locator(q).boundingBox();
   try{
+    // This test leaves the character idle while capturing eight high-DPI screens.
+    // Slow the solo simulation clock to avoid death mid-capture on software renderers.
+    // Pointer, multiplayer, stress and feedback tests run in independent contexts.
+    await p.addInitScript(()=>{
+      const raf=window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame=callback=>raf(time=>callback(time*.1));
+    });
     await p.goto(base);
     assert.equal(await p.title(),'Infection.io • '+require('../package.json').version);
     await p.waitForSelector('#launch:enabled');

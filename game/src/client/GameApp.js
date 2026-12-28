@@ -1,3 +1,4 @@
+import { worldControls } from '../render/iso/Projection.js';
 import { FrameMonitor } from './Performance.js';
 import { Preferences } from './Preferences.js';
 import { Display } from './Display.js';
@@ -10,7 +11,6 @@ import { MapStore } from '../editor/Storage.js';
 import { Editor } from '../editor/Editor.js';
 import { $ } from '../editor/Palette.js';
 import { Sound } from '../audio/Sound.js';
-import { SCREEN } from '../config/rules.js';
 import { clamp } from '../core/math.js';
 
 export class GameApp {
@@ -30,6 +30,10 @@ export class GameApp {
     try{$('#nickname').value=localStorage.getItem('infectionName')||''}catch{}
     this.prefs=new Preferences();
     this.controls=new Controls(this);
+    $('#iso').addEventListener?.('change',()=>{
+      this.clearInput();
+      if(this.session&&this.mode!=='editor')this.scene.draw(this.session.frame());
+    });
     this.display=new Display(this);
     this.lobby=new Lobby(this);
     this.bind();this.menu('');this.soundLabel();
@@ -144,13 +148,18 @@ export class GameApp {
     const {view,g:{p}}=this.scene;
     const controls=this.controls;
     controls.project(p,view);
+    const aim=this.scene.aim();
     const input={dx:controls.dx||held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),
       dy:controls.dy||held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),
-      swap:this.swap,trigger:this.mouse.down||this.tap,angle:this.scene.angleToCursor(),
-      distance:Math.hypot(this.mouse.x+view.x-p.x,this.mouse.y+view.y-SCREEN.top-p.y)};
+      swap:this.swap,trigger:this.mouse.down||this.tap,angle:Math.atan2(aim.y,aim.x),
+      distance:Math.hypot(aim.x,aim.y)};
     if(this.session.couch)input.second={
       dx:held('ArrowRight')-held('ArrowLeft'),dy:held('ArrowDown')-held('ArrowUp'),swap:this.swap2
     };
+    if(this.scene.cam){
+      worldControls(input);
+      if(input.second)worldControls(input.second);
+    }
     this.tap=this.swap=this.swap2=false;
     return input;
   }

@@ -1,3 +1,4 @@
+import { inverse } from './iso/Projection.js';
 import { FEEL } from '../config/feedback.js';
 import { COOP } from '../config/coop.js';
 import { Painter } from './Painter.js';
@@ -168,7 +169,16 @@ export class Hud extends Painter {
       this.oval(this.g.boss.x,this.g.boss.y,145,145,'#171714');this.oval(this.g.boss.x,this.g.boss.y,114,114,'#bf5edb');
       this.oval(this.g.boss.x,this.g.boss.y,54,54,'#fff04b');
     }
-    this.c.lineWidth=28;this.c.strokeStyle='#287cf9';this.c.strokeRect(this.view.x,this.view.y,this.view.w,this.view.h);
+    this.c.lineWidth=28;this.c.strokeStyle='#287cf9';if(this.cam){
+      const {x,y,w,h,zoom}=this.cam;
+      this.c.save();this.c.beginPath();this.c.rect(0,0,this.g.arena.width,this.g.arena.height);this.c.clip();
+      this.c.beginPath();
+      for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+        const q=inverse(a*w/(2*zoom),b*h/(2*zoom));
+        this.c.lineTo(x+q.x,y+q.y);
+      }
+      this.c.closePath();this.c.stroke();this.c.restore();
+    }else this.c.strokeRect(this.view.x,this.view.y,this.view.w,this.view.h);
     for(const a of this.g.players)if(a.hp){
       this.oval(a.x,a.y,116,116,'#151716');this.oval(a.x,a.y,84,84,COOP.colors[a.id-1]);
     }
@@ -296,9 +306,10 @@ export class Hud extends Painter {
       this.sprite(flight?30:31,1050,821,36);
       this.text(status+'  '+Math.ceil((flight||life)-1e-8)+' с',1075,827,17,'#6e4800','left');
       // Direction follows the player rather than the centre of a clamped camera.
-      const dx=x-this.g.p.x,dy=y-this.g.p.y,px=this.g.p.x-this.view.x,py=this.g.p.y-this.view.y;
-      const tx=clamp(x-this.view.x,40,1360),ty=clamp(y-this.view.y,44,676);
-      const off=tx!==x-this.view.x||ty!==y-this.view.y;
+      const q=this.screen({x,y}),{x:px,y:py}=this.screen(this.g.p);
+      const dx=q.x-px,dy=q.y-py;
+      const tx=clamp(q.x,40,1360),ty=clamp(q.y,44,676);
+      const off=tx!==q.x||ty!==q.y;
       if(off){
         const leftMap=px>1130&&py>540;
         const safeY=ty>527&&((leftMap&&tx<280)||(!leftMap&&tx>1120))?527:ty;

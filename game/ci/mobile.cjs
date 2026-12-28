@@ -79,6 +79,8 @@ async function touchControls(browser,base,data){
   const cdp=await ctx.newCDPSession(page);
   await page.addInitScript(()=>{
     const draw=CanvasRenderingContext2D.prototype.fillText;
+    // This suite verifies exact unrotated protocol values in classic mode.
+    localStorage.setItem('infection-iso','0');
     window.signals=new Set();
     CanvasRenderingContext2D.prototype.fillText=function(text,...args){
       if(text==='КРИТИЧНО'||text==='7120'||text==='ОЧКИ')window.signals.add(text);
@@ -280,12 +282,13 @@ async function lastRoundOnPhone(browser,base){
   try{
     const page=await ctx.newPage(),cdp=await ctx.newCDPSession(page);
     page.setDefaultTimeout(8000);
-    const errors=[],shots=[];
+    const errors=[],shots=[],inputs=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/api',route=>{
       const {action,input}=route.request().postDataJSON();
       if(action==='quick')return route.fulfill({json:initial});
       if(action!=='poll')return route.fulfill({json:{}});
+      if(input.trigger)inputs.push(input);
       peer.accept(input,g.tick*17);
       for(let i=0;i<2;i++){
         room.step(g.tick*17);
@@ -314,9 +317,13 @@ async function lastRoundOnPhone(browser,base){
     await touch('touchMove',{...left,x:left.x+65},{...right,y:right.y-65});
     for(let i=0;i<60&&shots.length<2;i++)await page.waitForTimeout(50);
     assert.deepEqual(shots.slice(0,2),[5,0]);
+    assert(inputs.some(i=>i.dx>.65&&i.dy<-.65&&Math.abs(i.angle+Math.PI*.75)<.05));
     const after=g.p.x;
     assert(after>x);
     await page.waitForFunction(start=>window.positions.at(-1)>start+15,after);
+    // The projected pose is predicted locally and may lead the next room poll.
+    // Keep the stick held until the authoritative simulation advances too.
+    for(let i=0;i<60&&g.p.x<=after;i++)await page.waitForTimeout(25);
     await touch('touchEnd');
     assert(g.p.x>after);
     assert(await page.evaluate(start=>window.positions.every(x=>Number.isFinite(x)&&x>=start-1),x));
