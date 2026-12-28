@@ -1,3 +1,4 @@
+import { LAND } from '../config/survival.js';
 import { REGION,WORLD } from '../config/rules.js';
 import { pigments } from '../config/places.js';
 import { variation } from '../core/math.js';
@@ -58,6 +59,29 @@ export function regionTerrain(r,map){
       if(u<x0-64||v<y0-64||u>x1+64||v>y1+64)continue;
       c.fillStyle=t==='water'?'#e7fcff99':n%2?'#31492f32':'#fffad344';
       c.beginPath();c.ellipse(u,v,9+n%25,3+n%5,-.35,0,Math.PI*2);c.fill();
+    }
+  }
+  if(detail&&r.g?.survival){
+    const origin=map.items.find(q=>q.t==='start');
+    const cx=origin.x,cy=origin.y+LAND.clearing;
+    if(cx>x0-500&&cx<x1+500&&cy>y0-500&&cy<y1+500){
+      c.save();c.translate(cx,cy);
+      const rng=variation(25425);
+      c.fillStyle='#6b774b';c.beginPath();c.roundRect(-360,-350,720,700,54);c.fill();
+      c.fillStyle=paint('grass');c.beginPath();c.roundRect(-355,-345,710,690,49);c.fill();
+      c.fillStyle='#f0da9680';c.beginPath();c.roundRect(-328,-318,656,636,32);c.fill();
+      for(let i=0;i<138;i++){
+        const x=rng()*664-332,y=rng()*630-315;
+        c.fillStyle=i%2?'#62743d35':'#fff4c657';
+        c.beginPath();c.ellipse(x,y,3+rng()*9,2+rng()*4,-.5,0,Math.PI*2);c.fill();
+      }
+      for(const x of [-1,1])for(const y of [-1,1]){
+        c.save();c.scale(x,y);c.translate(303,293);
+        c.strokeStyle='#fffbda';c.lineWidth=7;
+        c.beginPath();c.moveTo(-66,0);c.lineTo(0,0);c.lineTo(0,-66);c.stroke();
+        c.restore();
+      }
+      c.restore();
     }
   }
   const cell=WORLD.cell,cols=side/cell;

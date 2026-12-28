@@ -101,6 +101,11 @@ module.exports=async function survival(browser,file){
         g.p.x=s.x;g.p.y=s.y+24;g.follow();
       });
       await page.waitForSelector('#lifeSite:visible');await page.waitForTimeout(210);
+      assert(await page.evaluate(()=>{
+        const site=document.querySelector('#lifeSite').getBoundingClientRect();
+        const compass=document.querySelector('#lifeRoute').getBoundingClientRect();
+        return site.top>compass.bottom&&site.bottom<window.innerHeight;
+      }));
       await page.screenshot({path:'diagnostics/frontier-fort.png'});
       await page.evaluate(()=>{
         const g=fixture.session.match,e=g.survival.expeditions;

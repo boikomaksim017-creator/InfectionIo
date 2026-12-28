@@ -31,7 +31,12 @@ export function baseArt(s,b,ghost=false){
     c.beginPath();c.moveTo(a.x,a.y-z);c.lineTo(d.x,d.y-dz);c.strokeStyle=color;c.lineWidth=width;c.stroke();
   };
   if(!b.open){
-    for(let i=0;i<4;i++){const j=(i+1)%4;face([foot[i],foot[j],top[j],top[i]],def.color)}
+    // Only the two camera-facing sides are visible in this projection.
+    for(let i=s.cam?1:2;i<=2;i++){
+      const j=i+1;
+      face([foot[i],foot[j],top[j],top[i]],def.color);
+      if(i===1){c.fillStyle='#18221b32';c.fill()}
+    }
     face(top,def.color);c.globalAlpha*=.25;face(top,'white');c.globalAlpha=ghost?.6:1;
     if(def.wall){
       const z=b.turn?b.h:b.w,beams=k==='timber'||k==='hatch'?9:k==='rock'?4:3;
