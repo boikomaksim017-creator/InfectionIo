@@ -39,7 +39,7 @@ export class Wardrobe {
     $('#logout').hidden=!this.member;
     $('#passState').textContent=this.member?'Вход через ChatGPT':'Гостевой режим';
     this.label();
-    if(this.member)this.load();
+    if(this.member)this.ready=this.load();
     if(new URLSearchParams(globalThis.location?.search).has('wardrobe')){
       history.replaceState(null,'',location.pathname);
       this.open();
@@ -65,7 +65,7 @@ export class Wardrobe {
   }
   label(){
     $('#suitLabel').textContent='Скины · '+skins[this.skin][0];
-    $('#accountLabel').textContent=this.member?'Профиль':'Гость';
+    $('#accountLabel').textContent=this.member?'Профиль':$('#login').hidden?'Гость':'Гость · Войти';
     portrait($('#badgeSkin'),this.skin);
   }
   rememberGuest(name){
@@ -79,9 +79,9 @@ export class Wardrobe {
   }
   refresh(){
     this.label();
-    if(this.app.mode==='menu'&&this.app.session&&!this.app.session.remote){
+    if(this.app.session&&!this.app.session.remote&&this.app.mode!=='editor'){
       this.equip(this.app.session);
-      this.app.scene.draw(this.app.session.frame());
+      if(this.app.mode==='menu')this.app.scene.draw(this.app.session.frame());
     }
   }
   open(){

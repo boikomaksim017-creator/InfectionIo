@@ -15,6 +15,9 @@
 | src/world/Arena.js | Препятствия конкретного матча, движение, лучи и пути |
 | src/world/lagoon.js | Генерация демонстрационной карты |
 | src/simulation | Match владеет Combat, Horde и Supplies |
+| src/client/Wardrobe.js | Гостевой выбор, вкладки локальной пары, вход и синхронизация профиля |
+| src/render/Survivor.js | Оригинальные иллюстрации костюмов на Canvas, позы движения и портреты |
+| server/Profile.js | Доступ к профилю посетителя на ChatGPT Sites |
 | src/client/Lobby.js | Создание и поиск комнат, отмена ожидания |
 | src/network | Команды, LocalSession, CouchSession, RemoteSession, кадры и снимки |
 | server | Сервер Node.js, комнаты, проверка команд и единые часы симуляции |

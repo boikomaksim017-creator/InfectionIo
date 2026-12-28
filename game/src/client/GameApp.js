@@ -38,7 +38,7 @@ export class GameApp {
     this.display=new Display(this);
     this.lobby=new Lobby(this);
     this.bind();this.menu('');this.soundLabel();
-    $('#launch').disabled=$('#editMap').disabled=false;
+    $('#openSkins').disabled=$('#launch').disabled=$('#editMap').disabled=false;
     requestAnimationFrame(now=>this.frame(now));
   }
   clearInput(){

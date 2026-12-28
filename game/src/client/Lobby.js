@@ -72,6 +72,8 @@ export class Lobby {
     $('#coopChoices').hidden=true;
     this.status(options.action==='quick'?'Ищем свободное место…':'Подключение…');
     try{
+      if(this.app.wardrobe.ready)await this.app.wardrobe.ready;
+      if(this.pending!==session)return;
       const name=$('#nickname').value.trim();
       this.app.wardrobe.rememberGuest(name);
       const shared=options.action==='quick';

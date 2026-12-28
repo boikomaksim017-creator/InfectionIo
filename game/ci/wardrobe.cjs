@@ -2,11 +2,13 @@ const assert=require('node:assert/strict');
 module.exports=async function wardrobe(browser,base,live=false){
   const ctx=await browser.newContext({viewport:{width:393,height:748},isMobile:true,hasTouch:true});
   const p=await ctx.newPage(),errors=[];
-  p.on('pageerror',err=>errors.push(err.message));
+  p.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});
   p.setDefaultTimeout(7500);
   try{
     await p.goto(base);
+    await p.waitForSelector('#launch:enabled');
     await p.tap('#openSkins');
+    await p.waitForSelector('#closet[open]');
     assert.equal(await p.locator('#suits button').count(),12);
     if(live){
       assert(await p.isVisible('#login'));
@@ -25,7 +27,7 @@ module.exports=async function wardrobe(browser,base,live=false){
     await p.reload();await p.waitForSelector('#launch:enabled');
     assert.equal(await p.inputValue('#nickname'),'Нора');
     assert.match(await p.textContent('#suitLabel'),/Химзащита/);
-    await p.tap('#openSkins');await p.tap('#secondSuit');
+    await p.tap('#openSkins');await p.waitForSelector('#closet[open]');await p.tap('#secondSuit');
     assert.equal(await p.textContent('#skinName'),'Пожарный');
     await p.tap('#closeSkins');
     await p.tap('#coopOpen');await p.tap('#couch');
@@ -48,7 +50,7 @@ module.exports=async function wardrobe(browser,base,live=false){
         return route.fulfill({response,body:(await response.text()).replace('id="identity" content="off"','id="identity" content="member"')});
       });
       await member.goto(base+'/?wardrobe');
-      await member.waitForSelector('#saveSuit:enabled');
+      await member.waitForSelector('#closet[open] #saveSuit:enabled');
       assert(await member.isVisible('#logout'));
       assert.equal(await member.inputValue('#skinNick'),'Рысь');
       await member.locator('#suits button').nth(7).tap();
