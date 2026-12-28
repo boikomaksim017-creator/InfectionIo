@@ -131,7 +131,7 @@ export class Field {
       p.virus?'Заражение · ищи лекарства':Math.min(p.food,p.water)<20?'Пополни еду и воду':'';
     $('#lifePanel').hidden=!this.tab;
     if(!this.tab)return;
-    const sig=JSON.stringify([this.tab,p.bag,b?.id,b?.hp,b?.store,b?.level,b?.ammo,b?.open,p.guide]);
+    const sig=JSON.stringify([this.tab,p.bag,b?.id,b?.hp,b?.store,b?.level,b?.ammo,b?.open,b?.off,p.guide]);
     if(sig!==this.signature){this.signature=sig;this.panel(p,w)}
   }
   panel(p,w){
@@ -170,6 +170,7 @@ export class Field {
           b.store?'Запас · '+b.stock+'/'+LIFE.storage:STRUCTURES[b.kind].info;
         title(label(b.kind)+' · '+b.hp+' / '+STRUCTURES[b.kind].hp+' HP');
         const act=row(b.kind,info);
+        if(b.kind==='turret')act('toggle',b.off?'Включить':'Выключить');
         if(b.store)act('empty','Сложить всё');
         else if(['bed','rain','door','turret'].includes(b.kind))
           act('service',({bed:'Мой дом',rain:'Набрать',door:b.open?'Закрыть':'Открыть',turret:'Зарядить'})[b.kind]);
@@ -180,7 +181,7 @@ export class Field {
       for(const k of Object.keys(ITEMS)){
         if(!bag[k]&&!b?.store?.[k])continue;
         const act=row(k,label(k)+' ×'+(bag[k]||0)+(b?.store?'  /  '+(b.store[k]||0):''),USE[k]);
-        if(USE[k]&&bag[k])act('use.'+k,'Исп.');
+        if(USE[k]&&bag[k])act('use.'+k,({water:'Пить',food:'Есть',rounds:'Зарядить'})[k]||'Применить');
         if(b?.store){
           if(bag[k])act('put.'+k,'Убрать');
           if(b.store[k])act('get.'+k,'Взять');

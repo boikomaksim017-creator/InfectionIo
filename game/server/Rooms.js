@@ -83,7 +83,7 @@ export class Room {
     this.log=new MatchLog();
     this.peers=new Map();
     this.started=false;
-    if(code.startsWith('S')){
+    if(regionCode(code)&&code.startsWith('S')){
       new Survival(this.game,saved?.world);
       this.characters=new Map(saved?.characters||[]);
       this.started=true;

@@ -95,7 +95,7 @@ export class Survival {
   }
   nearItem(p){
     const g=this.g,free=a=>g.arena.clear(p,a);
-    return nearest(this.bags,p,LIFE.reach,free)||nearest(this.nodes,p,LIFE.reach,a=>a.ready<=g.clock&&free(a));
+    return nearest(this.bags,p,LIFE.reach,free)||nearest(this.nodes,p,LIFE.reach,a=>!a.ready&&free(a));
   }
   take(p){
     const a=this.nearItem(p);
@@ -172,7 +172,11 @@ export class Survival {
     this.base.step(dt);
     if(g.tick%GAME.hz===0){
       this.bags=this.bags.filter(b=>b.until>g.clock);
-      for(const q of this.nodes)if(q.ready&&q.ready<=g.clock&&g.players.some(p=>p.hp&&dist(p,q)<370))q.ready=g.clock+60;
+      for(const q of this.nodes){
+        if(!q.ready||q.ready>g.clock)continue;
+        if(g.players.some(p=>p.hp&&dist(p,q)<LIFE.restockRadius))q.ready=g.clock+LIFE.restockDelay;
+        else{q.ready=0;this.routes=new WeakMap()}
+      }
     }
     for(const e of g.events)if(e.kind==='wound'&&e.loss&&!e.friendly&&
       ['contact','jump','slam','acid','heavy'].includes(e.cause)){
@@ -204,11 +208,11 @@ export class Survival {
     const g=this.g,near=q=>Math.abs(p.x-q.x)<=LIFE.vision&&Math.abs(p.y-q.y)<=LIFE.vision;
     const nodes=[];
     let route=this.routes.get(p);
-    for(const q of this.nodes)if(q.ready<=g.clock&&near(q))nodes.push({x:q.x,y:q.y,kind:q.kind});
+    for(const q of this.nodes)if(!q.ready&&near(q))nodes.push({x:q.x,y:q.y,kind:q.kind});
     if(!route||route.tick+LIFE.tracePeriod<=g.tick){
       const dest=p.guide==='home'?this.base.all.find(b=>b.id===p.home)||g.arena.start:
         p.guide==='lost'?this.bags.find(b=>b.id===p.lost):
-        nearest(this.nodes,p,Infinity,a=>a.ready<=g.clock&&(p.guide==='nearest'||p.guide===a.kind));
+        nearest(this.nodes,p,Infinity,a=>!a.ready&&(p.guide==='nearest'||p.guide===a.kind));
       route={tick:g.tick,to:dest?{x:dest.x,y:dest.y,kind:dest.kind}:null};this.routes.set(p,route);
     }
     const b=this.nearBlock(p),q=this.nearItem(p);

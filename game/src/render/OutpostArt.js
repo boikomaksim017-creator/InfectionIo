@@ -39,11 +39,11 @@ export function baseArt(s,b,ghost=false){
     const a=s.displayAngle(b.angle||0);
     c.save();c.translate(0,-h);c.rotate(a);
     s.rect(6,-6,39,12,3,'#506571');s.oval(0,0,20,20,'#16201c');s.oval(0,0,17,17,def.color);
-    s.oval(6,0,5,5,b.ammo?'#c7ff60':'#ff6233');c.restore();
+    s.oval(6,0,5,5,b.off?'#d3d6d4':b.ammo?'#c7ff60':'#ff6233');c.restore();
   }else if(k==='bed')s.rect(-21,-h-12,42,16,5,'#fff9e0');
   else if(k==='rain'){s.oval(0,-h,21,14,'#183348');s.oval(0,-h,18,11,'#57d6ff')}
   else if(k==='chest')s.rect(-7,-h,14,18,3,'#ffec92');
-  const label=def.label+(k==='turret'?' · '+(b.ammo||0):k==='rain'?' · '+(b.level||0):'');
+  const label=def.label+(k==='turret'?' · '+(b.off?'выкл.':b.ammo||0):k==='rain'?' · '+(b.level||0):'');
   if(!ghost&&(!def.wall||b.hp<def.hp||b.kind==='door')){
     const w=label.length*8.6+16;
     s.rect(-w/2,-h-55,w,22,6,'#16221e','#fffdea',1);

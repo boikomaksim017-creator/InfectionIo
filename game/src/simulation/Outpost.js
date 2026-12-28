@@ -54,8 +54,8 @@ export class Outpost {
     if(op==='salvage'){
       if(b.store&&amount(b.store))return 'Сначала опустоши склад';
       if(b.level)return 'Сначала набери воду';
-      if(b.ammo>=LIFE.reload)return 'В турели есть патроны';
       const bag={};
+      if(b.ammo>=LIFE.reload)bag.rounds=Math.floor(b.ammo/LIFE.reload);
       for(const [k,n] of Object.entries(a.cost))if(n>1)bag[k]=Math.floor(n/2);
       this.world.drop(b,bag);b.hp=0;this.clean();
       return 'Разобрано · забери материалы';
@@ -70,6 +70,10 @@ export class Outpost {
         return moved?'Перенесено · '+moved:'Нет места или запасов';
       }
       return 'Открой рюкзак для обмена';
+    }
+    if(op==='toggle'&&b.kind==='turret'){
+      b.off=!b.off;
+      return b.off?'Турель выключена':'Турель включена';
     }
     if(op!=='service')return 'Подойди к складу';
     if(b.kind==='bed'){p.home=b.id;p.guide='home';return 'Дом отмечен на компасе'}
@@ -100,7 +104,7 @@ export class Outpost {
     for(const b of this.all){
       if(!b.hp)continue;
       if(b.kind==='rain'&&b.level<LIFE.collector&&(b.fill-=dt)<=0){b.level++;b.fill=LIFE.rain}
-      if(b.kind!=='turret'||!b.ammo||(b.cool-=dt)>0)continue;
+      if(b.kind!=='turret'||b.off||!b.ammo||(b.cool-=dt)>0)continue;
       let target,range=LIFE.turretRange;
       for(const z of g.foes){
         if(!z.hp||z.hp<0)continue;

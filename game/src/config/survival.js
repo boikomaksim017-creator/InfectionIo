@@ -7,7 +7,7 @@ export const LIFE=Object.freeze({
   turretRange:610,reload:20,clip:80,attack:.48,noise:1280,
   firstPack:18,packDelay:44,packJitter:48,packMin:6,packExtra:8,cap:120,
   packNear:1450,packFar:2400,drift:36,spread:25,retire:155,
-  zone:3700,clearance:51,wildStep:6,tracePeriod:30,
+  zone:3700,clearance:51,wildStep:6,tracePeriod:30,restockRadius:370,restockDelay:60,
   start:{wood:6,stone:2,cloth:2,food:1,water:2,rounds:1}
 });
 export const ITEMS=Object.freeze({
@@ -40,7 +40,7 @@ export const USE=Object.freeze({
 export const GUIDES=Object.freeze({nearest:'Ближайшие припасы',home:'Дом',lost:'Потерянный рюкзак'});
 export function taskAllowed(s){
   if(typeof s!=='string'||s.length>32)return false;
-  if(['take','service','fix','empty','salvage'].includes(s))return true;
+  if(['take','service','fix','empty','salvage','toggle'].includes(s))return true;
   const [op,key,turn,...rest]=s.split('.');
   if(!key||rest.length)return false;
   if(op==='build')return Object.hasOwn(STRUCTURES,key)&&(turn==='0'||turn==='1');

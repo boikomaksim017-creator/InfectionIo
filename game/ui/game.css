@@ -535,11 +535,11 @@ body.reel{display:block;height:auto;min-height:100dvh;background:#f6f5e9;color:#
 #lifeBtns,#lifeTabs{display:flex;gap:.32em;flex-wrap:wrap;margin:.4em 0}
 #field #lifeAction{background:#ffce5c}
 #field #lifeRoute{background:#c2f4ff}
-#lifePanel{pointer-events:auto;position:absolute;left:1.65%;top:30%;width:min(445px,45%);max-height:64%;overflow:auto;overscroll-behavior:contain;padding:0 .8em .8em}
+#lifePanel{pointer-events:auto;position:absolute;left:1.65%;top:32%;width:min(445px,45%);max-height:62%;overflow:auto;overscroll-behavior:contain;padding:0 .8em .8em}
 #lifeTabs{position:sticky;top:0;background:#fffef5;padding:.6em 0 .45em;margin:0;flex-wrap:nowrap}
 #field #lifeTabs button{flex:auto;padding:.45em .35em}
-#lifeContent .entry{display:flex;align-items:center;gap:.45em;border-top:1px solid #b6beac;padding:.52em 0}
-#lifeContent .entry>span{flex:1}
+#lifeContent .entry{display:flex;flex-wrap:wrap;align-items:center;gap:.45em;border-top:1px solid #b6beac;padding:.52em 0}
+#lifeContent .entry>span{flex:1;min-width:6em}
 #lifeContent em{display:block;color:#54634e;font-size:.83em;font-style:normal;font-weight:600;margin-top:.12em}
 #lifeContent b{display:block;margin:.45em 0;color:#46573f}
 #lifeContent .entry i{width:.75em;height:.75em;border-radius:3px;border:1.5px solid #182016;flex:none}
