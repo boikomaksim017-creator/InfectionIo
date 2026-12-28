@@ -1,4 +1,6 @@
-import { Painter } from '../render/Painter.js';
+import { Board } from './Board.js';
+import { MapView } from './View.js';
+import { textureCount } from '../config/textures.js';
 import { MapDocument } from './Document.js';
 import { $,pressed,groups,thumbnail,label,addIcons } from './Palette.js';
 import { WORLD,GAME,SURFACES,EDITOR } from '../config/rules.js';
@@ -8,7 +10,7 @@ import { Layout,stockCity,catalog,canTransform,district,dimensions,footprint,pla
 export class Editor {
   constructor(app,sheet,store){
     this.app=app;this.store=store;this.sheet=sheet;
-    this.canvas=$('#plan');this.r=new Painter(this.canvas,sheet);
+    this.canvas=$('#plan');this.board=new Board(this.canvas,sheet);this.r=this.board.r;
     this.snap=true;this.radius=0;this.space=false;
     this.thumbs=new Map();
     addIcons();this.bind();this.bindBoard();
@@ -23,8 +25,8 @@ export class Editor {
     if(!same){
       const layout=id?this.store.get(id):{...stockCity,name:'Мой город'};
       this.doc=new MapDocument(layout,m=>this.changed(m));
-      this.camera={x:0,y:0,zoom:1};
-      this.group='Город';this.tool=blank?'home':'move';
+      this.camera=new MapView(this.canvas,this.dims,this.iso??this.app.prefs.iso);
+      this.group='Город';this.tool=blank?'home':'move';this.texture=undefined;
       this.turn=0;this.scale=1;
     }
     if(!same)$('#waveTest').value=1;
@@ -38,7 +40,7 @@ export class Editor {
       this.id=this.store.add(map);
       this.doc.map=this.store.get(this.id);
     }else this.store.update(this.id,map);
-    this.status();this.refresh();this.paint();
+    this.bound();this.status();this.refresh();this.paint();
   }
   status(){
     $('#saved').textContent=!this.id?'Копия '+(this.source?this.map.name:'Stick City'):this.store.ok?'✓  Сохранено':'Скачайте копию';
@@ -55,7 +57,7 @@ export class Editor {
   }
   choose(tool){
     this.tool=tool;this.message='';this.selected=this.drag=this.cursor=null;
-    this.turn=0;this.scale=1;this.palette();this.paint();
+    this.turn=0;this.scale=1;this.texture=undefined;this.palette();this.paint();
   }
   palette(){
     const tabs=$('#groups'),list=$('#palette');
@@ -75,9 +77,12 @@ export class Editor {
         list.append(divider);
       }
       const b=document.createElement('button');
-      if(!this.thumbs.has(t))this.thumbs.set(t,thumbnail(t,this.sheet));
+      b.dataset.tool=t;
+      if(label(t).length>10)b.className='long';
+      if(!this.thumbs.has(t))this.thumbs.set(t,thumbnail(t,this.sheet,this.board.city));
       b.title={barricade:'Подойдите вплотную, чтобы стрелять поверх мешков',nest:'Точка появления зомби',fence:'Разрушаемый забор',crate:'Разрушаемый ящик'}[t]||catalog[t]?.title||label(t);
-      b.append(this.thumbs.get(t),label(t));pressed(b,t===this.tool);
+      const custom=t===this.tool&&this.texture!==undefined;
+      b.append(custom?thumbnail(t,this.sheet,this.board.city,this.texture,this.turn):this.thumbs.get(t),label(t));pressed(b,t===this.tool);
       b.onclick=()=>this.choose(t);list.append(b);
     }
     pressed($('#moveTool'),this.tool==='move');pressed($('#eraseTool'),this.tool==='erase');
@@ -88,28 +93,59 @@ export class Editor {
     this.paint();
   }
   point(e){
-    const b=this.canvas.getBoundingClientRect(),{x,y,zoom}=this.camera,{width,height}=this.dims;
-    return {x:x+clamp((e.clientX-b.left)/b.width,0,.999999)*width/zoom,
-      y:y+clamp((e.clientY-b.top)/b.height,0,.999999)*height/zoom};
+    const b=this.canvas.getBoundingClientRect();
+    return this.camera.point((e.clientX-b.left)*this.canvas.width/b.width,(e.clientY-b.top)*this.canvas.height/b.height);
   }
-  hit(pos){
-    if(!pos)return null;
-    let picked=null,best=Infinity;
-    for(const a of this.map.items){
-      const {w,h}=footprint(a),min=EDITOR.hitTolerance/this.camera.zoom;
-      const d=Math.max(Math.abs(pos.x-a.x)/Math.max(min,w),Math.abs(pos.y-a.y+(a.t==='lamp'?38:0))/Math.max(min,h));
-      if(d<=1&&d<best){best=d;picked=a}
+  hit(pos){return this.board.hit(this.map,this.camera,pos)}
+  get materialKey(){
+    const t=this.selected?.t||this.tool;
+    return catalog[t]?.kind||t;
+  }
+  materials(){
+    if(this.drag)return;
+    const count=textureCount(this.materialKey);
+    if(!count)return;
+    const t=this.selected?.t||this.tool,choice=this.selected||this;
+    const tray=$('#variants'),modal=$('#materials');
+    $('#materialTitle').textContent=label(t)+' · Текстуры';
+    tray.replaceChildren();
+    for(let i=0;i<count;i++){
+      const b=document.createElement('button'),n=document.createElement('span');
+      n.textContent=String(i+1).padStart(2,'0');
+      b.append(thumbnail(t,this.sheet,this.board.city,i,choice.turn),n);
+      b.onclick=()=>this.applyTexture(i);
+      pressed(b,choice.texture===i);tray.append(b);
     }
-    return picked;
+    pressed($('#autoMaterial'),choice.texture===undefined);
+    modal.showModal();
+  }
+  applyTexture(n){
+    $('#materials').close();
+    if((this.selected||this).texture===n)return;
+    if(this.selected){
+      const next={...this.selected};
+      if(n===undefined)delete next.texture;else next.texture=n;
+      // Changing only paint must also work on legacy blocks with narrower gaps.
+      this.doc.commit({items:this.map.items.map(a=>a===this.selected?next:a)});
+      this.selected=next;
+    }else this.texture=n;
+    this.palette();this.paint();
+  }
+  projection(){
+    if(this.drag)return;
+    this.camera.iso=this.iso=!this.camera.iso;
+    this.camera.bound();this.cursor=null;this.paint();
   }
   preview(){
     const cursor=this.cursor,drag=this.drag;
-    if(!cursor||drag?.pan)return;
+    if(!cursor||drag?.pan||(!drag?.obj&&!this.camera.contains(cursor)))return;
     const from=drag?.obj||(this.tool==='start'?this.map.items.find(a=>a.t==='start'):null);
     if(!from&&!catalog[this.tool])return;
     const step=this.snap?WORLD.grid:1,round=v=>Math.round(v/step)*step;
     const obj={t:from?.t||this.tool,x:round(cursor.x-(drag?.dx||0)),y:round(cursor.y-(drag?.dy||0)),
       turn:from?.turn??this.turn,scale:from?.scale??this.scale};
+    const material=from||this;
+    if(material.texture!==undefined)obj.texture=material.texture;
     return {obj,from,error:placement(this.map,obj,from)};
   }
   transform(rotate){
@@ -127,41 +163,27 @@ export class Editor {
   }
   outline(a,color){
     const {w,h}=footprint(a);
-    this.r.rect(a.x-w-10,a.y-h-10-(a.t==='lamp'?38:0),w*2+20,h*2+20,12,color+'20',color,9/this.camera.zoom);
+    this.r.rect(a.x-w-10,a.y-h-10-(!this.camera.iso&&a.t==='lamp'?38:0),w*2+20,h*2+20,12,color+'20',color,5/this.camera.unit);
   }
   paint(){
     const {canvas,r,map,camera,drag,cursor}=this,c=r.c;
-    const {width,height}=this.dims,{x,y,zoom}=camera,k=canvas.width/width*zoom;
+    const {zoom}=camera,k=camera.unit,inside=camera.contains(cursor);
     const ghost=this.preview(),hover=!ghost&&!drag&&!this.brush&&!this.tool.startsWith('tile-')&&this.hit(cursor);
-    c.save();c.scale(k,k);c.translate(-x,-y);
-    r.view={x,y,w:width/zoom,h:height/zoom};
-    r.ground(drag?.ground?{...map,ground:drag.ground}:map);
-    if(this.snap){
-      c.fillStyle='#344a3328';
-      const gap=this.brush?WORLD.cell:zoom>=3?WORLD.grid:zoom>=2?40:100;
-      for(let i=gap;i<width;i+=gap)for(let j=gap;j<height;j+=gap){
-        if(r.inView(i,j,2))c.fillRect(i-1/k,j-1/k,2/k,2/k);
-      }
-    }
-    for(const a of map.items){
-      if(!r.inView(a.x,a.y,310))continue;
-      if(a===ghost?.from)c.globalAlpha=.25;
-      r.object(a);c.globalAlpha=1;
-    }
+    this.board.draw(map,camera,drag,ghost,this.snap,this.brush);
+    c.save();camera.plane(c);
     let hint=this.tool==='move'?'Выберите и перетащите объект':this.tool==='erase'?'Нажмите на объект для удаления':
       this.brush?'Ведите кисть по карте':this.tool.startsWith('tile-')?'Выберите квартал':
       this.tool==='start'?'Укажите место старта игрока':this.tool==='nest'?'Укажите точку появления орды':'ЛКМ — поставить объект';
     if(this.selected&&!ghost)this.outline(this.selected,'#1474f8');
     if(drag?.pan)hint='Перемещение по карте';
     else if(ghost){
-      c.globalAlpha=.72;r.object(ghost.obj);c.globalAlpha=1;
       this.outline(ghost.obj,ghost.error?'#ea4436':'#148545');
       if(ghost.error)hint=ghost.error;
-    }else if(cursor&&this.brush){
+    }else if(inside&&this.brush){
       const size=WORLD.cell*(1+2*this.radius);
       r.rect((Math.floor(cursor.x/WORLD.cell)-this.radius)*WORLD.cell,
         (Math.floor(cursor.y/WORLD.cell)-this.radius)*WORLD.cell,size,size,3,'#ffffff38','#19421d',3/k);
-    }else if(cursor&&this.tool.startsWith('tile-')){
+    }else if(inside&&this.tool.startsWith('tile-')){
       const i=district(cursor.x,cursor.y,map.size);
       r.rect(i%map.size*WORLD.districtW+9,Math.floor(i/map.size)*WORLD.districtH+9,WORLD.districtW-18,WORLD.districtH-18,20,'#9ddd3624','#70a52d',10/zoom);
     }else if(hover){
@@ -180,18 +202,21 @@ export class Editor {
     $('#rotate').textContent='↻  '+90*(this.selected?.turn??this.turn)+'°';
     $('#resize').textContent='Размер '+Math.round((this.selected?.scale??this.scale)*100)+'%';
     pressed($('#grid'),this.snap);
+    pressed($('#editorIso'),camera.iso);
+    const choice=this.selected||this;
+    $('#textureTool').disabled=!textureCount(this.materialKey);
+    $('#textureName').textContent=choice.texture===undefined?'Текстура':'Текстура '+(choice.texture+1);
   }
   bound(){
-    const a=this.camera,{width,height}=this.dims;
-    a.x=clamp(a.x,0,width-width/a.zoom);a.y=clamp(a.y,0,height-height/a.zoom);
+    const {width,height}=this.dims;
+    if(this.camera.width!==width||this.camera.height!==height)
+      this.camera=new MapView(this.canvas,this.dims,this.camera.iso);
+    else this.camera.bound();
   }
   zoom(z,pos){
     if(this.drag)return;
-    const a=this.camera,{width,height}=this.dims,before=a.zoom;
-    pos??={x:a.x+width/(2*before),y:a.y+height/(2*before)};
-    a.zoom=clamp(z,EDITOR.minZoom,EDITOR.maxZoom);
-    a.x=pos.x-(pos.x-a.x)*before/a.zoom;a.y=pos.y-(pos.y-a.y)*before/a.zoom;
-    this.bound();this.cursor=null;this.paint();
+    this.camera.magnify(z,pos);
+    this.cursor=null;this.paint();
   }
   bindBoard(){
     const el=this.canvas;
@@ -202,6 +227,7 @@ export class Editor {
       if(this.drag||!e.isPrimary)return;
       this.message='';const pos=this.cursor=this.point(e),a=this.hit(pos);
       const pan=this.space||e.button===1||this.tool==='move'&&!a&&e.button===0;
+      if(!pan&&!this.camera.contains(pos)&&!(a&&(this.tool==='move'||this.tool==='erase'||e.button===2)&&!this.brush))return;
       if(pan&&this.camera.zoom===EDITOR.minZoom){this.selected=null;this.paint();return}
       if(pan||this.tool==='move'&&a&&e.button===0){
         el.setPointerCapture(e.pointerId);
@@ -258,6 +284,7 @@ export class Editor {
     this.doc.history(back);this.bound();this.paint();
   }
   key(e){
+    if($('#materials').open)return;
     if(['INPUT','SELECT'].includes(e.target?.tagName)){
       if(e.code==='Escape'||e.code==='Enter')e.target.blur();
       return;
@@ -268,9 +295,17 @@ export class Editor {
     }else if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)){
       e.preventDefault();this.history(e.code==='KeyZ'&&!e.shiftKey);
     }else if(e.code==='Space'){e.preventDefault();this.space=true}
-    else if(!e.ctrlKey&&!e.metaKey&&e.code==='KeyR')this.transform(true);
+    else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){
+      if(e.code==='KeyR')this.transform(true);
+      if(e.code==='KeyI')this.projection();
+      if(e.code==='KeyT')this.materials();
+    }
   }
   bind(){
+    $('#editorIso').onclick=()=>this.projection();
+    $('#textureTool').onclick=()=>this.materials();
+    $('#autoMaterial').onclick=()=>this.applyTexture(undefined);
+    $('#closeMaterials').onclick=()=>$('#materials').close();
     $('#leave').onclick=()=>this.app.menu(this.id||this.source);
     $('#testMap').onclick=()=>{
       if(!this.id)this.changed(this.map);
@@ -295,7 +330,7 @@ export class Editor {
     $('#rotate').onclick=()=>this.transform(true);$('#resize').onclick=()=>this.transform(false);
     $('#brushSize').onchange=e=>this.radius=Number(e.target.value);
     $('#size').onchange=e=>{
-      try{this.camera={x:0,y:0,zoom:1};this.doc.resize(Number(e.target.value))}
+      try{this.doc.resize(Number(e.target.value));this.bound();this.paint()}
       catch(err){this.warn(err.message);this.refresh()}
     };
     for(const key of ['waves','count','bossEvery','bossHp']){

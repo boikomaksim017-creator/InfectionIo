@@ -26,13 +26,16 @@ export class City {
     }
     return this.patterns.get(key);
   }
-  stamp(c,key,n,w,d){
+  art(key,n,w,d){
     const id=[key,n,w,d].join('/');
     if(!this.cache.has(id)){
       if(this.cache.size>=192)this.cache.delete(this.cache.keys().next().value);
       this.cache.set(id,sprite(key,n,w,d));
     }
-    const a=this.cache.get(id);
+    return this.cache.get(id);
+  }
+  stamp(c,key,n,w,d){
+    const a=this.art(key,n,w,d);
     c.drawImage(a.img,-a.width/2,-a.foot,a.width,a.height);
   }
   floor(s){
@@ -82,7 +85,7 @@ export class City {
   }
   structure(s,o,night){
     const {c,g}=s,desc=catalog[o.t],key=desc.kind||o.t;
-    const n=variant(key,o.x,o.y),scale=o.scale||1;
+    const n=o.texture??variant(key,o.x,o.y),scale=o.scale||1;
     const w=o.w/scale,d=o.h/scale;
     c.save();c.translate(o.x,o.y+sole);c.scale(scale,scale);
     if(isWall(o)){

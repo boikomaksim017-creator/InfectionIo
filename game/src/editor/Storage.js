@@ -4,13 +4,13 @@ import { Layout,stockCity } from '../world/layout.js';
 import { lagoon } from '../world/lagoon.js';
 import { WORLD } from '../config/rules.js';
 
-const KEY='infectionio.maps.v2',LEGACY='infectionio.maps.v1';
+const KEY='infectionio.maps.v3',PREVIOUS='infectionio.maps.v2',LEGACY='infectionio.maps.v1';
 export class MapStore {
   constructor(){
     this.presets=new Map();this.maps=new Map();this.ok=true;
     this.maps.set('lagoon',lagoon());
     try{
-      const latest=localStorage.getItem(KEY);
+      const latest=localStorage.getItem(KEY)??localStorage.getItem(PREVIOUS);
       const data=JSON.parse(latest??localStorage.getItem(LEGACY)??'[]');
       if(latest!==null)this.maps.clear();
       for(const saved of data){

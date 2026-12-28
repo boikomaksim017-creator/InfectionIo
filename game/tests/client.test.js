@@ -8,9 +8,9 @@ import { GameApp } from '../src/client/GameApp.js';
 test('menu → brush → test match → pause → editor → stock city → restart',()=>{
   const html=readFileSync(new URL('../ui/index.html',import.meta.url),'utf8');
   const noop=()=>{};
-  const ctx=new Proxy({scale:(x,y)=>assert(Number.isFinite(x)&&Number.isFinite(y)),createRadialGradient:()=>({addColorStop:noop})},{get:(target,k)=>target[k]??noop});
+  const ctx=new Proxy({getImageData:()=>({data:[0,0,0,255]}),scale:(x,y)=>assert(Number.isFinite(x)&&Number.isFinite(y)),createRadialGradient:()=>({addColorStop:noop})},{get:(target,k)=>target[k]??noop});
   const el=()=>({
-    options:[],value:'',classList:{toggle:noop},style:{},setAttribute:noop,
+    dataset:{},options:[],value:'',classList:{toggle:noop},style:{},setAttribute:noop,
     add(o){this.options.push(o)},replaceChildren(...args){this.options=args},
     append(...args){this.options.push(...args)},blur:noop,click(){this.onclick?.({target:this})},
     getContext:()=>ctx,setPointerCapture:noop,getBoundingClientRect:()=>({left:0,top:0,width:2100,height:1260})
@@ -34,6 +34,8 @@ test('menu → brush → test match → pause → editor → stock city → rest
   const e=app.editor;
   for(const group of get('groups').options)group.click();
   e.choose('water');
+  assert(e.camera.iso);
+  get('editorIso').click();assert(!e.camera.iso);
   const evt=x=>({clientX:x,clientY:120,button:0,isPrimary:true});
   get('plan').onpointerdown(evt(100));get('plan').onpointerup(evt(800));
   assert(Object.keys(e.map.ground).length>=20);

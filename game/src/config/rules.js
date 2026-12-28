@@ -3,7 +3,7 @@ export const WORLD = Object.freeze({
   districtW:1400, districtH:840, cell:70, sizes:[2,3,4], standard:3,
   marginX:35, marginTop:48, marginBottom:45, clearance:14, corner:19,
   maxObjects:600, maxWalls:96, maxBytes:250000, grid:20,
-  scales:[0.75,1,1.25,1.5], history:80, maxName:28, version:2
+  scales:[0.75,1,1.25,1.5], history:80, maxName:28, version:3
 });
 export const GAME = Object.freeze({
   hz:60, maxFrame:0.1, speed:230, health:100, armor:50, immunity:0.65,
@@ -40,7 +40,7 @@ export const COMBAT = Object.freeze({
   explosionForce:480, flameForce:24, sawForce:90, slowLimit:.29, slowTail:.065
 });
 export const EDITOR = Object.freeze({
-  minZoom:1,maxZoom:4,zoomStep:1.25,clickTolerance:4,hitTolerance:30,
+  minZoom:1,maxZoom:8,zoomStep:1.25,clickTolerance:4,hitTolerance:30,
   gap:40,clearance:36,decorClearance:20,spacing:48,
   messageMs:2600,minBossHp:20,maxBossHp:1000
 });

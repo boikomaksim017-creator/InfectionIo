@@ -108,6 +108,8 @@
   <div id="tools">
    <button id="undo" data-icon="undo" title="Отменить (Ctrl + Z)"></button>
    <button id="redo" data-icon="redo" title="Повторить (Ctrl + Y)"></button>
+   <button id="editorIso" data-icon="cube" title="Переключить изометрию и вид сверху (I)">Изометрия</button>
+   <button id="textureTool" data-icon="swatch" title="Выбрать текстуру (T)"><span id="textureName">Текстура</span></button>
    <button id="grid" data-icon="grid" title="Сетка и привязка объектов">Сетка</button>
    <button id="rotate" title="Поворот на 90° (R)">↻ 0°</button><button id="resize" title="Изменить размер объекта">Размер 100%</button><span id="count"></span>
    <button id="minus" data-icon="minus" title="Отдалить"></button>
@@ -119,6 +121,11 @@
  </div>
 </div>
 </main>
+<dialog id="materials" aria-labelledby="materialTitle">
+  <header><h2 id="materialTitle">Текстуры</h2><button id="closeMaterials" aria-label="Закрыть">×</button></header>
+  <div id="variants"></div>
+  <button id="autoMaterial">Авто · по положению на карте</button>
+</dialog>
 <dialog id="routes" aria-labelledby="routesTitle">
   <header><h2 id="routesTitle">Локации</h2><button id="cityMap">Stick City</button><button id="closeMap" aria-label="Закрыть">×</button></header>
   <div id="itinerary"></div>

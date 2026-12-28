@@ -32,7 +32,27 @@ svg.ico{width:1.2em;height:1.2em;display:block;flex:none}
 #files #emptyMap:hover{background:#d9f789}
 #desk{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;min-width:0;min-height:0;padding:0 1.35cqw;background-color:#e4e9dc;background-image:radial-gradient(#bbc4b5 .065cqw,transparent .08cqw);background-size:1.06cqw 1.06cqw}
 #tools,footer{display:flex;align-items:center;gap:.52em;height:4.7cqw}
-#tools button{padding:.51em .65em}
+#tools button{padding:.51em .5em}
+#tools{gap:.4em;font-size:.94em}
+#tools #textureTool{min-width:8.6em}
+#board{background:#d6dfcd;background-image:radial-gradient(#9ba998 .07cqw,transparent .08cqw);background-size:1.35cqw 1.35cqw}
+#editor #palette button{overflow:hidden}
+#editor #palette button.long{font-size:.77cqw;white-space:normal;line-height:1}
+#materials{width:min(760px,94vw);max-height:92dvh;background:#f8f8ed;border:3px solid #1b201c;border-radius:20px;box-shadow:6px 6px #1b201c;padding:clamp(12px,2vw,24px)}
+#materials::backdrop{background:#14221ace}
+#materials header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+#materials h2{margin:0;font:italic 1000 clamp(19px,3vw,30px) Arial;letter-spacing:-.04em}
+#materials button{font:900 15px Arial;border:2px solid #242d23;border-radius:10px;padding:8px 14px;box-shadow:0 2px #242d23;background:#fff}
+#materials #closeMaterials{padding:2px 9px;font-size:26px}
+#variants{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#variants button{position:relative;padding:4px 4px 18px;font-size:12px}
+#variants canvas{cursor:pointer}
+#variants span{position:absolute;bottom:2px;left:0;right:0}
+#materials button:hover{background:#e8f5c2}
+#materials button[aria-pressed=true]{background:#c2f435}
+#autoMaterial{margin-top:16px;width:100%}
+@media(max-width:540px){#variants{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
 #count{margin:0 auto 0 .58em;color:#505a4c;font-size:.92em}
 #tools #scale{min-width:4.6em}
 #board{border:.18cqw solid;border-radius:.85cqw;overflow:hidden;box-shadow:.22cqw .25cqw #1b201c}

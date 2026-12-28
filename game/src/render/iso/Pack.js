@@ -1,4 +1,5 @@
-import { landmarks,floors } from '../../config/places.js';
+import { textureSets,textureCount } from '../../config/textures.js';
+import { floors } from '../../config/places.js';
 import { landmark,terrain } from './Landmarks.js';
 import { catalog } from '../../world/layout.js';
 import { Ink,ink,paper,glass,rust,gold } from './Ink.js';
@@ -7,24 +8,14 @@ import { street,vehicle } from './Street.js';
 import { U,V } from './Projection.js';
 
 // A sheet is four columns wide. The same recipes feed both the renderer and PNG export.
-export const sets=[
-  ['home','Жилые дома',24],['shop','Магазины',24],['depot','Промзона',24],
-  ['car0','Седаны',16],['car1','Пикапы',16],['car2','Фургоны',16],['car3','Патруль',16],
-  ['wall','Бетон',8],['brick','Кирпич',8],['barricade','Баррикады',8],['crate','Ящики',8],
-  ['lamp','Фонари',8],['prop42','Кусты',16],['prop40','Сухостой',8],
-  ['kit','Малая архитектура',8],['hazard','Зона карантина',16],['scrap','Обломки',16],
-  ['leaks','Разливы',16],['asphalt','Повреждения дорог',16],['growth','Зарастание',16],
-  ['papers','Следы эвакуации',16],['tracks','Колея',16],['paving','Покрытия',24],
-  ...landmarks.map(([key,label])=>[key,label,8]),['biomes','Ландшафты',24]
-];
+export const sets=textureSets;
 export const kit=['fence','propbench','propparking','prop39','prop43','fountain','barrel','prop38'];
 export const stains=['hazard','scrap','leaks','asphalt','growth','papers','tracks'];
 export const materials=['road','block','grass','sand','water','parking'];
-const counts=Object.fromEntries(sets.map(([key,,n])=>[key,n]));
 export function variant(key,x,y){
   let a=Math.imul(x,73856093)^Math.imul(y,19349663);
   a=Math.imul(a^(a>>>13),1597334677);
-  return ((a^(a>>>16))>>>0)%(counts[key]||8);
+  return ((a^(a>>>16))>>>0)%(textureCount(key)||8);
 }
 function surface(b,t){
   const k=materials.indexOf(t);
