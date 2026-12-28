@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { encodeSuit,outfit } from '../src/config/skins.js';
 import { stockCity } from '../src/world/layout.js';
 import { PROTOCOL,command } from '../src/network/protocol.js';
 
@@ -55,8 +56,9 @@ if(event?.head_commit?.message?.includes('[check-live]')){
     const endpoint='https://infection-io-coop.alikemeerkat256.chatgpt.site/api';
     const a=new RemoteSession(endpoint),b=new RemoteSession(endpoint);
     try{
-      await a.connect({action:'create',layout:stockCity,name:'Input A',first:1});
-      await b.connect({action:'join',code:a.code,name:'Input B'});
+      const left={...outfit(4),gear:6,accent:11},right={...outfit(8),hair:7,hat:0};
+      await a.connect({action:'create',layout:stockCity,name:'Input A',first:1,skin:encodeSuit(left)});
+      await b.connect({action:'join',code:a.code,name:'Input B',skin:encodeSuit(right)});
       await a.poll();
       const started=performance.now(),gaps=[];
       let previous=started,updated=started,seen=a.decoder.tick;
@@ -84,6 +86,12 @@ if(event?.head_commit?.message?.includes('[check-live]')){
       assert(gaps.length>=4);
       assert(seen>0);
       assert(a.frame().p.x>startX);
+      for(const client of [a,b]){
+        const players=client.frame().players;
+        assert.equal(players.find(p=>p.id===1)?.skin,encodeSuit(left));
+        assert.equal(players.find(p=>p.id===2)?.skin,encodeSuit(right));
+      }
+      console.log('LIVE both clients received both custom outfits after movement');
     }finally{
       await a.close();await b.close();
     }
