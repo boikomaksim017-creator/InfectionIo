@@ -113,6 +113,8 @@ test('HTTP match transfers custom cover, inputs, shots, late join, capacity and 
   const [a,b,c,d,e]=Array.from({length:5},()=>new RemoteSession(url+'/api'));
   try{
     assert.equal(await (await fetch(url)).text(),'test');
+    assert.equal(await (await fetch(url+'/?atlas')).text(),'test');
+    assert.equal((await fetch(url+'/unknown?atlas')).status,404);
     const map=range().arena.layout;
     await a.connect({action:'create',layout:map,first:2});
     assert(!a.frame());

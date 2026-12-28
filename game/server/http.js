@@ -8,7 +8,7 @@ export function gameServer(html){
   const server=createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
-    if(req.method==='GET'&&req.url==='/'){
+    if(req.method==='GET'&&(req.url==='/'||req.url==='/?atlas')){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
       res.end(html);return;
     }
