@@ -63,7 +63,7 @@ function arm(c,x,y,u,v,skin,cloth,glove,near){
 export function survivor(c,id,x,y,flip=false,step=0,pose={}){
   const p=outfit(id),skin=complexions[p.tone],sleeve=p.shirt?palette[p.cloth]:skin;
   const {angle=0,kick=0,weapon=0,hand=1,load=0,clock=0,action='',rotor=0}=pose;
-  const gun=guns[weapon],twin=gun.offset,blade=weapon===18,toss=[19,20,24].includes(weapon);
+  const gun=guns[weapon]||guns[0],twin=gun.offset,blade=weapon===18,toss=[19,20,24].includes(weapon);
   const back=Math.sin(angle)<-.52,bob=Math.abs(step)*2;
   const aim=Math.atan2(Math.sin(angle),Math.abs(Math.cos(angle)));
   c.save();c.translate(x,y);c.scale(flip?-1:1,1);
@@ -83,13 +83,15 @@ export function survivor(c,id,x,y,flip=false,step=0,pose={}){
     model(c,weapon,hit*.43,load,rotor+clock*5);c.restore();
     arm(c,far?8:-10,-3,...point(grip,shift+6),skin,sleeve,dark,true);
   }
-  if(twin)carry(-1,true);
+  if(weapon===-1)arm(c,9,-3,15,12-step*5,skin,sleeve,dark,false);
+  else if(twin)carry(-1,true);
   else if([0,18,19,20,21,24,25].includes(weapon))arm(c,9,-3,14,8,skin,sleeve,dark,false);
-  if(back&&!twin)carry(1,false);
+  if(back&&!twin&&weapon!==-1)carry(1,false);
   jacket(c,p,back);
   c.save();c.translate(0,-22);c.rotate(aim*.105-hitTilt(kick));
   face(c,p,Math.abs(Math.cos(angle)),back,action);c.restore();
-  if(!back||twin)carry(1,false);
+  if(weapon===-1)arm(c,-10,-3,-14,12+step*5,skin,sleeve,dark,true);
+  else if(!back||twin)carry(1,false);
   c.restore();
 }
 function hitTilt(kick){return Math.min(.09,kick*.008)}
@@ -97,9 +99,10 @@ export function portrait(canvas,id,angle=.32,weapon=1,step=0,time=0){
   const c=canvas.getContext('2d'),size=canvas.width;
   c.clearRect(0,0,size,size);
   c.save();c.scale(size/120,size/120);
-  const x=60-Math.cos(angle)*12;
-  brush(c).oval(x,102,29,6,'#16263834',null);
-  survivor(c,id,x,66,Math.cos(angle)<0,step,{angle,weapon,clock:time});
+  const x=60-Math.cos(angle)*(weapon===-1?0:12);
+  const cy=weapon===-1?66:61-Math.sin(angle)*9;
+  brush(c).oval(x,cy+35,29,6,'#16263834',null);
+  survivor(c,id,x,cy,Math.cos(angle)<0,step,{angle,weapon,clock:time});
   c.restore();
 }
 export function infected(c,type,step){

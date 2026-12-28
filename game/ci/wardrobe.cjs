@@ -54,6 +54,14 @@ module.exports=async function wardrobe(browser,base,live=false){
     const wide=await browser.newPage({viewport:{width:1366,height:850}});
     await wide.goto(base+'/?wardrobe');await wide.waitForSelector('#closet[open]');
     await wide.screenshot({path:'diagnostics/crew.png'});
+    assert(await wide.evaluate(()=>document.querySelector('#saveSuit').getBoundingClientRect().bottom<=document.querySelector('#closet').getBoundingClientRect().bottom));
+    const kit=await wide.evaluate(()=>{
+      const select=document.querySelector('#demoWeapon'),c=document.querySelector('#previewSkin');
+      const views=new Set();
+      for(const option of select.options){select.value=option.value;select.dispatchEvent(new Event('change'));views.add(c.toDataURL())}
+      return views.size;
+    });
+    assert.equal(kit,28);
     await wide.click('#lookTabs button:nth-child(2)');
     await wide.selectOption('#demoWeapon','14');
     await wide.screenshot({path:'diagnostics/crew-edit.png'});

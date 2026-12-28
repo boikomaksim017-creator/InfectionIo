@@ -22,6 +22,7 @@ export class Combat {
     const {loot}=this.g;
     const old={x:item.x,y:item.y,gun:p.gun,ammo:p.ammo};
     p.gun=item.gun;p.ammo=item.ammo;
+    if(p.reload)p.wait=0;
     p.spin=p.kick=p.slow=p.load=p.reload=0;
     loot.splice(loot.indexOf(item),1);
     if(old.gun)loot.push(old);
@@ -171,7 +172,7 @@ export class Combat {
     if(gun.pulse){
       for(const b of this.g.grenades){
         const d=dist(b,p);
-        if(guns[b.type].arm&&d<=gun.range&&(b.x-p.x)*Math.cos(angle)+(b.y-p.y)*Math.sin(angle)>=d*Math.cos(gun.cone)&&arena.clear(p,b))b.left=0;
+        if(b.age!=null&&guns[b.type].arm&&d<=gun.range&&(b.x-p.x)*Math.cos(angle)+(b.y-p.y)*Math.sin(angle)>=d*Math.cos(gun.cone)&&arena.clear(p,b))b.left=0;
       }
     }
     for(const z of [...foes,...drums,...this.g.players]){

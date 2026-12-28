@@ -45,7 +45,7 @@ export class Wardrobe {
     $('#firstSuit').onclick=()=>this.select(0);
     $('#secondSuit').onclick=()=>this.select(1);
     $('#saveSuit').onclick=()=>this.commit();
-    this.section=0;this.angle=.28;this.weapon=1;this.shelf=savedSuits(this.member);
+    this.section=0;this.angle=.28;this.weapon=-1;this.shelf=savedSuits(this.member);
     this.tabs=sections.map((label,i)=>{
       const tab=button(label,()=>{this.section=i;this.select(this.slot)});
       $('#lookTabs').append(tab);return tab;
@@ -53,8 +53,9 @@ export class Wardrobe {
     this.dialog.onclose=()=>{this.turn(false);this.angle=.28};
     $('#turnSuit').onclick=()=>this.turn(!this.rotating);
     const weapons=$('#demoWeapon');
+    weapons.add(new Option('Без оружия',-1));
     guns.forEach((g,i)=>weapons.add(new Option(g.short||g.name,i)));
-    weapons.value='1';
+    weapons.value='-1';
     weapons.onchange=()=>{this.weapon=Number(weapons.value);this.draw()};
     $('#shuffleSuit').onclick=()=>{
       const look={};
@@ -126,7 +127,7 @@ export class Wardrobe {
     if(!this.cards){
       this.cards=skins.map(([label,tint],i)=>{
         const card=document.createElement('button'),icon=document.createElement('canvas'),title=document.createElement('span');
-        icon.width=icon.height=180;portrait(icon,i);
+        icon.width=icon.height=180;portrait(icon,i,.24,[1,26,0,22,8,4,9,18,14,15,16,10][i]);
         title.textContent=label;card.append(icon,title);card.style.backgroundColor=tint;
         card.onclick=()=>{this.draft[this.slot]=i;this.select(this.slot)};
         $('#suits').append(card);return card;

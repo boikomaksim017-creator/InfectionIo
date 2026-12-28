@@ -104,7 +104,7 @@ export function mobileHud(hud,layout,timer){
     hud.feedback.ribbon(0);c.restore();
   }
   const notice=!p.hp&&!g.over?'Возвращение через '+Math.ceil(p.respawn)+' с':
-    g.receiptTime>0?g.receipt:g.coverId!=null&&gun.icon!=='saw'?'Укрытие  ·  стреляй поверх мешков':'';
+    g.receiptTime>0?g.receipt:g.coverId!=null&&(!gun.cone||gun.burn)?'Укрытие  ·  стреляй поверх мешков':'';
   if(notice){
     const y=H-(compact?40:76);
     badge(W/2-133,y,266,28,'#fffef2ee');label(notice,W/2,y+19,13);
