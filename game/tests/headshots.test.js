@@ -1,3 +1,6 @@
+import { Room } from '../server/Rooms.js';
+import { Checkpoint } from '../server/Checkpoint.js';
+import { variation } from '../src/core/math.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match } from '../src/simulation/Match.js';
@@ -105,6 +108,28 @@ test('spawn shield, friendly cooldown, walls, piercing and chain lightning',()=>
     for(let n=0;n<24;n++)g.combat.world(1/60);
     assert.equal(b.hp,100-COMBAT.allyDamage[id]);assert.equal(a.hp,100);
     assert.equal(z.hp,z.maxHp-guns[id].power);
+  }
+});
+test('both peers see the same critical wound before and after checkpoint restore',()=>{
+  const room=new Room('ABC123',Layout.empty(),1);
+  room.join(0,'А');room.join(0,'Б');
+  const g=room.game;
+  g.foes=[];g.packs=[];g.horde.nextSpawn=60;
+  g.players[1].hurt=0;
+  g.random=variation(2000); // First roll is below .15.
+  const raw=Checkpoint.encode(room,0);
+  for(const copy of [room,Checkpoint.decode(raw).room]){
+    const [one,two]=copy.peers.values();
+    one.accept({...command(1,{trigger:true,angle:0}),head:false,damage:999},1);
+    copy.step(17);
+    const read=peer=>copy.state(peer).packet.events.find(e=>e.kind==='wound');
+    const e=read(one);
+    assert.deepEqual(e,read(two));
+    assert(e.head&&e.friendly);assert.equal(e.loss,12);
+    assert.equal(copy.log.data.events.at(-1).owner,one.player.serial);
+    const restored=Checkpoint.decode(Checkpoint.encode(copy,17)).room.game;
+    restored.combat.fire(0,300);
+    assert.equal(restored.players[1].hp,88);
   }
 });
 test('couch auto-fire waits when a teammate blocks the line',()=>{
