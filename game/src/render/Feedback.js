@@ -1,3 +1,4 @@
+import { infected } from './Survivor.js';
 import { guns } from '../config/weapons.js';
 import { GAME } from '../config/rules.js';
 import { FEEL,milestones } from '../config/feedback.js';
@@ -22,7 +23,7 @@ export class Feedback {
   constructor(scene){
     this.scene=scene;
     this.streak=new Streak();
-    this.hits=new Map();this.shots=new Map();this.masks=new Map();
+    this.hits=new Map();this.shots=new Map();this.masks=new Map();this.horde=new Map();
     this.clock=this.shake=this.markerEnd=this.spinStage=0;
   }
   step(events,frame,predicted){
@@ -90,14 +91,22 @@ export class Feedback {
     const x=z.x+(h?.dx||0)*6*k;
     y+=(h?.dy||0)*5*k;
     angle+=(h?.dx||0)*.24*k;
-    scene.sprite(icon,x,y,size,flip,angle);
+    let sprite=this.horde.get(icon);
+    if(!sprite){
+      sprite=document.createElement('canvas');sprite.width=sprite.height=192;
+      const ctx=sprite.getContext('2d');ctx.save();ctx.translate(96,102);ctx.scale(1.86,1.86);
+      infected(ctx,z.type,Number(icon.split(':')[1])/3);ctx.restore();
+      this.horde.set(icon,sprite);
+    }
+    c.save();c.translate(x,y);c.rotate(angle);if(flip)c.scale(-1,1);
+    c.drawImage(sprite,-size/2,-size/2,size,size);c.restore();
     if(k<.24)return;
     // Cache one white silhouette per animation frame instead of filtering the arena.
     if(!this.masks.has(icon)){
       const mask=document.createElement('canvas');
       mask.width=mask.height=144;
       const ctx=mask.getContext('2d');
-      scene.sprite(icon,72,72,144,false,0,ctx);
+      ctx.drawImage(sprite,0,0,144,144);
       ctx.globalCompositeOperation='source-in';ctx.fillStyle='#fff';ctx.fillRect(0,0,144,144);
       this.masks.set(icon,mask);
     }
@@ -112,11 +121,11 @@ export class Feedback {
     const shot=this.shots.get(p.serial);
     if(!shot)return;
     const gun=guns[shot.key],life=1-(this.clock-shot.at)/(gun.spin?.038:.082);
-    if(life<=0||gun.cone||gun.icon==='bow')return;
+    if(life<=0||gun.cone||gun.disc||gun.arm||gun.cloud||gun.fuse||gun.icon==='bow')return;
     const {c}=this.scene,a=this.scene.displayAngle(shot.angle);
-    const reach=shot.key?gun.spin?63:53:36;
+    const reach=gun.offset?46:shot.key?gun.spin?66:shot.key===25||shot.key===21?45:58:42;
     const length=gun.pellets?47:gun.pierce?64:gun.radius?38:gun.spin?36:shot.key?30:22;
-    c.save();c.translate(p.x,p.y);c.rotate(a);c.translate(reach-this.kick(p),gun.offset?(p.hand||1)*gun.offset:0);
+    c.save();c.translate(p.x,p.y);c.rotate(a);c.translate(reach-this.kick(p)*.6,gun.offset?(p.hand||1)*gun.offset:0);
     c.scale(.64+life*.36,(gun.pellets?1.42:1)*(.35+life*.65));c.globalAlpha=Math.min(1,life*2);
     c.beginPath();c.moveTo(-5,0);
     for(const [x,y] of [[.33,-13],[.3,-5],[1,0],[.32,5],[.4,13]])c.lineTo(x*length,y);

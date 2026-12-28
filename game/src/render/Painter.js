@@ -1,3 +1,4 @@
+import { weaponIcon } from './Arsenal.js';
 import { sprite,variant } from './iso/Pack.js';
 import { vector,Textures } from './art.js';
 import { WORLD } from '../config/rules.js';
@@ -13,6 +14,9 @@ export class Painter {
   inView(x,y,r){return visible(this.view,x,y,r)}
   sprite(i,x,y,s,flip=false,angle=0,ctx=this.c){
     ctx.save();ctx.translate(x,y);ctx.rotate(angle);if(flip)ctx.scale(-1,1);
+    ctx.save();ctx.scale(s/100,s/100);
+    const custom=weaponIcon(ctx,i);ctx.restore();
+    if(custom){ctx.restore();return}
     if(typeof i==='string'){
       ctx.scale(s/100,s/100);vector(ctx,i);ctx.restore();return;
     }

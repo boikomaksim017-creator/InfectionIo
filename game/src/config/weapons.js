@@ -30,7 +30,7 @@ export const guns=[
   radius:224,perk:'Взрыв при столкновении'},
  {name:'Двустволка',icon:'double',tier:2,cap:28,delay:.19,power:2,range:320,noise:970,kick:15,pellets:11,mag:2,reload:.9,
   perk:'Два быстрых залпа по 11 дробин'},
- {name:'Парные ПП',icon:'twinsmg',tier:3,cap:160,delay:.048,power:1,range:520,noise:700,kick:4,offset:12,spread:.07,mag:40,reload:.65,
+ {name:'Парные ПП',icon:'twinsmg',tier:3,cap:160,delay:.048,power:1,range:520,noise:700,kick:4,offset:10,spread:.065,mag:40,reload:.65,
   perk:'Две руки · очередь из 40 пуль'},
  {name:'Лазерная винтовка',short:'Лазер',icon:'laser',tier:4,cap:48,delay:.24,power:4,range:1280,noise:230,kick:3,pierce:7,
   perk:'Луч прошивает 7 целей'},

@@ -156,7 +156,7 @@ export class Combat {
       if(--budget===0){end=t;break}
     }
     if(budget)this.damageCover(wall,gun.power);
-    this.g.fx.push({x:origin.x,y:origin.y,dx:dx*end,dy:dy*end,laser:gun.icon==='laser'||undefined,sniper:!!gun.pierce,time:.09,total:.09});
+    this.g.fx.push({x:origin.x,y:origin.y,dx:dx*end,dy:dy*end,laser:gun.icon==='laser',sniper:!!gun.pierce,time:.09,total:.09});
   }
   sweep(gun,angle,p=this.g.p){
     const {arena,foes,drums,fx}=this.g;
