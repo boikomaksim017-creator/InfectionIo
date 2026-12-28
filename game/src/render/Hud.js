@@ -1,3 +1,4 @@
+import { DESTINATIONS } from '../config/survival.js';
 import { places,pigments } from '../config/places.js';
 import { inverse } from './iso/Projection.js';
 import { FEEL } from '../config/feedback.js';
@@ -164,6 +165,11 @@ export class Hud extends Painter {
     if(this.g.cargo&&near(this.g.cargo))this.oval(this.g.cargo.x,this.g.cargo.y,110,110,'#ff6327');
     c.strokeStyle='#33566f';c.lineWidth=28;c.strokeRect(this.view.x,this.view.y,this.view.w,this.view.h);
     if(this.g.survival){
+      for(const a of this.g.survival.sites){
+        this.rect(a.x-450,a.y-340,900,680,64,a.cleared?'#659651':DESTINATIONS[a.kind].color,'#26322c',37);
+        this.text(({fort:'★',clinic:'+',mill:'Л',pit:'К'})[a.kind],a.x,a.y+119,360,'#fff');
+      }
+      for(const a of this.g.survival.nature)if(!a[5])this.oval(a[1],a[2],38,38,a[3]?'#636d87':'#56814d');
       for(const q of this.g.survival.nodes)this.oval(q.x,q.y,62,62,'#ffc725');
       for(const q of this.g.survival.blocks)this.rect(q.x-65,q.y-65,130,130,12,'#fcfff5','#162522',26);
       const q=this.g.survival.to;

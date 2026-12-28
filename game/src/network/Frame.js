@@ -1,3 +1,4 @@
+import { fieldWalls } from '../world/Frontier.js';
 import { setWalls } from '../simulation/Outpost.js';
 import { skinId } from '../config/skins.js';
 import { Layout,isWall } from '../world/layout.js';
@@ -55,7 +56,9 @@ export class FrameDecoder {
     if(packet.frame.survival){
       const blocks=packet.frame.survival.blocks;
       const signature=blocks.map(b=>b.id+'/'+(b.open?1:0)).join(',');
-      if(dirty||this.signature!==signature){setWalls(this.arena,blocks);this.signature=signature}
+      const f=packet.frame.survival;
+      const key=signature+'|'+f.nature.map(a=>a[0]+'/'+a[5]).join(',')+'|'+f.sites.map(s=>s.id+'/'+(+s.open)).join(',');
+      if(dirty||this.signature!==key){fieldWalls(this.arena,f);setWalls(this.arena,blocks);this.signature=key}
     }
     return {...packet.frame,arena:this.arena,rules:this.arena.layout.settings,p,score:p.score,players,
       view:p.view,activeGun:p.activeGun,nearItem:p.nearItem,coverId:p.coverId,

@@ -1,4 +1,5 @@
-import { LIFE,ITEMS,STRUCTURES,RECIPES,GUIDES,USE,amount,affordable,plan } from '../config/survival.js';
+import { buildError } from '../simulation/Outpost.js';
+import { LIFE,LAND,DESTINATIONS,ITEMS,STRUCTURES,RECIPES,GUIDES,USE,amount,affordable,plan } from '../config/survival.js';
 import { GAME,REGION } from '../config/rules.js';
 import { highlands } from '../world/Region.js';
 import { Survival } from '../simulation/Survival.js';
@@ -10,6 +11,13 @@ import { FrameMonitor } from './Performance.js';
 const slot='infection-long-v1';
 const label=k=>ITEMS[k]?.[0]||GUIDES[k]||STRUCTURES[k]?.label||k;
 const costText=cost=>Object.entries(cost).map(([k,n])=>label(k)+' ×'+n).join(' · ');
+function interact(w){
+  if(w.gate)return ['passage',w.gate];
+  if(STRUCTURES[w.block?.kind]?.gate)return ['service',w.block.open?'Закрыть':'Открыть'];
+  if(w.take)return ['take',label(w.take)];
+  if(w.tree)return ['harvest',(w.tree.kind==='wood'?'Рубить':'Добыть камень')+' '+w.tree.hits+'/'+LAND.hitCount];
+  return ['service',w.block?label(w.block.kind):'Сбор'];
+}
 const arrows=['→','↘','↓','↙','←','↖','↑','↗'];
 
 export class Field {
@@ -86,10 +94,10 @@ export class Field {
     }else if(op==='turn')this.turn=1-this.turn;
     else if(op==='cancel'){this.kind=this.preview=null}
     else{
-      if(op==='action')op=this.kind?'build.'+this.kind+'.'+this.turn:g.survival.take?'take':'service';
+      if(op==='action')op=this.kind?'build.'+this.kind+'.'+this.turn:interact(g.survival)[0];
       if(op==='salvage'&&!confirm('Разобрать постройку? Вернётся часть материалов.'))return;
       if(this.queue.length<5)this.queue.push(op);
-      if(op.startsWith('track.')||op.startsWith('build.'))this.kind=this.preview=this.tab=null;
+      if(op.startsWith('track.')||op.startsWith('build.')&&!STRUCTURES[this.kind]?.wall)this.kind=this.preview=this.tab=null;
     }
     this.draw(g);
   }
@@ -100,12 +108,20 @@ export class Field {
       (this.kind&&e.code==='KeyT'?'turn':this.kind&&e.code==='Space'?'action':
       e.code==='Escape'&&(this.tab||this.kind)?'close':null);
     if(!op)return false;
-    e.preventDefault();if(!e.repeat)this.select(op);return true;
+    e.preventDefault();
+    if(!e.repeat)this.select(op);
+    else if(e.code==='KeyG'&&!this.kind&&interact(this.app.scene.g.survival)[0]==='harvest'&&!this.queue.length)this.select('harvest');
+    return true;
   }
   input(input,p){
     if(!p.bag)return;
     if(this.tab||this.kind)input.trigger=false;
-    if(this.kind)this.preview=plan(p,this.kind,input.angle,this.turn);
+    if(this.kind){
+      const g=this.app.scene.g,w=g.survival;
+      const b=this.preview=plan(p,this.kind,input.angle,this.turn,w.blocks,input.distance);
+      b.problem=!affordable(p.bag,STRUCTURES[this.kind].cost)?'Нет материалов':
+        buildError(g,p,b,w.blocks,w.nodes);
+    }
     if(this.queue.length&&(!this.app.session.remote||!this.app.session.pending.task))input.task=this.queue.shift();
   }
   draw(g){
@@ -123,11 +139,18 @@ export class Field {
     const dir=arrows[(Math.round(angle*4/Math.PI)+8)%8];
     $('#lifeRoute').textContent=target?dir+'  '+label(p.guide==='nearest'?target.kind:p.guide)+' · '+ceil(dist(p,target)/REGION.metre)+' м':'Нет цели · выбрать маршрут';
     const action=$('#lifeAction');
-    action.disabled=!p.hp||!(this.kind||w.take||b);
-    action.textContent=this.kind?'Поставить · G':w.take?'G · '+label(w.take):b?'G · '+label(b.kind):'G · Сбор';
+    action.disabled=!p.hp||!(this.kind||w.gate||w.tree||w.take||b);
+    action.textContent=this.kind?'Поставить · G':'G · '+interact(w)[1];
+    const site=w.sites.find(q=>dist(p,q)<LAND.alert);
+    const siteLabel=$('#lifeSite');
+    siteLabel.hidden=!site;
+    if(site){
+      siteLabel.style.background=site.cleared?'#335f41':DESTINATIONS[site.kind].color;
+      siteLabel.textContent=label(site.kind)+(site.cleared?' · зачищено':site.kind==='fort'?' · особая опасность':' · осторожно');
+    }
     for(const k of ['turn','cancel'])this.root.querySelector('[data-field='+k+']').hidden=!this.kind;
     $('#lifeNotice').textContent=this.storageError&&!s.remote?'Сохранение недоступно':!p.hp?'Возрождение · '+ceil(p.respawn)+' с':
-      this.kind?label(this.kind)+' · наведи и нажми G, T — поворот':p.noticeTime>0?p.notice:
+      this.kind?(this.preview?.problem||(this.preview?.snapped?'Стык':'Место свободно'))+' · G поставить · T поворот · Esc выход':p.noticeTime>0?p.notice:
       p.virus?'Заражение · ищи лекарства':Math.min(p.food,p.water)<20?'Пополни еду и воду':'';
     $('#lifePanel').hidden=!this.tab;
     if(!this.tab)return;
@@ -153,11 +176,11 @@ export class Field {
       };
     };
     if(this.tab==='route'){
-      title('Компас ведёт к ближайшему доступному запасу');
+      title('Вылазки и ближайшие ресурсы');
       for(const k of [...Object.keys(GUIDES),...Object.keys(ITEMS)])
-        row(k,label(k))('track.'+k,p.guide===k?'Выбрано':'Вести');
+        row(k,label(k),DESTINATIONS[k]?.hint||'')('track.'+k,p.guide===k?'Выбрано':'Вести');
     }else if(this.tab==='build'){
-      title('Выбери проект и наведи на место. G — строить');
+      title('G — поставить, T — повернуть, Esc — закончить. Стены соединяются у торцов.');
       for(const [k,v] of Object.entries(STRUCTURES))
         row(k,v.label+' · '+v.hp+' HP',v.info+' · '+costText(v.cost))('choose.'+k,'Выбрать',affordable(bag,v.cost));
     }else if(this.tab==='make'){
@@ -172,8 +195,8 @@ export class Field {
         const act=row(b.kind,info);
         if(b.kind==='turret')act('toggle',b.off?'Включить':'Выключить');
         if(b.store)act('empty','Сложить всё');
-        else if(['bed','rain','door','turret'].includes(b.kind))
-          act('service',({bed:'Мой дом',rain:'Набрать',door:b.open?'Закрыть':'Открыть',turret:'Зарядить'})[b.kind]);
+        else if(['bed','rain','door','hatch','turret'].includes(b.kind))
+          act('service',({bed:'Мой дом',rain:'Набрать',hatch:b.open?'Закрыть':'Открыть',door:b.open?'Закрыть':'Открыть',turret:'Зарядить'})[b.kind]);
         const repair=row(b.kind,'Обслуживание','Ремонт · 1 '+label(Object.keys(STRUCTURES[b.kind].cost)[0]).toLowerCase());
         repair('fix','Чинить',b.hp<STRUCTURES[b.kind].hp);repair('salvage','Разобрать');
       }

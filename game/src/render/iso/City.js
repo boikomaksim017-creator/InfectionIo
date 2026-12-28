@@ -1,3 +1,4 @@
+import { yards } from '../FrontierArt.js';
 import { settlement } from '../OutpostArt.js';
 import { floors } from '../../config/places.js';
 import { U,V,sole,project } from './Projection.js';
@@ -118,6 +119,7 @@ export class City {
     const {c,cam,g}=s,{night,warm}=daylight(g.clock);
     c.save();c.translate(cam.x,cam.y);c.scale(cam.zoom,cam.zoom);c.translate(-cam.x,-cam.y);
     this.floor(s);
+    if(g.survival){c.save();this.plane(s,sole);yards(s);c.restore()}
     s.effects.drawBodies();
     c.save();this.plane(s);s.effects.drawParts();c.restore();s.effects.drawSpray();
     // Upright sprites use their original world anchor. Never mutate a network frame.
@@ -131,7 +133,7 @@ export class City {
     };
     const architecture=o=>this.structure(s,o,night);
     for(const o of g.arena.objects){
-      if(o.hp===0||!(isWall(o)||o.t==='lamp'||catalog[o.t].prop!==undefined))continue;
+      if(o.felled||o.hp===0||!(isWall(o)||o.t==='lamp'||catalog[o.t].prop!==undefined))continue;
       add(o,architecture,(o.w+o.h)*U+260);
     }
     for(const a of g.drums)if(a.live)add(a,o=>{

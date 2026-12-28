@@ -32,6 +32,27 @@ export function regionTerrain(r,map){
     if(!detail)continue;
     // The same seed gives stable markings as the viewport crosses district boundaries.
     const rng=variation(index*82561+41);
+    if(r.g?.survival&&t!=='water'){
+      const city=t==='road'||t==='block';
+      for(let n=0;n<445;n++){
+        const u=x+rng()*d,v=y+rng()*d;
+        if(u<x0-80||v<y0-80||u>x1+80||v>y1+80)continue;
+        c.save();c.translate(u,v);c.rotate(n*2.35);
+        if(city){
+          c.strokeStyle='#4b4d4140';c.lineWidth=2;
+          c.beginPath();c.moveTo(-15,3);c.lineTo(-8,-5);c.lineTo(1,-2);c.lineTo(11,-12);c.stroke();
+          c.fillStyle=n%4?'#61544355':'#fefad8a3';c.fillRect(7,6,10,6);c.fillRect(16,-9,4,5);
+        }else{
+          c.fillStyle='#394e3d24';c.beginPath();c.ellipse(0,0,23,11,0,0,Math.PI*2);c.fill();
+          for(let k=0;k<4;k++){
+            c.fillStyle=t==='snow'?'#95adab':k%2?'#638738':'#4c6c32';
+            c.beginPath();c.ellipse(k*7-12,k%2*4,3,9,k*.55-1,0,Math.PI*2);c.fill();
+          }
+          if(n%4===0){c.fillStyle=n%8?'#ffd36b':'#ffefcc';c.fillRect(-6,-5,6,6);c.fillRect(7,-2,5,6)}
+        }
+        c.restore();
+      }
+    }
     for(let n=0;n<118;n++){
       const u=x+rng()*d,v=y+rng()*d;
       if(u<x0-64||v<y0-64||u>x1+64||v>y1+64)continue;

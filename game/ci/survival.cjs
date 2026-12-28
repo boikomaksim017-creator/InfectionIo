@@ -85,6 +85,43 @@ module.exports=async function survival(browser,file){
       await page.waitForFunction(()=>window.fixture.session?.transport==='WS'&&!!fixture.session.frame().survival);
       await page.keyboard.press('i');await page.waitForSelector('#lifePanel:visible');
       await page.screenshot({path:'diagnostics/survival-bag.png'});
+      // Use a separate, local simulation in the instrumented web build.
+      await page.reload();await page.waitForSelector('#launch:enabled');
+      await page.click('#longPlay');await page.click('#lifeSolo');
+      await page.waitForFunction(()=>window.fixture.session?.match?.survival);
+      await page.keyboard.press('l');await page.click('[data-field="track.fort"]');
+      await page.waitForFunction(()=>fixture.session.frame().p.guide==='fort');
+      await page.evaluate(()=>{
+        const g=fixture.session.match,s=g.survival.view(g.p).to;
+        g.p.x=s.x;g.p.y=s.y+2220;g.follow();
+      });
+      await page.waitForFunction(()=>fixture.session.match.foes.some(z=>z.post));
+      await page.evaluate(()=>{
+        const g=fixture.session.match,s=g.survival.view(g.p).to;
+        g.p.x=s.x;g.p.y=s.y+160;g.follow();
+      });
+      await page.waitForSelector('#lifeSite:visible');await page.waitForTimeout(210);
+      await page.screenshot({path:'diagnostics/frontier-fort.png'});
+      await page.evaluate(()=>{
+        const g=fixture.session.match,e=g.survival.expeditions;
+        const a=g.arena.start;
+        g.p.x=a.x;g.p.y=a.y;g.follow();e.update();
+      });
+      await page.keyboard.press('l');await page.click('[data-field="track.wood"]');
+      await page.waitForFunction(()=>fixture.session.frame().p.guide==='wood');
+      await page.evaluate(()=>{
+        const g=fixture.session.match,e=g.survival.expeditions,p=g.p;
+        for(const a of e.live)if(a.kind==='wood'&&Math.hypot(a.x-g.arena.start.x,a.y-g.arena.start.y)<1050)
+          for(const j of [1,-1]){
+            p.x=a.x+76*j;p.y=a.y;
+            if(!g.arena.solid(p.x,p.y)&&e.target(p)?.id===a.id&&!g.survival.nearItem(p)){g.follow();return}
+          }
+        throw Error('No usable pine near start');
+      });
+      await page.waitForFunction(()=>document.querySelector('#lifeAction').textContent.includes('Рубить'));
+      await page.keyboard.press('g');await page.waitForFunction(()=>fixture.session.frame().p.bag.wood===10);
+      await page.screenshot({path:'diagnostics/frontier-tools.png'});
+      console.log('OUTPOST Chrome: guided expedition, guards, field gathering OK');
       assert.deepEqual(errors,[]);
       console.log('SURVIVAL Chrome file:// solo, build, compass, save, reload, online lobby and WS OK');
     }catch(error){

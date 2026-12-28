@@ -1,5 +1,6 @@
 import { STRUCTURES,ITEMS } from '../config/survival.js';
-import { project } from './iso/Projection.js';
+import { outdoors } from './FrontierArt.js';
+import { project,sole } from './iso/Projection.js';
 
 // Original geometric sprites. The same painter is used at both camera angles.
 export function cacheArt(s,q){
@@ -15,8 +16,8 @@ export function cacheArt(s,q){
   c.restore();
 }
 export function baseArt(s,b,ghost=false){
-  const c=s.c,k=b.kind,def=STRUCTURES[k],h=def.wall?38:29;
-  c.save();c.translate(b.x,b.y+20);
+  const c=s.c,k=b.kind,def=STRUCTURES[k],h=def.gate?65:def.wall?45:29;
+  c.save();c.translate(b.x,b.y+(s.cam?sole:16));
   if(ghost)c.globalAlpha=.6;
   const point=(x,y)=>s.cam?project(x,y):{x,y};
   const outline=[point(-b.w,-b.h),point(b.w,-b.h),point(b.w,b.h),point(-b.w,b.h)];
@@ -25,16 +26,42 @@ export function baseArt(s,b,ghost=false){
     c.fillStyle=tone;c.fill();c.strokeStyle='#19241f';c.lineJoin='round';c.lineWidth=2.7;c.stroke();
   };
   const top=outline.map(p=>[p.x,p.y-h]),foot=outline.map(p=>[p.x,p.y]);
+  const stroke=(x,y,z,dx,dy,dz,color,width)=>{
+    const a=point(x,y),d=point(dx,dy);
+    c.beginPath();c.moveTo(a.x,a.y-z);c.lineTo(d.x,d.y-dz);c.strokeStyle=color;c.lineWidth=width;c.stroke();
+  };
   if(!b.open){
     for(let i=0;i<4;i++){const j=(i+1)%4;face([foot[i],foot[j],top[j],top[i]],def.color)}
     face(top,def.color);c.globalAlpha*=.25;face(top,'white');c.globalAlpha=ghost?.6:1;
     if(def.wall){
-      for(let i=-1;i<=1;i++){
-        const d=point(i*b.w*.66,i*b.h*.66);
-        s.oval(d.x,d.y-h,4,3,'#212a2a');
+      const z=b.turn?b.h:b.w,beams=k==='timber'||k==='hatch'?9:k==='rock'?4:3;
+      for(let i=1;i<beams;i++){
+        const n=z*(2*i/beams-1),x=b.turn?b.w:n,y=b.turn?n:b.h;
+        stroke(x,y,0,x,y,h,'#342b2266',2);
+        stroke(b.turn?-b.w:x,b.turn?y:-b.h,h,x,y,h,'#1b281b66',2);
       }
+      if(def.gate){
+        const x=b.turn?b.w:-z+5,y=b.turn?-z+5:b.h;
+        stroke(x,y,6,b.w,b.h,h-6,'#533923',8);
+        stroke(x,y,h-6,b.w,b.h,6,'#533923',8);
+        s.oval(0,-29,7,7,'#fce065');
+      }else if(k==='rock')stroke(-b.w,b.h,h/2,b.w,b.h,h/2,'#303a4e',2);
     }
-  }else face(foot,'#bbc7aa66');
+  }else face(foot,'#93d99855');
+  if(def.gate){
+    for(const i of [-1,1]){
+      const x=b.turn?0:(b.w-4)*i,y=b.turn?(b.h-4)*i:0;
+      stroke(x,y,0,x,y,h+4,'#352f21',13);stroke(x,y,2,x,y,h+4,'#c79854',8);
+      const q=point(x,y);s.oval(q.x,q.y-h-4,6,5,b.open?'#7eff93':'#ffb74b');
+    }
+  }
+  if(ghost){
+    const edge=b.problem?'#ef3c35':b.snapped?'#37f8fd':'#90ff42';
+    c.globalAlpha=1;
+    c.beginPath();for(const [x,y] of top)c.lineTo(x,y);c.closePath();c.lineWidth=5;c.strokeStyle=edge;c.stroke();
+    if(b.snapped)for(const d of top)s.oval(d[0],d[1],5,5,edge);
+  }
+
   if(k==='turret'){
     const a=s.displayAngle(b.angle||0);
     c.save();c.translate(0,-h);c.rotate(a);
@@ -44,7 +71,7 @@ export function baseArt(s,b,ghost=false){
   else if(k==='rain'){s.oval(0,-h,21,14,'#183348');s.oval(0,-h,18,11,'#57d6ff')}
   else if(k==='chest')s.rect(-7,-h,14,18,3,'#ffec92');
   const label=def.label+(k==='turret'?' · '+(b.off?'выкл.':b.ammo||0):k==='rain'?' · '+(b.level||0):'');
-  if(!ghost&&(!def.wall||b.hp<def.hp||b.kind==='door')){
+  if(!ghost&&(!def.wall||b.hp<def.hp||def.gate)){
     const w=label.length*8.6+16;
     s.rect(-w/2,-h-55,w,22,6,'#16221e','#fffdea',1);
     s.text(label,0,-h-39,14,'white');
@@ -56,6 +83,7 @@ export function baseArt(s,b,ghost=false){
 export function settlement(s,add){
   const w=s.g.survival;
   if(!w)return;
+  outdoors(s,add);
   for(const q of w.nodes)add(q,o=>cacheArt(s,o));
   for(const b of w.blocks)add(b,o=>baseArt(s,o));
   const ghost=s.ui.field?.preview;

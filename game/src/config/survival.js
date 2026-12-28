@@ -1,6 +1,6 @@
 // Weights are whole backpack slots. Timers use active world seconds.
 export const LIFE=Object.freeze({
-  version:1,size:80,pack:48,storage:180,reach:112,grid:84,range:128,vision:1380,
+  version:1,size:80,pack:48,storage:180,reach:112,grid:84,range:128,buildReach:280,snap:105,wallDepth:16,vision:1380,
   maxBuild:300,maxBags:150,bagLife:1200,maxProfiles:400,saveSeconds:10,
   day:80,foodSeconds:1680,waterSeconds:1080,virusSeconds:420,illInterval:5,illDamage:6,
   bite:22,acid:12,drugDelay:150,rain:150,collector:4,repair:55,
@@ -27,7 +27,8 @@ export const STRUCTURES=Object.freeze({
   timber:{label:'Частокол',cost:{wood:4},hp:85,color:'#b67a43',wall:true,info:'Дешёвая стена'},
   rock:{label:'Каменная стена',cost:{stone:5,wood:1},hp:210,color:'#879599',wall:true,info:'Выдерживает больше ударов'},
   steel:{label:'Бронестена',cost:{scrap:7,stone:2},hp:420,color:'#5b7994',wall:true,info:'Самая прочная стена'},
-  door:{label:'Ворота',cost:{wood:4,scrap:2},hp:125,color:'#bd894f',wall:true,info:'Открыть и закрыть рядом'},
+  hatch:{label:'Деревянная дверь',cost:{wood:3},hp:78,color:'#b67943',wall:true,gate:true,info:'G · открыть или закрыть'},
+  door:{gate:true,label:'Ворота',cost:{wood:4,scrap:2},hp:125,color:'#bd894f',wall:true,info:'Открыть и закрыть рядом'},
   chest:{label:'Склад',cost:{wood:5},hp:95,color:'#cb8d48',info:'Общий ящик на 180 ед.'},
   bed:{label:'Кровать',cost:{wood:4,cloth:3},hp:65,color:'#619e99',info:'Точка возрождения и дом'},
   rain:{label:'Водосборник',cost:{scrap:3,cloth:2},hp:90,color:'#529bc4',info:'1 вода за 150 с, до 4'},
@@ -37,10 +38,10 @@ export const USE=Object.freeze({
   food:'Сытость +42',water:'Вода +46',rounds:'Боезапас оружия',bandage:'Здоровье +28',
   meds:'−35% инфекции, пауза 150 с',serum:'Полное излечение'
 });
-export const GUIDES=Object.freeze({nearest:'Ближайшие припасы',home:'Дом',lost:'Потерянный рюкзак'});
+export const GUIDES=Object.freeze({nearest:'Ближайшие припасы',fort:'Военная база',clinic:'Медпункт',mill:'Лесопилка',pit:'Карьер',home:'Дом',lost:'Потерянный рюкзак'});
 export function taskAllowed(s){
   if(typeof s!=='string'||s.length>32)return false;
-  if(['take','service','fix','empty','salvage','toggle'].includes(s))return true;
+  if(['take','service','fix','empty','salvage','toggle','harvest','passage'].includes(s))return true;
   const [op,key,turn,...rest]=s.split('.');
   if(!key||rest.length)return false;
   if(op==='build')return Object.hasOwn(STRUCTURES,key)&&(turn==='0'||turn==='1');
@@ -52,9 +53,46 @@ export function taskAllowed(s){
 }
 export function amount(bag){return Object.values(bag).reduce((a,b)=>a+b,0)}
 export function affordable(bag,cost){return Object.entries(cost).every(([k,n])=>(bag[k]||0)>=n)}
-export function plan(p,kind,angle,turn){
+
+export const LAND=Object.freeze({
+  patch:1400,recheck:12,hitDelay:.42,hitCount:3,wood:4,stone:3,regen:540,noise:530,
+  siteStep:3,activate:2550,retire:3250,alert:1900,avoid:1050,reset:1500,defenders:190,
+  footprint:660,perimeter:480,access:100,radar:3300
+});
+export const DESTINATIONS=Object.freeze({
+  fort:{color:'#b74134',hint:'Оружие, патроны и электроника · особо опасно',count:24,items:['rounds','powder','chip','rounds','wire']},
+  clinic:{color:'#278575',hint:'Лекарства, травы и бинты · опасно',count:9,items:['meds','bandage','herb','cloth','water']},
+  mill:{color:'#ad642b',hint:'Брёвна и инструменты · небольшая группа',count:5,items:['wood','wood','wood','scrap','food']},
+  pit:{color:'#5d7087',hint:'Камень, металл и порох · опасно',count:8,items:['stone','stone','scrap','scrap','powder']}
+});
+
+// The raw cursor is clamped before snapping. Only the server pays and builds.
+export function plan(p,kind,angle,turn,blocks=[],distance=0){
   const k=LIFE.grid,a=STRUCTURES[kind];
-  const x=k*Math.round((p.x+LIFE.range*Math.cos(angle))/k),y=k*Math.round((p.y+LIFE.range*Math.sin(angle))/k);
-  const w=a.wall?82:31,h=a.wall?17:31;
-  return {x,y,w:turn?h:w,h:turn?w:h,kind,turn};
+  const r=a.wall&&distance?Math.min(LIFE.buildReach,Math.max(58,distance)):LIFE.range;
+  const x=p.x+r*Math.cos(angle),y=p.y+r*Math.sin(angle);
+  const w=a.wall?k:31,h=a.wall?LIFE.wallDepth:31;
+  const b={x:k*Math.round(x/k),y:k*Math.round(y/k),w:turn?h:w,h:turn?w:h,kind,turn};
+  if(!a.wall)return b;
+  let best=LIFE.snap;
+  const tryAt=(u,v)=>{
+    const d=Math.hypot(u-x,v-y);
+    if(d>=best||Math.hypot(u-p.x,v-p.y)>LIFE.buildReach+45)return;
+    if(blocks.some(q=>Math.abs(q.x-u)<q.w+b.w&&Math.abs(q.y-v)<q.h+b.h))return;
+    b.x=u;b.y=v;b.snapped=true;best=d;
+  };
+  for(const q of blocks){
+    if(!STRUCTURES[q.kind]?.wall||Math.hypot(x-q.x,y-q.y)>k*2+LIFE.snap)continue;
+    for(const s of [-1,1]){
+      if(turn===q.turn){
+        if(!turn)tryAt(q.x+s*(q.w+b.w),q.y);
+        else tryAt(q.x,q.y+s*(q.h+b.h));
+      }else for(const v of [-1,1]){
+        // Put the end grain against the other face, flush on the outside.
+        if(turn)tryAt(q.x+s*(q.w-b.w),q.y+v*(q.h+b.h));
+        else tryAt(q.x+s*(q.w+b.w),q.y+v*(q.h-b.h));
+      }
+    }
+  }
+  return b;
 }

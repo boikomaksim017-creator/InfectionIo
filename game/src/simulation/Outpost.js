@@ -1,4 +1,6 @@
 import { LIFE,STRUCTURES,amount,affordable,plan } from '../config/survival.js';
+import { Arena } from '../world/Arena.js';
+import { isWall } from '../world/layout.js';
 import { dist } from '../core/math.js';
 
 export function pay(bag,cost){
@@ -13,26 +15,37 @@ export function transfer(from,to,k,limit,n=Infinity){
   return count;
 }
 export function setWalls(arena,buildings){
-  arena.walls=arena.walls.filter(w=>!w.kind);
+  arena.walls=arena.objects.filter(w=>isWall(w)&&w.hp!==0&&!w.felled);
+  if(arena.wild)for(const b of arena.wild)if(!b.open)arena.walls.push(b);
   for(const b of buildings)if(b.hp&&!b.open)arena.walls.push(b);
   arena.rebuild();
 }
 function touches(b,p,r){return Math.abs(b.x-p.x)<b.w+r&&Math.abs(b.y-p.y)<b.h+r}
+// Shared between the preview and the authoritative simulation. A wall may
+// touch any other edge exactly. Require sight of at least one piece of it.
+export function buildError(g,p,b,blocks,items){
+  const a=g.arena;
+  if(b.x-b.w<50||b.y-b.h<50||b.x+b.w>a.width-50||b.y+b.h>a.height-50)return 'Край карты';
+  if([...g.players,...g.foes,a.start||a.objects.find(o=>o.t==='start')].some(q=>q&&touches(b,q,27)))return 'Отойди от прохода или точки старта';
+  const overlaps=w=>Math.abs(w.x-b.x)<b.w+w.w&&Math.abs(w.y-b.y)<b.h+w.h;
+  if(a.walls.some(overlaps)||blocks.some(overlaps))return 'Место занято';
+  if([items,g.loot,g.drums].some(row=>row.some(q=>q.live!==false&&touches(b,q,17))))return 'Убери предметы под постройкой';
+  const visible=[0,-.8,.8].some(t=>!Arena.traceWalls(a.walls,p,b.x-p.x+(b.turn?0:t*b.w),b.y-p.y+(b.turn?t*b.h:0),1).wall);
+  return visible?'':'Нет доступа к месту';
+}
 export class Outpost {
   constructor(world){this.world=world;this.all=[];this.serial=0}
   intersects(b){
     const g=this.world.g;
     return [...g.players,...g.foes,g.arena.start].some(a=>touches(b,a,27));
   }
-  build(p,kind,angle,turn){
-    const g=this.world.g,b=plan(p,kind,angle,turn),a=STRUCTURES[kind];
+  build(p,kind,angle,turn,distance){
+    const g=this.world.g,b=plan(p,kind,angle,turn,this.all,distance),a=STRUCTURES[kind];
     if(this.all.length>=LIFE.maxBuild)return 'Лимит построек в мире';
     const {arena}=g;
-    if(b.x-b.w<50||b.y-b.h<50||b.x+b.w>arena.width-50||b.y+b.h>arena.height-50||
-      !arena.clear(p,b)||this.intersects(b)||[...arena.walls,...this.all].some(w=>
-        Math.abs(w.x-b.x)<b.w+w.w&&Math.abs(w.y-b.y)<b.h+w.h)||
-      [...this.world.nodes,...this.world.bags,...g.loot,...g.drums].some(q=>touches(b,q,17)))
-      return 'Место занято. Измени направление или отойди';
+    const problem=buildError(g,p,b,this.all,[...this.world.nodes,...this.world.bags]);
+    if(problem)return problem;
+    delete b.snapped;
     if(!pay(p.bag,a.cost))return 'Недостаточно материалов';
     Object.assign(b,{t:'barricade',id:--this.serial,hp:a.hp});
     if(kind==='chest')b.store={};
@@ -77,10 +90,10 @@ export class Outpost {
     }
     if(op!=='service')return 'Подойди к складу';
     if(b.kind==='bed'){p.home=b.id;p.guide='home';return 'Дом отмечен на компасе'}
-    if(b.kind==='door'){
+    if(a.gate){
       if(b.open&&this.intersects(b))return 'Проход занят';
       b.open=!b.open;setWalls(this.world.g.arena,this.all);
-      return b.open?'Ворота открыты':'Ворота закрыты';
+      return a.label+(b.open?' · открыто':' · закрыто');
     }
     if(b.kind==='rain'){
       if(!b.level)return 'Вода ещё собирается';

@@ -1,3 +1,4 @@
+import { yards } from './FrontierArt.js';
 import { settlement } from './OutpostArt.js';
 import { survivor } from './Survivor.js';
 import { City } from './iso/City.js';
@@ -52,9 +53,10 @@ export class Scene extends Hud {
   displayAngle(a){return this.cam?azimuth(a):a}
   street(){
     this.ground(this.g.arena.layout);
+    yards(this);
     this.effects.drawStains();
     for(const o of this.g.arena.objects){
-      if(o.hp===0||!this.inView(o.x,o.y,300))continue;
+      if(o.felled||o.hp===0||!this.inView(o.x,o.y,300))continue;
       if(o.id===this.g.coverId){
         this.rect(o.x-o.w-5,o.y-o.h-5,2*o.w+10,2*o.h+10,9,'#79efff77','#1295af',4);
       }

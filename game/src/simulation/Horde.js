@@ -198,7 +198,7 @@ export class Horde {
     const g=this.g;
     g.foes=g.foes.filter(z=>z.hp>0);
     if(g.arena.large&&g.tick%GAME.hz===0){
-      g.foes=g.foes.filter(z=>z===g.boss||(g.survival&&g.clock-z.born<LIFE.retire)||g.players.some(p=>p.hp&&dist(z,p)<REGION.retireRadius));
+      g.foes=g.foes.filter(z=>z===g.boss||(g.survival&&(z.post||g.clock-z.born<LIFE.retire))||g.players.some(p=>p.hp&&dist(z,p)<REGION.retireRadius));
       for(const pack of g.packs)pack.members=pack.members.filter(z=>g.foes.includes(z));
     }
     for(let i=0;i<g.foes.length;i++){

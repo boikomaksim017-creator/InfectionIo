@@ -1,4 +1,5 @@
-import { LIFE,ITEMS,STRUCTURES,RECIPES,amount,taskAllowed } from '../config/survival.js';
+import { Expeditions } from './Expeditions.js';
+import { LIFE,LAND,DESTINATIONS,ITEMS,STRUCTURES,RECIPES,amount,taskAllowed } from '../config/survival.js';
 import { GAME,REGION } from '../config/rules.js';
 import { guns } from '../config/weapons.js';
 import { maxHealth,juggernaut } from '../config/classes.js';
@@ -30,6 +31,7 @@ export class Survival {
     this.routes=new WeakMap();
     if(data)this.restore(data);
     else this.scatter();
+    this.expeditions=new Expeditions(this,data?.explored);
   }
   scatter(){
     const {arena,random}=this.g,n=arena.layout.size,d=REGION.district;
@@ -63,7 +65,8 @@ export class Survival {
       p.bag={...LIFE.start};p.guide='nearest';p.home=0;
       p.food=p.water=100;p.virus=p.blocked=p.lossTime=p.lost=0;
     }
-    say(p,'I · рюкзак    B · стройка    G · собрать');
+    this.expeditions.update(true);
+    say(p,'G · добыча    B · база    L · вылазки');
   }
   spawn(p){
     const {arena}=this.g;
@@ -90,8 +93,9 @@ export class Survival {
     return id;
   }
   nearBlock(p){
-    return nearest(this.base.all,p,LIFE.reach+46,b=>b.hp&&
-      (b.open||!this.g.arena.trace(p,b.x-p.x,b.y-p.y,1,0,b.id).wall));
+    const visible=b=>b.hp&&!this.g.arena.trace(p,b.x-p.x,b.y-p.y,1,0,b.id).wall;
+    return nearest(this.base.all,p,LIFE.reach+18,b=>STRUCTURES[b.kind].gate&&visible(b))||
+      nearest(this.base.all,p,LIFE.reach+46,visible);
   }
   nearItem(p){
     const g=this.g,free=a=>g.arena.clear(p,a);
@@ -135,6 +139,12 @@ export class Survival {
     if(!p.hp||!taskAllowed(input.task))return;
     const [op,key,turn]=input.task.split('.');
     this.routes.delete(p);
+    if(op==='passage')return say(p,this.expeditions.passage(p));
+    if(op==='harvest'){
+      const note=this.expeditions.harvest(p);
+      if(note)say(p,note);
+      return;
+    }
     if(op==='take')return say(p,this.take(p));
     if(op==='track'){p.guide=key;return say(p,'Маршрут обновлён')}
     if(op==='use')return say(p,this.use(p,key));
@@ -142,7 +152,7 @@ export class Survival {
       if(!pay(p.bag,RECIPES[key]))return say(p,'Недостаточно материалов');
       p.bag[key]=(p.bag[key]||0)+1;return say(p,ITEMS[key][0]+' +1');
     }
-    if(op==='build')return say(p,this.base.build(p,key,input.angle,Number(turn)));
+    if(op==='build')return say(p,this.base.build(p,key,input.angle,Number(turn),input.distance));
     say(p,this.base.work(p,this.nearBlock(p),op,key));
   }
   // Choose one off-screen cluster. Each member has a distinct time to peel off.
@@ -170,6 +180,7 @@ export class Survival {
       this.migrate();this.next=g.clock+LIFE.packDelay+g.random()*LIFE.packJitter;
     }
     this.base.step(dt);
+    if(g.tick%LAND.recheck===0)this.expeditions.update();
     if(g.tick%GAME.hz===0){
       this.bags=this.bags.filter(b=>b.until>g.clock);
       for(const q of this.nodes){
@@ -212,17 +223,19 @@ export class Survival {
     if(!route||route.tick+LIFE.tracePeriod<=g.tick){
       const dest=p.guide==='home'?this.base.all.find(b=>b.id===p.home)||g.arena.start:
         p.guide==='lost'?this.bags.find(b=>b.id===p.lost):
-        nearest(this.nodes,p,Infinity,a=>!a.ready&&(p.guide==='nearest'||p.guide===a.kind));
+        Object.hasOwn(DESTINATIONS,p.guide)?nearest(this.expeditions.places,p,Infinity,a=>a.kind===p.guide):
+        nearest(p.guide==='wood'||p.guide==='stone'?[...this.expeditions.live,...this.nodes]:this.nodes,
+          p,Infinity,a=>!a.ready&&(p.guide==='nearest'||p.guide===a.kind));
       route={tick:g.tick,to:dest?{x:dest.x,y:dest.y,kind:dest.kind}:null};this.routes.set(p,route);
     }
     const b=this.nearBlock(p),q=this.nearItem(p);
     for(const a of this.bags)if(near(a))nodes.push({x:a.x,y:a.y,kind:'lost'});
-    return {nodes,blocks:this.base.all.filter(near).map(publicBlock),to:route.to,
+    return {...this.expeditions.view(p),nodes,blocks:this.base.all.filter(near).map(publicBlock),to:route.to,
       block:b?{...publicBlock(b),store:b.store?{...b.store}:undefined}:null,take:q?.kind||(q?'lost':null)};
   }
   save(){
     const g=this.g;
-    return {v:LIFE.version,tick:g.tick,score:g.score,seed:g.random.state(),loot:g.loot,drums:g.drums,
+    return {v:LIFE.version,explored:this.expeditions.save(),tick:g.tick,score:g.score,seed:g.random.state(),loot:g.loot,drums:g.drums,
       cover:g.arena.objects.filter(o=>o.hp!==undefined).map(o=>[o.id,o.hp]),
       blocks:this.base.all,buildId:this.base.serial,bags:this.bags,serial:this.serial,nodes:this.nodes,
       foes:g.foes.map(({point,...z})=>z),foeId:g.horde.serial,next:this.next,playerId:g.serialPlayer};
