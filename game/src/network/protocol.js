@@ -1,7 +1,7 @@
 import { clamp } from '../core/math.js';
 import { WORLD,GAME } from '../config/rules.js';
 
-export const PROTOCOL=13;
+export const PROTOCOL=14;
 const maxAim=WORLD.districtW*4;
 const finite=value=>Number.isFinite(value)?value:0;
 export function command(seq,input={}){

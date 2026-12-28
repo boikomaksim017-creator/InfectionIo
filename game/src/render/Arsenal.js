@@ -1,12 +1,15 @@
-import { guns } from '../config/weapons.js';
+import { axe } from './Juggernaut.js';
+import { juggernauts } from '../config/skins.js';
+import { HEAVY } from '../config/rules.js';
+import { arsenal } from '../config/weapons.js';
 import { ink,brush } from './Ink.js';
 
 const steel='#879aa5',light='#e0f2ed',dark='#384657',gold='#ffb22b',red='#f65333',aqua='#50f2ff';
 const accents=[gold,'#f8882b','#bf7144','#48bda8','#aa92fa',gold,'#85aa4b',gold,'#ff6935','#e6ce2d','#81ebaf',aqua,light,'#d9513e','#d66941','#ffae28','#ff396d','#f7982f','#8be7cf','#acdf37',red,'#e7bf6a','#7fcb86','#77acff','#8baf48','#f6dd9c','#ef537d'];
 export function weaponIcon(c,icon){
-  const id=guns.findIndex(g=>g.icon===icon);
+  const id=arsenal.findIndex(g=>g.icon===icon);
   if(id<0)return false;
-  if(guns[id].offset){
+  if(arsenal[id].offset){
     for(const s of [-1,1]){
       c.save();c.translate(s*-8,s*13);c.scale(.79,.79);model(c,id);c.restore();
     }
@@ -16,6 +19,9 @@ export function weaponIcon(c,icon){
 // Local frame is 100 wide. The barrel points right. The slide and magazine
 // move separately so the world model and HUD use exactly the same receiver.
 export function model(c,id,kick=0,load=0,spin=0){
+  if(id===HEAVY.axe){
+    c.save();c.scale(.81,.81);c.translate(-31,0);axe(c,juggernauts[0]);c.restore();return;
+  }
   const {box,oval,line,poly}=brush(c,3),tone=accents[id];
   const grip=(x,y,w=12)=>{poly([x,y,x+w,y,x+w-4,y+19,x-5,y+18],dark);line(x,y+13,x+5,y+13,2,steel)};
   const band=(x,y,n)=>{for(let i=0;i<n;i++)line(x+i*5,y,x+i*5-1,y+5,2.4)};

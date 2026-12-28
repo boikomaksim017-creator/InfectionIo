@@ -10,10 +10,10 @@ module.exports=async function finishes(browser,base,file){
       const s=document.getElementById('seek');
       s.value=v;s.dispatchEvent(new Event('input'));
     },ms);
-    assert.equal(await p.locator('#choices button').count(),29);
+    assert.equal(await p.locator('#choices button').count(),30);
     await seek(542);
     await p.screenshot({path:'diagnostics/finishers.png'});
-    for(const [target,key] of [['normal',9],['boss',11],['tank',8],['human','acid'],['human',13]]){
+    for(const [target,key] of [['normal',9],['normal',27],['boss',11],['tank',8],['human','acid'],['human',13]]){
       await p.selectOption('#subject',target);
       await p.click('[data-source="'+key+'"]');
       const frames=new Set();

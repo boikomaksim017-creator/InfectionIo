@@ -1,6 +1,6 @@
 import { PickupCard } from './PickupCard.js';
 import { Arena } from '../world/Arena.js';
-import { guns } from '../config/weapons.js';
+import { arsenal } from '../config/weapons.js';
 import { SCREEN } from '../config/rules.js';
 import { $ } from '../editor/Palette.js';
 
@@ -63,6 +63,7 @@ export class Controls {
   }
   show(){
     this.panel.hidden=!this.touch||this.app.mode!=='play';
+    $('#touchSwap').hidden=!!arsenal[this.app.scene?.g?.activeGun]?.windup;
     $('#touchRank').hidden=this.panel.hidden||!this.app.session?.remote;
     if(this.app.mode==='play'){this.layout=this.size();this.app.scene?.resize?.()}
   }
@@ -124,7 +125,7 @@ export class Controls {
     const screen=a=>scene?.cam?scene.screen(a):{x:a.x-view.x,y:a.y-view.y};
     if(this.assist&&this.shot?.el===this.fire){
       const game=this.app.scene.g;
-      const target=assistedTarget(p,view,game.foes,guns[game.activeGun],game.arena.walls,game.coverId,this.direction,scene.cam?screen:null);
+      const target=assistedTarget(p,view,game.foes,arsenal[game.activeGun],game.arena.walls,game.coverId,this.direction,scene.cam?screen:null);
       if(target){
         const q=screen(target);mouse.x=q.x;mouse.y=q.y+SCREEN.top;
         return;

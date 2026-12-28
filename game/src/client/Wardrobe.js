@@ -1,4 +1,7 @@
-import { guns } from '../config/weapons.js';
+import { startKit } from '../config/classes.js';
+import { HEAVY } from '../config/rules.js';
+import { juggernauts,heavySkin } from '../config/skins.js';
+import { guns,arsenal } from '../config/weapons.js';
 import { choices,outfit,encodeSuit,skins,skinId,nickname } from '../config/skins.js';
 import { portrait } from '../render/Survivor.js';
 import { $ } from '../editor/Palette.js';
@@ -19,7 +22,7 @@ async function profile(values){
 
 const sections=['Образы','Лицо','Волосы','Экипировка','Одежда','Мои'];
 const ranges=[[0,0],[0,5],[5,8],[8,10],[10,16],[0,0]];
-function title(id){return skins[id]?.[0]||'Свой образ'}
+function title(id){return heavySkin(id)?.name||skins[id]?.[0]||'Свой образ'}
 function shelfKey(member){return 'infectionCloset.v1.'+(member?'member':'guest')}
 function savedSuits(member){
   try{return JSON.parse(local(shelfKey(member))).filter(id=>skinId(id)===id).slice(0,8)}catch{return []}
@@ -50,6 +53,12 @@ export class Wardrobe {
       const tab=button(label,()=>{this.section=i;this.select(this.slot)});
       $('#lookTabs').append(tab);return tab;
     });
+    $('#heavyMode').onclick=()=>{
+      const i=this.slot,id=this.draft[i];
+      if(!heavySkin(id))this.regular[i]=id;
+      this.draft[i]=heavySkin(id)?this.regular[i]:juggernauts[0].id;
+      this.section=0;this.select(i);
+    };
     this.dialog.onclose=()=>{this.turn(false);this.angle=.28};
     $('#turnSuit').onclick=()=>this.turn(!this.rotating);
     const weapons=$('#demoWeapon');
@@ -76,9 +85,10 @@ export class Wardrobe {
     $('#passState').textContent=this.member?'Вход через ChatGPT':'Гостевой режим';
     this.label();
     if(this.member)this.ready=this.load();
-    if(new URLSearchParams(globalThis.location?.search).has('wardrobe')){
+    const params=new URLSearchParams(globalThis.location?.search);
+    if(params.has('wardrobe')||params.has('juggernaut')){
       history.replaceState(null,'',location.pathname);
-      this.open();
+      this.open(params.has('juggernaut'));
     }
   }
   async load(){
@@ -88,7 +98,8 @@ export class Wardrobe {
       this.name=nickname(data.name);this.skin=skinId(data.skin);
       this.field.value=this.name;
       if(this.dialog.open){
-        this.draft[0]=this.skin;
+        this.regular[0]=heavySkin(this.skin)?0:this.skin;
+        if(!this.previewClass)this.draft[0]=this.skin;
         $('#skinNick').value=this.name;
       }
       this.refresh();
@@ -109,9 +120,8 @@ export class Wardrobe {
   }
   equip(session){
     const heroes=session.match?.players;
-    if(!heroes?.length)return;
-    heroes[0].skin=this.skin;
-    if(heroes[1])heroes[1].skin=this.partner;
+    if(!heroes?.length||session.match.tick)return;
+    heroes.forEach((p,i)=>{p.skin=i?this.partner:this.skin;startKit(p)});
   }
   refresh(){
     this.label();
@@ -120,11 +130,25 @@ export class Wardrobe {
       if(this.app.mode==='menu')this.app.scene.draw(this.app.session.frame());
     }
   }
-  open(){
+  open(previewClass=false){
     if(this.app.mode!=='menu'||this.dialog.open)return;
+    this.previewClass=previewClass;
     this.draft=[this.skin,this.partner];this.section=0;
+    this.regular=this.draft.map(id=>heavySkin(id)?0:id);
+    if(previewClass&&!heavySkin(this.skin))this.draft[0]=juggernauts[0].id;
     $('#skinNick').value=this.field.value;
     if(!this.cards){
+      this.heavyCards=juggernauts.map(style=>{
+        const card=button('',()=>{this.draft[this.slot]=style.id;this.select(this.slot)});
+        const icon=document.createElement('canvas'),name=document.createElement('span');
+        icon.width=icon.height=360;portrait(icon,style.id,.12);
+        name.textContent=style.name;card.append(icon,name);card.style.backgroundColor=style.tint;
+        $('#heavyLooks').append(card);return card;
+      });
+      const axe=arsenal[HEAVY.axe];
+      for(const value of ['♥ '+HEAVY.hp,'Урон '+axe.power,'Удар раз в '+axe.delay.toLocaleString('ru')+' с']){
+        const stat=document.createElement('b');stat.textContent=value;$('#heavyStats').append(stat);
+      }
       this.cards=skins.map(([label,tint],i)=>{
         const card=document.createElement('button'),icon=document.createElement('canvas'),title=document.createElement('span');
         icon.width=icon.height=180;portrait(icon,i,.24,[1,26,0,22,8,4,9,18,14,15,16,10][i]);
@@ -163,7 +187,7 @@ export class Wardrobe {
   controls(id){
     const target=$('#parts'),shelf=$('#lockerShelf'),look=outfit(id);
     this.tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(this.section===i)));
-    $('#suits').hidden=this.section!==0;target.hidden=this.section===0||this.section===5;shelf.hidden=this.section!==5;
+    $('#suits').hidden=this.section!==0||!!heavySkin(id);target.hidden=this.section===0||this.section===5;shelf.hidden=this.section!==5;
     target.replaceChildren();shelf.replaceChildren();
     if(!shelf.hidden){
       if(!this.shelf.length)shelf.textContent='Здесь появятся твои образы. Нажми «В коллекцию», чтобы запомнить текущий.';
@@ -224,8 +248,19 @@ export class Wardrobe {
       card.setAttribute('aria-pressed',String(i===current));
       card.disabled=!!this.loading;
     });
+    const style=heavySkin(current);
+    if(style&&this.section!==5)this.section=0;
+    this.tabs.forEach((b,i)=>b.disabled=!!style&&i!==0&&i!==5);
+    $('#heavyPanel').hidden=!style||this.section!==0;
+    $('#heavyMode').textContent=style?'← Обычные':'Джаггернаут';
+    $('#heavyMode').disabled=!!this.loading;
+    $('#demoWeapon').hidden=!!style;$('#axeLabel').hidden=!style;
+    $('#shuffleSuit').hidden=!!style;
+    this.heavyCards.forEach((b,i)=>{
+      b.disabled=!!this.loading;b.setAttribute('aria-pressed',String(juggernauts[i].id===current));
+    });
     this.controls(current);
-    $('#heroCard').style.backgroundColor=skins[current]?.[1]||'#cdf49f';
+    $('#heroCard').style.backgroundColor=style?.tint||skins[current]?.[1]||'#cdf49f';
     $('#skinName').textContent=title(current);
     this.draw();
     $('#saveSuit').disabled=!!this.loading;

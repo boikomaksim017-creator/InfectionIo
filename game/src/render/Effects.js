@@ -5,7 +5,7 @@ import { clamp,variation } from '../core/math.js';
 import { enemies } from '../config/enemies.js';
 
 import { FEEL,inks } from '../config/feedback.js';
-import { guns } from '../config/weapons.js';
+import { arsenal } from '../config/weapons.js';
 
 // The artwork includes padding, so account for both drawn height and body width.
 export function bloodScale(type){
@@ -110,7 +110,7 @@ export class Effects {
     for(const b of this.bodies)drawFinish(this.painter,b,this.finishClock-b.born);
   }
   casing(ev){
-    const gun=guns[ev.key];
+    const gun=arsenal[ev.key];
     if(typeof gun.icon==='string'&&!gun.mag&&!gun.offset||gun.radius)return;
     const dx=Math.cos(ev.angle),dy=Math.sin(ev.angle),side=dx<0?-1:1;
     this.parts.push({casing:true,shell:!!gun.pellets,x:ev.x+dx*15,y:ev.y+23+dy*15,

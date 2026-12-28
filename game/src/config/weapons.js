@@ -1,3 +1,4 @@
+import { HEAVY } from './rules.js';
 // IDs are persisted as gunN. Append only.
 export const guns=[
  {name:'Пистолет',icon:16,tier:0,cap:Infinity,delay:.25,power:2,range:850,noise:480,kick:5,
@@ -55,6 +56,10 @@ export const guns=[
  {name:'Микро-ПП',icon:'micro',tier:1,cap:125,delay:.052,power:1,range:445,noise:520,kick:3,spread:.11,mag:25,reload:.46,
   perk:'Ближний бой · быстрая смена магазина'}
 ];
+// The axe has a wire ID but cannot be placed, traded or generated as loot.
+export const arsenal=guns.slice();
+arsenal[HEAVY.axe]=Object.freeze({name:'Секира',icon:'axe',tier:4,delay:1.2,power:16,
+  range:146,noise:450,kick:12,cone:Math.PI*5/12,windup:HEAVY.windup,force:HEAVY.force});
 export function aimedShot(gun){
   return !!gun&&!gun.disc&&!gun.cone&&!gun.links&&!gun.radius;
 }

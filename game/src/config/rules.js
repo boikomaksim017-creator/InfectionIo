@@ -45,11 +45,12 @@ export const COMBAT = Object.freeze({
   headChance:.15, meleeHeadChance:.10, headMultiplier:2,
   allyRadius:17, allyCooldown:.45,
   // Per direct hit on a survivor, indexed by gun. Explosions use GAME.blastDamage.
-  allyDamage:Object.freeze([6,6,12,4,18,8,0,6,4,9,16,10,6,0,14,4,12,15,12,6,0,14,10,7,0,9,4]),
+  allyDamage:Object.freeze([6,6,12,4,18,8,0,6,4,9,16,10,6,0,14,4,12,15,12,6,0,14,10,7,0,9,4,20]),
   barrelHitbox:25, noiseRadius:1030, shakeRange:720, shakeDuration:.15, bonusDuration:1.8,
   coneSamples:13, pelletForce:171, sniperForce:465, rapidForce:125, lightForce:145,
   explosionForce:480, flameForce:24, sawForce:90, slowLimit:.29, slowTail:.065
 });
+export const HEAVY=Object.freeze({hp:150,extraRadius:10,axe:27,windup:.35,force:450});
 export const EDITOR = Object.freeze({
   minZoom:1,maxZoom:8,zoomStep:1.25,clickTolerance:4,hitTolerance:30,
   gap:40,clearance:36,decorClearance:20,spacing:48,

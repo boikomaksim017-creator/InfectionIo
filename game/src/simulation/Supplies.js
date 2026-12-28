@@ -1,3 +1,4 @@
+import { maxHealth,juggernaut } from '../config/classes.js';
 import { GAME } from '../config/rules.js';
 import { guns } from '../config/weapons.js';
 import { dist,visible,hasPosition } from '../core/math.js';
@@ -24,8 +25,8 @@ export class Supplies {
         p.armor=GAME.armor;
       }else if(b.kind==='energy'&&p.energy<=0){
         p.energy=GAME.boostTime;g.notify('Скорость  +'+Math.round((GAME.boost-1)*100)+'%');
-      }else if(b.kind==='med'&&p.hp<GAME.health)p.hp=Math.min(GAME.health,p.hp+GAME.restore);
-      else if(b.kind==='ammo'&&p.gun&&p.ammo<guns[p.gun].cap){
+      }else if(b.kind==='med'&&p.hp<maxHealth(p))p.hp=Math.min(maxHealth(p),p.hp+GAME.restore);
+      else if(b.kind==='ammo'&&p.gun&&!juggernaut(p)&&p.ammo<guns[p.gun].cap){
         const cap=guns[p.gun].cap;
         p.ammo=Math.min(cap,p.ammo+Math.ceil(cap*GAME.ammoFraction));
       }else continue;
@@ -62,9 +63,10 @@ export class Supplies {
     }else if((cargo.life-=dt)<=1e-8){g.cargo=null;return}
     const p=g.players.find(a=>a.hp&&dist(a,cargo)<53);
     if(p){
-      p.armor=GAME.armor;p.hp=Math.min(GAME.health,p.hp+GAME.restore);
-      if(p.gun)p.ammo=guns[p.gun].cap;
-      g.notify(p.gun?'Груз  ·  Броня, аптечка и патроны':'Груз  ·  Броня и аптечка');
+      p.armor=GAME.armor;p.hp=Math.min(maxHealth(p),p.hp+GAME.restore);
+      const refill=p.gun&&!juggernaut(p);
+      if(refill)p.ammo=guns[p.gun].cap;
+      g.notify(refill?'Груз  ·  Броня, аптечка и патроны':'Груз  ·  Броня и аптечка');
       g.effect(46,cargo,96,.4);g.cargo=null;
     }
   }

@@ -1,3 +1,4 @@
+import { juggernaut,startKit } from '../src/config/classes.js';
 import { nickname,skinId } from '../src/config/skins.js';
 import { MatchLog } from './MatchLog.js';
 import { COOP,NET } from '../src/config/coop.js';
@@ -89,7 +90,10 @@ export class Room {
     const p=previous?previous.player:this.peers.size?this.game.addPlayer(id):this.game.p;
     if(previous)this.peers.delete(previous.token);
     id=p.id;
-    p.skin=skinId(skin??(previous?p.skin:0));
+    const next=skinId(skin??(previous?p.skin:0));
+    // Rejoining can change a colour but never reset HP or switch class.
+    if(!previous||juggernaut(p)===juggernaut({skin:next}))p.skin=next;
+    if(!previous&&juggernaut(p))startKit(p);
     p.name=playerName(name,id,this.game.players.filter(a=>a!==p));
     const peer=new Peer(p,now);
     if(key)peer.profile=key;

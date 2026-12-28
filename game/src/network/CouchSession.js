@@ -1,6 +1,7 @@
+import { extraRadius } from '../config/classes.js';
 import { LocalSession } from './LocalSession.js';
 import { command } from './protocol.js';
-import { guns } from '../config/weapons.js';
+import { arsenal } from '../config/weapons.js';
 import { COMBAT } from '../config/rules.js';
 import { dist } from '../core/math.js';
 
@@ -13,7 +14,7 @@ export class CouchSession extends LocalSession {
     this.match.follow();
   }
   simulate(input,second={}){
-    const g=this.match,p=this.partner,gun=guns[g.combat.active(p)];
+    const g=this.match,p=this.partner,gun=arsenal[g.combat.active(p)];
     const passId=gun.cone&&!gun.burn?null:g.arena.coverAt(p)?.id;
     let angle=p.angle,distance=gun.range,trigger=false;
     for(const z of g.foes){
@@ -25,7 +26,8 @@ export class CouchSession extends LocalSession {
         if(a===p||!a.hp)return false;
         const x=a.x-p.x,y=a.y-p.y,dx=(z.x-p.x)/d,dy=(z.y-p.y)/d;
         const along=x*dx+y*dy;
-        return along>=0&&along<d&&Math.abs(x*dy-y*dx)<COMBAT.allyRadius;
+        if(gun.windup)return Math.hypot(x,y)<=gun.range+extraRadius(a)&&along>=Math.hypot(x,y)*Math.cos(gun.cone);
+        return along>=0&&along<d&&Math.abs(x*dy-y*dx)<COMBAT.allyRadius+extraRadius(a);
       }))continue;
       distance=d;angle=Math.atan2(z.y-p.y,z.x-p.x);trigger=true;
     }

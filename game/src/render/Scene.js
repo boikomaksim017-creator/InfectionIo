@@ -7,7 +7,8 @@ import { fitCanvas,mobileView,mobileHud } from './Mobile.js';
 import { Hud,tiers,daylight,timer,ScorePulse,healthState } from './Hud.js';
 import { Effects } from './Effects.js';
 import { enemies } from '../config/enemies.js';
-import { guns } from '../config/weapons.js';
+import { juggernaut } from '../config/classes.js';
+import { arsenal } from '../config/weapons.js';
 import { catalog,isWall } from '../world/layout.js';
 import { dist,TAU } from '../core/math.js';
 import { SCREEN,GAME } from '../config/rules.js';
@@ -97,12 +98,13 @@ export class Scene extends Hud {
       c.strokeStyle='#1574f4';c.lineWidth=10;c.stroke();
       c.strokeStyle='#bafcff';c.lineWidth=5;c.stroke();
     }else{
-      if(f.kind==='blade'||f.kind==='pulse'){
+      const cleave=f.kind==='axe';
+      if(cleave||f.kind==='blade'||f.kind==='pulse'){
         const pulse=f.kind==='pulse',k=pulse?1-t*.76:1;
         c.beginPath();c.moveTo(f.x,f.y);
         for(const q of f.points)c.lineTo(f.x+(q.x-f.x)*k,f.y+(q.y-f.y)*k);
-        c.fillStyle=pulse?'#08c4ff59':'#fffad968';c.fill();
-        c.strokeStyle=pulse?'#58eaff':'#fff6d8';c.lineWidth=7;c.stroke();
+        c.fillStyle=cleave?'#ff8d3066':pulse?'#08c4ff59':'#fffad968';c.fill();
+        c.strokeStyle=cleave?'#fff5b4':pulse?'#58eaff':'#fff6d8';c.lineWidth=cleave?10:7;c.stroke();
         c.restore();return;
       }
       const fire=f.kind==='fire';
@@ -167,9 +169,9 @@ export class Scene extends Hud {
       this.oval(ball.x,ball.y,11,11,'#385e1e');this.oval(ball.x,ball.y,8,8,'#a8ff2b');this.oval(ball.x-3,ball.y-3,3,3,'white');
     }
     for(const g of this.g.grenades){
-      const icon=guns[g.type].icon;
+      const icon=arsenal[g.type].icon;
       if(g.age!=null){
-        const gun=guns[g.type],mine=gun.arm,gas=gun.cloud,ready=g.age>=mine;
+        const gun=arsenal[g.type],mine=gun.arm,gas=gun.cloud,ready=g.age>=mine;
         const r=mine?gun.trigger:gun.radius;
         this.oval(g.x,g.y,r,r,gas?'#a1cb3460':'#ff62342e');
         this.c.lineWidth=3;this.c.strokeStyle=gas?'#639720':mine&&!ready?'#ffc844':'#e14829';this.c.stroke();
@@ -235,7 +237,7 @@ export class Scene extends Hud {
     this.c.globalAlpha=1;
   }
   drawPlayer(p){
-    const local=p===this.g.p,active=p.ammo?p.gun:0;
+    const local=p===this.g.p,heavy=juggernaut(p),lift=heavy?29:0,active=heavy||p.ammo?p.gun:0;
     const color=COOP.colors[p.id-1],a=this.displayAngle(local?this.angleToCursor():p.angle),flip=Math.cos(a)<0;
     if(p.energy>0){
       this.oval(p.x,p.y+35,36,13,'#ffbf19');
@@ -244,13 +246,13 @@ export class Scene extends Hud {
         this.oval(p.x+33*Math.cos(phase),p.y+35+12*Math.sin(phase),3,3,'#ffcc11');
       }
     }
-    this.oval(p.x,p.y+35,29,9,color);this.oval(p.x,p.y+35,24,6,'white');
+    this.oval(p.x,p.y+35,heavy?38:29,heavy?12:9,color);this.oval(p.x,p.y+35,heavy?33:24,heavy?8:6,'white');
     this.c.globalAlpha=p.hurt>0?.55:1;
-    const gun=guns[active],kick=this.feedback.kick(p),side=flip?-1:1;
+    const gun=arsenal[active],kick=this.feedback.kick(p),side=flip?-1:1;
     const dx=Math.cos(a),dy=Math.sin(a);
     const phase=gun.reload&&p.reload?Math.sin(Math.PI*p.reload/gun.reload):0;
     survivor(this.c,p.skin,p.x-dx*kick*.24,p.y-dy*kick*.22,flip,p.walk?Math.sin(this.g.clock*17):0,{
-      angle:a,weapon:active,kick,hand:p.hand,rotor:p.rotor,load:phase,clock:this.g.clock,
+      angle:a,wind:p.wind,wait:p.wait,weapon:active,kick,hand:p.hand,rotor:p.rotor,load:phase,clock:this.g.clock,
       action:p.hurt>0?'hurt':kick?'shoot':(this.g.clock+p.id)%3<.095?'blink':''
     });
     if(gun.spin&&p.spin>0){
@@ -269,14 +271,14 @@ export class Scene extends Hud {
     if(this.g.players.length>1||this.ui.session?.remote){
       const name=p.name||'И'+p.id;
       const w=Math.min(215,Math.max(42,18+name.length*15));
-      this.rect(p.x-w/2,p.y-80,w,23,8,color,'#161c1a',2);
-      this.text(name,p.x,p.y-63,16);
-    }else this.text('▼',p.x,p.y-54,22,'#1579ff');
+      this.rect(p.x-w/2,p.y-80-lift,w,23,8,color,'#161c1a',2);
+      this.text(name,p.x,p.y-63-lift,16);
+    }else this.text('▼',p.x,p.y-54-lift,22,'#1579ff');
   }
   draw(frame=this.g){
     this.g=frame;this.resize(frame);
     this.scorePulse.update(frame.score,frame.clock);
-    this.healthLevel=healthState(frame.p.hp);
+    this.healthLevel=healthState(frame.p.hp,frame.p);
     this.danger=this.healthLevel==='low'||this.healthLevel==='critical';
     const c=this.c,top=this.mobile?0:SCREEN.top;
     c.save();
@@ -300,13 +302,13 @@ export class Scene extends Hud {
     this.drawCargo();
     for(const a of this.g.loot){
       if(!this.inView(a.x,a.y))continue;
-      const tier=tiers[guns[a.gun].tier];
+      const tier=tiers[arsenal[a.gun].tier];
       this.c.globalAlpha=dist(a,this.g.p)<55?.28:1;
       this.oval(a.x,a.y+13,45,13,tier[2]);
       this.oval(a.x,a.y+11,42,11,tier[1]);
-      if(guns[a.gun].spin&&dist(this.g.p,a)>60)this.text('★',a.x,a.y-25,24,tier[2]);
+      if(arsenal[a.gun].spin&&dist(this.g.p,a)>60)this.text('★',a.x,a.y-25,24,tier[2]);
       this.c.globalAlpha=1;
-      this.sprite(guns[a.gun].icon,a.x,a.y+Math.sin(this.g.clock*4)*3,88);
+      this.sprite(arsenal[a.gun].icon,a.x,a.y+Math.sin(this.g.clock*4)*3,88);
     }
     for(const z of this.g.foes)if(z.windup||z.flight)this.drawWarning(z);
     for(const z of this.g.foes)if(this.inView(z.x,z.y))this.drawEnemy(z);
@@ -325,7 +327,7 @@ export class Scene extends Hud {
     if(this.ui.mode==='play'&&!this.ui.controls?.hideCursor){
       c.save();
       if(this.mobile){c.scale(c.canvas.width/this.view.w,c.canvas.height/this.view.h);c.translate(0,-SCREEN.top)}
-      const gun=guns[this.g.activeGun];
+      const gun=arsenal[this.g.activeGun];
       if(gun.spin&&this.g.p.spin>0){
         this.c.lineWidth=5;this.c.strokeStyle='#ff542f';this.c.beginPath();
         this.c.arc(this.ui.mouse.x,this.ui.mouse.y,18,-Math.PI/2,this.g.p.spin*2*Math.PI-Math.PI/2);this.c.stroke();

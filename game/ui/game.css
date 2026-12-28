@@ -482,3 +482,30 @@ body.reel{display:block;height:auto;min-height:100dvh;background:#f6f5e9;color:#
  #closet #parts .swatches button{width:24px;height:24px}
  #closet .lockerFoot{position:sticky;bottom:-2px;z-index:2;background:#fffef4;padding-bottom:3px}
 }
+/* Heavy armour */
+#closet #lookTabs button:disabled{opacity:.42;cursor:default;transform:none}
+#closet #kitBar #heavyMode{background:#242d3c;color:#ffce69}
+#closet #kitBar button{min-width:0;white-space:normal}
+#axeLabel{flex:1;text-align:center;font:bold 14px Arial}
+#heavyPanel{background:#202b39;border-radius:14px;padding:14px;color:#fff;display:grid;gap:12px}
+.heavyHead,#heavyStats,#heavyLooks{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.heavyHead strong{font:italic 900 24px Arial}
+.heavyHead span{font:900 12px Arial;color:#ffce69;text-transform:uppercase;letter-spacing:1px}
+#closet #heavyLooks button{flex:1;min-width:0;position:relative;overflow:hidden;padding:0;border:3px solid transparent;
+ background-image:radial-gradient(ellipse at 50% 45%,#fff9,transparent 65%),repeating-linear-gradient(-50deg,#fff3 0 12px,transparent 12px 24px)}
+#heavyLooks canvas{display:block;width:min(100%,22vh);margin:auto}
+#heavyLooks span{background:#fffd;display:block;padding:6px;color:#182122;font:italic 900 18px Arial}
+#closet #heavyLooks [aria-pressed=true]{border-color:#caff42}
+#heavyLooks [aria-pressed=true] span{background:#caff42}
+#heavyLooks [aria-pressed=true]::after{content:'✓';position:absolute;right:4px;top:4px;padding:2px 6px;background:#caff42;border-radius:10px;color:#172222}
+#heavyStats b{background:#37465a;border-radius:7px;flex:auto;padding:7px 3px;text-align:center;font:800 15px Arial}
+#heavyStats b:first-child{color:#99fbad}
+#heavyPanel p{font:600 14px/1.35 Arial;color:#e5eaf2;margin:0}
+@media(max-width:680px),(max-height:520px){
+ #heavyPanel{gap:7px;padding:9px}
+ .heavyHead strong{font-size:18px}
+ .heavyHead span{font-size:10px;letter-spacing:0}
+ #heavyLooks canvas{width:min(100%,16dvh)}
+ #heavyLooks span,#heavyStats b,#heavyPanel p,#axeLabel{font-size:12px}
+ #closet #kitBar button{font-size:clamp(10px,3vw,13px)}
+}

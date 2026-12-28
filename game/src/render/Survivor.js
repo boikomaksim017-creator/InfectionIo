@@ -1,4 +1,5 @@
-import { outfit,palette,complexions } from '../config/skins.js';
+import { heavyFighter,heavyPortrait } from './Juggernaut.js';
+import { heavySkin,outfit,palette,complexions } from '../config/skins.js';
 import { enemies } from '../config/enemies.js';
 import { guns } from '../config/weapons.js';
 import { brush,ink } from './Ink.js';
@@ -61,6 +62,8 @@ function arm(c,x,y,u,v,skin,cloth,glove,near){
   oval(u,v,5.6,5.4,glove,ink,2);box(u-2,v-4,6,3,1.5,skin,null);
 }
 export function survivor(c,id,x,y,flip=false,step=0,pose={}){
+  const style=heavySkin(id);
+  if(style)return heavyFighter(c,style,x,y,flip,step,pose);
   const p=outfit(id),skin=complexions[p.tone],sleeve=p.shirt?palette[p.cloth]:skin;
   const {angle=0,kick=0,weapon=0,hand=1,load=0,clock=0,action='',rotor=0}=pose;
   const gun=guns[weapon]||guns[0],twin=gun.offset,blade=weapon===18,toss=[19,20,24].includes(weapon);
@@ -96,6 +99,8 @@ export function survivor(c,id,x,y,flip=false,step=0,pose={}){
 }
 function hitTilt(kick){return Math.min(.09,kick*.008)}
 export function portrait(canvas,id,angle=.32,weapon=1,step=0,time=0){
+  const style=heavySkin(id);
+  if(style)return heavyPortrait(canvas,style,angle,step);
   const c=canvas.getContext('2d'),size=canvas.width;
   c.clearRect(0,0,size,size);
   c.save();c.scale(size/120,size/120);

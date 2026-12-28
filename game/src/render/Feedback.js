@@ -1,5 +1,5 @@
 import { infected } from './Survivor.js';
-import { guns } from '../config/weapons.js';
+import { arsenal } from '../config/weapons.js';
 import { GAME } from '../config/rules.js';
 import { FEEL,milestones } from '../config/feedback.js';
 import { clamp } from '../core/math.js';
@@ -30,7 +30,7 @@ export class Feedback {
     const {ui,effects}=this.scene,p=frame.p,now=this.clock=effects.clock;
     for(const [id,h] of this.hits)if(now-h.at>FEEL.tiltSeconds)this.hits.delete(id);
     for(const [id,s] of this.shots)if(now-s.at>.18)this.shots.delete(id);
-    const spinStage=p.hp&&guns[p.gun]?.spin?Math.floor(p.spin*4):0;
+    const spinStage=p.hp&&arsenal[p.gun]?.spin?Math.floor(p.spin*4):0;
     if(spinStage>this.spinStage&&spinStage<4&&ui.mode==='play'){
       ui.prefs.pulse(2+spinStage*2);
       ui.audio.soundAt('motor',p,p);
@@ -41,7 +41,7 @@ export class Feedback {
       if(e.kind==='sound'){
         if(typeof e.key==='number'){
           // Predicted local effects must not repeat when their echo arrives.
-          if(!ui.session.remote||e.owner!==p.serial)this.shoot(e,p,e.owner===p.serial);
+          if(!ui.session.remote||e.owner!==p.serial||arsenal[e.key]?.windup)this.shoot(e,p,e.owner===p.serial);
         }else ui.audio.soundAt(e.key,e,p);
       }else if(e.kind==='wound'){
         if(e.shield)ui.audio.soundAt('shield',e,p);
@@ -62,7 +62,7 @@ export class Feedback {
     if(!p.hp)this.streak.clear();
   }
   shoot(e,p,own){
-    const {ui,effects}=this.scene,gun=guns[e.key];
+    const {ui,effects}=this.scene,gun=arsenal[e.key];
     ui.audio.soundAt(e.key,e,p);
     if(!own&&!this.scene.inView(e.x,e.y,210))return;
     this.shots.set(e.owner,{at:this.clock,key:e.key,angle:e.angle});
@@ -115,12 +115,12 @@ export class Feedback {
   }
   kick(p){
     const shot=this.shots.get(p.serial);
-    return shot?guns[shot.key].kick*Math.max(0,1-(this.clock-shot.at)/.135)**2:0;
+    return shot?arsenal[shot.key].kick*Math.max(0,1-(this.clock-shot.at)/.135)**2:0;
   }
   muzzle(p){
     const shot=this.shots.get(p.serial);
     if(!shot)return;
-    const gun=guns[shot.key],life=1-(this.clock-shot.at)/(gun.spin?.038:.082);
+    const gun=arsenal[shot.key],life=1-(this.clock-shot.at)/(gun.spin?.038:.082);
     if(life<=0||gun.cone||gun.disc||gun.arm||gun.cloud||gun.fuse||gun.icon==='bow')return;
     const {c}=this.scene,a=this.scene.displayAngle(shot.angle);
     const reach=gun.offset?46:shot.key?gun.spin?66:shot.key===25||shot.key===21?45:58:42;

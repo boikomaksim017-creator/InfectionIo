@@ -149,6 +149,7 @@
       <div id="heroCard"><canvas width="360" height="360" id="previewSkin"></canvas><strong id="skinName"></strong></div>
       <div id="previewBar">
         <button id="turnSuit" aria-pressed="false">↻ Вращать</button>
+        <strong id="axeLabel" hidden>Только секира</strong>
         <select id="demoWeapon" aria-label="Оружие для примерки" title="Оружие только для примерки"></select>
       </div>
       <label id="nameField">Игровой ник<input id="skinNick" maxlength="12" placeholder="Твой ник" autocomplete="off"></label>
@@ -157,9 +158,15 @@
     <div id="fitting">
       <nav id="lookTabs" aria-label="Разделы редактора"></nav>
       <div id="suits" role="group" aria-label="Выбор костюма"></div>
+      <div id="heavyPanel" hidden>
+        <div class="heavyHead"><strong>Джаггернаут</strong><span>Тяжёлый боец</span></div>
+        <div id="heavyLooks" role="group" aria-label="Броня Джаггернаута"></div>
+        <div id="heavyStats"></div>
+        <p>Зажми огонь для серии широких ударов. Береги союзников! В тебя легче попасть, сменить оружие в бою нельзя.</p>
+      </div>
       <div id="parts" hidden></div>
       <div id="lockerShelf" hidden></div>
-      <div id="kitBar"><button id="shuffleSuit">Случайный образ</button><button id="keepSuit">В коллекцию</button></div>
+      <div id="kitBar"><button id="heavyMode">Джаггернаут</button><button id="shuffleSuit">Случайный образ</button><button id="keepSuit">В коллекцию</button></div>
     </div>
   </div>
   <div class="lockerFoot"><div id="profileNote" role="status"></div><button id="saveSuit">Сохранить</button></div>

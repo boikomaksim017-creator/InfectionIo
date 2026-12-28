@@ -1,6 +1,11 @@
 import { COOP } from './coop.js';
 
-// Stable wire IDs. A costume carries no gameplay properties.
+// Normal costumes stay cosmetic. Reserved IDs do not change the preset or custom-suit codec.
+export const juggernauts=[
+  {id:1001,name:'Кузня',tint:'#ffd496',accent:'#ff6729',rim:'#ffdf77',steel:'#485065',shade:'#252c3e',glow:'#ffed79'},
+  {id:1002,name:'Полюс',tint:'#bde8ff',accent:'#13b3d4',rim:'#eeffff',steel:'#9bb8d1',shade:'#334563',glow:'#72fffd'}
+];
+export function heavySkin(id){return id===1001?juggernauts[0]:id===1002?juggernauts[1]:null}
 export const skins=[
   ['Классика','#e6e9df','#fffefa'],
   ['Курьер','#ffe0aa','#ff9236'],
@@ -16,7 +21,7 @@ export const skins=[
   ['Север','#cde7f7','#ecf6ff']
 ];
 export function skinId(value){
-  return Number.isSafeInteger(value)&&((value>=0&&value<skins.length)||(value>=base&&value<base+limit))?value:0;
+  return Number.isSafeInteger(value)&&(heavySkin(value)||(value>=0&&value<skins.length)||(value>=base&&value<base+limit))?value:0;
 }
 export function nickname(value){
   return (typeof value==='string'?value:'').slice(0,64).normalize('NFKC').replace(/[^\p{L}\p{N} _-]/gu,'')
@@ -71,7 +76,7 @@ export function encodeSuit(parts){
   return base+n;
 }
 export function outfit(id){
-  const k=skinId(id),preset=builds[k],p={};
+  const k=skinId(id),preset=builds[heavySkin(k)?3:k],p={};
   let n=k-base;
   choices.forEach(({key,values},i)=>{
     p[key]=preset?preset[i]:n%values.length;
