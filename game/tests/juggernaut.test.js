@@ -5,7 +5,7 @@ import { Match } from '../src/simulation/Match.js';
 import { Layout } from '../src/world/layout.js';
 import { startKit } from '../src/config/classes.js';
 import { guns,rareDrops } from '../src/config/weapons.js';
-import { Rooms } from '../server/Rooms.js';
+import { Rooms,Room } from '../server/Rooms.js';
 import { Checkpoint } from '../server/Checkpoint.js';
 import { PROTOCOL,snapshot } from '../src/network/protocol.js';
 
@@ -57,6 +57,12 @@ test('Juggernaut has a larger hit radius and axe respects cover and friendly fir
   g.combat.fire(0,100);assert.equal(q.hp,150);
   g.arena.trace=old;
   g.combat.fire(0,100);assert.equal(q.hp,130);
+});
+test('ordinary join preserves the existing loadout and ammo',()=>{
+  const r=new Room('Q00001',Layout.empty(),5);
+  Object.assign(r.game.p,{gun:5,ammo:1,hp:79});
+  r.join(0,'Runner',null,4);
+  assert.deepEqual([r.game.p.gun,r.game.p.ammo,r.game.p.hp],[5,1,79]);
 });
 test('Juggernaut server kit cannot change class or heal on reconnect after checkpoint',()=>{
   const rooms=new Rooms(),profile='b'.repeat(48);

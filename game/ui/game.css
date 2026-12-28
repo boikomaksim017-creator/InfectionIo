@@ -483,6 +483,7 @@ body.reel{display:block;height:auto;min-height:100dvh;background:#f6f5e9;color:#
  #closet .lockerFoot{position:sticky;bottom:-2px;z-index:2;background:#fffef4;padding-bottom:3px}
 }
 /* Heavy armour */
+#closet #lookTabs button:disabled{opacity:.42;cursor:default;transform:none}
 #closet #kitBar #heavyMode{background:#242d3c;color:#ffce69}
 #closet #kitBar button{min-width:0;white-space:normal}
 #axeLabel{flex:1;text-align:center;font:bold 14px Arial}

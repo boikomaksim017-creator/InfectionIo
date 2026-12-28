@@ -59,12 +59,13 @@ export function heavyFighter(c,s,x,y,flip,step,pose){
   c.translate(0,-Math.abs(step)*3+recover*3);
   const swing=Math.atan2(Math.sin(angle),Math.abs(Math.cos(angle)))*.85-.37+tilt;
   const grip=()=>{
+    const fx=7+Math.max(0,-tilt)*11;
     for(const h of [-10,26]){
-      const elbow=h<0?-31:31,hx=7+h*Math.cos(swing),hy=3+h*Math.sin(swing);
+      const elbow=h<0?-31:31,hx=fx+h*Math.cos(swing),hy=3+h*Math.sin(swing);
       line(elbow,3,hx,hy,17);line(elbow,3,hx,hy,11,s.steel);
       line(elbow,0,hx,hy-3,2,s.rim);
     }
-    c.save();c.translate(7,3);c.rotate(swing);
+    c.save();c.translate(fx,3);c.rotate(swing);
     axe(c,s);
     for(const h of [-10,26]){
       box(h-8,-9,17,19,5,s.shade);

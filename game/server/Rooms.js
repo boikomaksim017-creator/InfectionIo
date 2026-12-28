@@ -93,7 +93,7 @@ export class Room {
     const next=skinId(skin??(previous?p.skin:0));
     // Rejoining can change a colour but never reset HP or switch class.
     if(!previous||juggernaut(p)===juggernaut({skin:next}))p.skin=next;
-    if(!previous)startKit(p);
+    if(!previous&&juggernaut(p))startKit(p);
     p.name=playerName(name,id,this.game.players.filter(a=>a!==p));
     const peer=new Peer(p,now);
     if(key)peer.profile=key;
