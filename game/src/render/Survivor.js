@@ -4,7 +4,7 @@ import { skins,skinId } from '../config/skins.js';
 // Hands and guns are composited by Scene, after the costume.
 export function survivor(c,id,x,y,flip=false,step=0){
   const k=skinId(id),cloth=skins[k][2],ink='#182122',white='#fffdf2',dark='#36464c',cyan='#79eff7',yellow='#fcdc40',red='#f35136';
-  c.save();c.translate(x,y);c.scale(flip?-1:1);c.lineJoin='round';c.lineCap='round';
+  c.save();c.translate(x,y);c.scale(flip?-1:1,1);c.lineJoin='round';c.lineCap='round';
   function paint(fill,line=ink,w=2.2){
     if(fill){c.fillStyle=fill;c.fill()}
     if(line){c.lineWidth=w;c.strokeStyle=line;c.stroke()}
