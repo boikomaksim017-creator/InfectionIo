@@ -29,6 +29,12 @@ module.exports=async function finishes(browser,base,file){
       assert.equal(frames.size,5,target+' '+key);
       await seek(575);await p.locator('#movie').screenshot({path:'diagnostics/hit-'+key+'.png'});
     }
+    await p.click('[data-source="0"]');
+    await p.click('#headMode');await seek(480);
+    assert.equal(await p.textContent('#caption'),'Хедшот ×2');
+    await p.locator('#movie').screenshot({path:'diagnostics/headshot.png'});
+    await p.click('[data-source="13"]');
+    assert(await p.isDisabled('#headMode'));
     await p.setViewportSize({width:375,height:728});
     await p.click('.takes button:nth-of-type(3)');await seek(580);
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

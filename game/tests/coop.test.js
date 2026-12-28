@@ -26,8 +26,12 @@ test('cover is directional by proximity, blocks walking, acid and distant shots,
   const target=g.horde.create('tank',x+190,y);
   g.foes.push(target);
   const hp=target.hp;
+  const random=g.random;
+  g.random=()=>.9; // Isolate normal pistol damage from the critical roll.
   g.combat.fire(0,320);
+  g.random=random;
   assert.equal(target.hp,hp-2);
+  assert.equal(g.events.find(e=>e.kind==='blood').head,undefined);
   assert.equal(wall.hp,COVER.health);
   p.x=x-100;
   g.combat.fire(0,320);

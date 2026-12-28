@@ -167,6 +167,16 @@ export function drawFinish(scene,b,age){
     segment(c,b,{...p,i},age,dye,cloth);
     c.restore();
   }
+  if(b.head&&age<.13){
+    const t=age/.13;
+    c.save();c.translate(0,-48*scale-b.air);c.scale(scale,scale);
+    c.globalAlpha*=1-t;
+    for(let i=0;i<10;i++){
+      c.rotate(Math.PI/5);
+      line(c,7+14*t,0,(i%2?25:34)+17*t,0,i%2?4:6,i%2?'#fff5b4':dye[1]);
+    }
+    c.restore();
+  }
   if(age<1.17){
     c.save();c.translate(root.x,root.y);c.scale(scale,scale);signature(c,b,age,root,dye);c.restore();
   }

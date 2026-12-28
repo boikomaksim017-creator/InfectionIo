@@ -1,4 +1,4 @@
-import { guns } from '../config/weapons.js';
+import { guns,aimedShot } from '../config/weapons.js';
 import { enemies } from '../config/enemies.js';
 import { finishes } from '../config/finishes.js';
 import { Effects } from '../render/Effects.js';
@@ -8,7 +8,7 @@ import { sprite } from '../render/iso/Pack.js';
 
 const hazards=[['barrel','Взрыв бочки'],['bomber','Взрывник']];
 const attacks=[['contact','Укус'],['heavy','Удар танка'],['jump','Прыгун'],['slam','Удар босса'],['acid','Кислота'],
-  [6,'Гранатомёт'],[13,'Ракетница'],...hazards];
+  ...guns.map((g,i)=>[i,g.short||g.name]),...hazards];
 const targets={normal:'Зомби',runner:'Бегун',tank:'Танк',spitter:'Плевун',jumper:'Прыгун',gold:'Золотой',brute:'Толстяк',small:'Малыш',bomber:'Взрывник',boss:'Босс',human:'Выживший'};
 
 // This standalone page uses the actual painter and effect timeline, without
@@ -35,7 +35,7 @@ export function replay(sheet){
       </div>
       <div class="picker">
         <label for="subject">Цель</label><select id="subject"></select>
-        <div id="choices"></div>
+        <button id="headMode" aria-pressed="false">◎　Хедшот ×2</button><div id="choices"></div>
       </div>
     </div></div>`;
   const $=s=>document.querySelector(s),target=$('#subject'),slider=$('#seek'),play=$('#pauseFilm');
@@ -48,6 +48,11 @@ export function replay(sheet){
   let time=0,last=0,weapon=2,take=1,playing=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let fx,triggered;
   const x=502,y=316;
+  const mode=$('#headMode');
+  function headAllowed(){
+    return aimedShot(guns[weapon])||weapon==='contact'||weapon==='heavy';
+  }
+  function isHead(){return headAllowed()&&mode.getAttribute('aria-pressed')==='true'}
   const takes=[...document.querySelectorAll('.takes button')];
   function toggle(value){
     playing=value;play.textContent=value?'Ⅱ':'▶';play.setAttribute('aria-label',value?'Пауза':'Воспроизвести');
@@ -61,8 +66,8 @@ export function replay(sheet){
     const dx=Math.cos(a),dy=Math.sin(a);
     if(t>=0&&!triggered){
       const blast=spec.kind==='boom';
-      const event={x,y,weapon,tick:10,serial:1,id:2,dir:a,dx,dy,
-        ...(human?{kind:'wound',dead:true,loss:65,cause:blast?'blast':weapon,skin:3,held:1}:
+      const event={x,y,weapon,head:isHead(),tick:10,serial:1,id:2,dir:a,dx,dy,
+        ...(human?{kind:'wound',dead:true,loss:65,cause:blast?'blast':typeof weapon==='number'?'friendly':weapon,skin:3,held:1}:
           {kind:'blood',type,explosive:blast,lethal:true,scatter:weapon===2})};
       if(human)fx.wound(event);else fx.bleed(event);
       fx.finish(event,take);triggered=true;
@@ -88,7 +93,7 @@ export function replay(sheet){
     }else{
       fx.drawStains();fx.drawBodies();fx.drawSpray();
       if(spec.kind==='boom'&&t<.42)fx.drawBlast({x:x-58,y,size:226},1-t/.42);
-      if(t<.11&&!human&&['drop','burst','rail','buck','pair'].includes(spec.kind)){
+      if(t<.11&&['drop','burst','rail','buck','pair'].includes(spec.kind)){
         c.save();c.translate(x,y);c.rotate(a);c.globalAlpha=1-t/.11;
         for(let i=0;i<(weapon===2?7:1);i++){
           c.fillStyle='#fff29f';c.fillRect(-380,0,370,2);c.rotate(.029);
@@ -101,7 +106,9 @@ export function replay(sheet){
   }
   function reset(){
     time=0;fx=null;last=0;
-    $('#number').textContent='0'+(take+1)+' / 03';$('#caption').textContent=finishes[weapon].title;
+    $('#number').textContent='0'+(take+1)+' / 03';mode.disabled=!headAllowed();
+    if(mode.disabled)mode.setAttribute('aria-pressed','false');
+    $('#caption').textContent=isHead()?'Хедшот ×2':finishes[weapon].title;
     takes.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===take)));
     for(const el of $('#choices').children)el.setAttribute('aria-pressed',String(el.dataset.source===String(weapon)));
     render();
@@ -126,6 +133,7 @@ export function replay(sheet){
   play.onclick=()=>toggle(!playing);canvas.onclick=play.onclick;
   $('#again').onclick=()=>{toggle(true);reset()};
   target.onchange=select;
+  mode.onclick=()=>{mode.setAttribute('aria-pressed',String(!isHead()));toggle(true);reset()};
   slider.oninput=()=>{toggle(false);time=Number(slider.value)/1000;fx=null;render()};
   function frame(now){
     if(playing){

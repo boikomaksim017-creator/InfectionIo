@@ -34,6 +34,7 @@ h1{font-size:5.2cqw}
 #coop[hidden],#coop [hidden]{display:none}
 #coop article{width:53cqw;padding:2.4cqw 3.4cqw}
 #coop h2{font:italic 1000 4cqw/1 Arial;letter-spacing:-.05em;margin:.3em 0}
+#coop .allyWarning{color:#8c291a;font-weight:900;margin:.42em 0 .7em}
 #coopMap{color:#485347}
 #coop p{font-size:.84em;margin:.9em 0 0}
 #couch{margin-top:1.15em;font-size:1.17em;width:100%}
@@ -383,6 +384,9 @@ body.reel{display:block;height:auto;min-height:100dvh;background:#f6f5e9;color:#
 .reel .picker{padding:16px}
 .reel .picker label{margin-right:12px}
 .reel #subject{min-width:60%;background:#ffcf54}
+.reel #headMode{width:100%;margin-top:12px}
+.reel #headMode[aria-pressed=true]{background:#ffcf54}
+.reel #headMode:disabled{opacity:.42;cursor:default;background:#f6f5e9}
 .reel #choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:15px}
 .reel #choices button{display:flex;align-items:center;gap:4px;padding:2px 6px;font-size:14px;text-align:left}
 .reel #choices canvas{width:37%;max-width:61px}

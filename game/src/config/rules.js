@@ -31,6 +31,10 @@ export const AI = Object.freeze({
   tankResistance:.31, acidHit:25, acidPadding:4, childOffset:27
 });
 export const COMBAT = Object.freeze({
+  headChance:.15, meleeHeadChance:.10, headMultiplier:2,
+  allyRadius:17, allyCooldown:.45,
+  // Per direct hit on a survivor, indexed by gun. Explosions use GAME.blastDamage.
+  allyDamage:Object.freeze([6,6,12,4,18,8,0,6,4,9,16,10,6,0]),
   barrelHitbox:25, noiseRadius:1030, shakeRange:720, shakeDuration:.15, bonusDuration:1.8,
   coneSamples:13, pelletForce:171, sniperForce:465, rapidForce:125, lightForce:145,
   explosionForce:480, flameForce:24, sawForce:90, slowLimit:.29, slowTail:.065

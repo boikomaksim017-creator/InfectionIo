@@ -77,6 +77,7 @@ export class Effects {
     this.parts=this.parts.filter(f=>f.casing?clock-f.born<f.total:this.finishClock-f.body.born<.98);
     for(const ev of events){
       if(ev.kind==='reward')this.award(ev,ev.value);
+      if(ev.head||ev.friendly)this.flag(ev);
       if(ev.kind==='wound')this.wound(ev);
       if(ev.kind==='blood')this.bleed(ev);
       if(ev.kind==='blood'&&ev.lethal||ev.kind==='wound'&&ev.dead)this.finish(ev);
@@ -187,9 +188,18 @@ export class Effects {
     this.trimPools();
     while(this.popups.length&&this.clock-this.popups[0].born>.88)this.popups.shift();
   }
+  flag(e){
+    const key=e.kind+':'+(e.serial??e.id);
+    // Keep a single readable callout per victim, even for point-blank buckshot.
+    const index=this.popups.findIndex(f=>f.key===key);
+    if(index>=0)this.popups.splice(index,1);
+    const label=e.friendly?(e.head?'СВОЙ · ХЕДШОТ ×2':'ОГОНЬ ПО СВОИМ'): 'ХЕДШОТ ×2';
+    this.popups.push({x:e.x,y:e.y,key,label,friendly:e.friendly,born:this.clock});
+    if(this.popups.length>18)this.popups.shift();
+  }
   award(z,value){
     // Compact overlapping rewards from the same blast into one legible number.
-    const other=this.popups.find(o=>this.clock-o.born<.12&&Math.abs(z.x-o.x)<73&&Math.abs(z.y-o.y)<47);
+    const other=this.popups.find(o=>!o.label&&this.clock-o.born<.12&&Math.abs(z.x-o.x)<73&&Math.abs(z.y-o.y)<47);
     if(other){other.value+=value;return}
     this.popups.push({x:z.x,y:z.y,value,born:this.clock});
     if(this.popups.length>18)this.popups.shift();
@@ -239,15 +249,18 @@ export class Effects {
     for(const f of this.popups){
       if(!this.painter.inView(f.x,f.y,130))continue;
       const t=clamp((this.clock-f.born)/.88,0,1),boost=f.value>=40;
-      const size=(boost?34:26)*(1+.28*Math.sin(Math.min(t*4,1)*Math.PI));
+      const size=(f.label?22:boost?34:26)*(1+.28*Math.sin(Math.min(t*4,1)*Math.PI));
       const cam=this.painter.cam;
       const pos=cam?this.painter.screen(f):f;
       const x=cam?cam.x+(pos.x-cam.w/2)/cam.zoom:pos.x;
-      const y=(cam?cam.y+(pos.y-cam.h/2)/cam.zoom:pos.y)-42-67*Math.sqrt(t);
+      const y=(cam?cam.y+(pos.y-cam.h/2)/cam.zoom:pos.y)-(f.label?79:42)-67*Math.sqrt(t);
       this.painter.c.font='italic 900 '+Math.round(size)+'px Arial';
       this.painter.c.globalAlpha=Math.min(1,(1-t)*4);
-      this.painter.c.lineWidth=6;this.painter.c.strokeStyle='#122013';this.painter.c.strokeText('+'+f.value,x,y);
-      this.painter.c.fillStyle=boost?'#ffdc35':'#d0ff46';this.painter.c.fillText('+'+f.value,x,y);
+      const text=f.label||'+'+f.value;
+      this.painter.c.lineWidth=6;this.painter.c.strokeStyle=f.friendly?'#851626':'#122013';
+      this.painter.c.strokeText(text,x,y);
+      this.painter.c.fillStyle=f.friendly?'#fff4eb':f.label||boost?'#ffdc35':'#d0ff46';
+      this.painter.c.fillText(text,x,y);
     }
     this.painter.c.restore();
   }
