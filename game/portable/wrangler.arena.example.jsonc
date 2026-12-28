@@ -1,0 +1,22 @@
+{
+  "name": "infection-io-arena",
+  "main": "dist/arena/index.js",
+  "compatibility_date": "2025-10-01",
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  },
+  "build": { "command": "npm run build:arena" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "infection-io",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "drizzle"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "ARENAS", "class_name": "MatchActor" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchActor"] }]
+}

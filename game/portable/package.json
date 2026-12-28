@@ -1,0 +1,1 @@
+{"name":"infection-io-arena-update","type":"module","private":true,"version":"0.6.0","engines":{"node":">=20"},"scripts":{"build:arena":"node tools/verify.mjs"}}
