@@ -1,5 +1,5 @@
 import { maxHealth,juggernaut } from '../config/classes.js';
-import { GAME } from '../config/rules.js';
+import { GAME,SUPPLY } from '../config/rules.js';
 import { guns } from '../config/weapons.js';
 import { dist,visible,hasPosition } from '../core/math.js';
 
@@ -10,9 +10,50 @@ export class Supplies {
     game.cargo=null;
     game.receiptTime=0;
   }
+  scatter(){
+    const {arena,loot,supplies,random}=this.g;
+    // Shuffle indices, not the arrays shared with pickup and snapshot code.
+    for(const group of [loot,supplies]){
+      const pool=group.filter(b=>dist(b,arena.start)>SUPPLY.starterRadius);
+      const n=Math.round(pool.length*SUPPLY.scatter);
+      for(let i=0;i<n;i++){
+        const j=i+Math.floor(random()*(pool.length-i));
+        [pool[i],pool[j]]=[pool[j],pool[i]];
+        this.relocate(pool[i],pool[i]);
+      }
+    }
+  }
+  relocate(item,origin){
+    const {arena,loot,supplies,players,cargo,random}=this.g;
+    const area=arena.sitesNear(origin);
+    const sites=arena.large?area.filter(q=>dist(q,origin)<=SUPPLY.localRange):area;
+    const offset=Math.floor(random()*sites.length);
+    for(let i=0;i<Math.min(sites.length,SUPPLY.attempts);i++){
+      const site=sites[(offset+i)%sites.length];
+      const close=o=>dist(o,site)<SUPPLY.spacing;
+      if(players.some(p=>p.hp&&dist(site,p)<SUPPLY.playerGap))continue;
+      if(loot.some(close)||supplies.some(close)||cargo&&close(cargo))continue;
+      if(arena.objects.some(o=>['barrel','nest','start','lamp','prop42','propbench'].includes(o.t)&&close(o)))continue;
+      item.x=site.x;item.y=site.y;
+      return true;
+    }
+    return false;
+  }
+  replenish(b,index){
+    const g=this.g;
+    // Derive the home site from immutable layout order, also after a server restore.
+    this.origins??=g.arena.objects.filter(o=>['med','ammo','armor','energy'].includes(o.t));
+    if(this.relocate(b,this.origins[index]||b))return true;
+    // Very dense editor maps may have no spare site. Never refill under a camper.
+    return !g.players.some(p=>p.hp&&dist(b,p)<SUPPLY.playerGap);
+  }
   collect(dt){
     const g=this.g;
-    for(const b of g.supplies)b.cool-=dt;
+    for(const [index,b] of g.supplies.entries()){
+      if(b.cool<=0)continue;
+      b.cool-=dt;
+      if(b.cool<=1e-8)b.cool=this.replenish(b,index)?0:SUPPLY.retry;
+    }
     for(const p of g.players)if(p.hp)this.pickup(p);
   }
   pickup(p){
@@ -30,7 +71,7 @@ export class Supplies {
         const cap=guns[p.gun].cap;
         p.ammo=Math.min(cap,p.ammo+Math.ceil(cap*GAME.ammoFraction));
       }else continue;
-      b.cool=['energy','armor'].includes(b.kind)?GAME.gearCooldown:GAME.supplyCooldown;
+      b.cool=SUPPLY[b.kind];
       g.effect(46,b,48,.25);
     }
   }

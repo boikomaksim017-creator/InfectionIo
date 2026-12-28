@@ -157,6 +157,7 @@ export class Hud extends Painter {
     c.fillStyle='#364745';
     for(const b of arena.walls)if(near(b))c.fillRect(b.x-b.w,b.y-b.h,b.w*2,b.h*2);
     for(const o of loot)if(near(o))this.oval(o.x,o.y,52,52,'#ffc035');
+    this.hordeDots(near);
     for(const o of foes)if(near(o)&&['boss','gold'].includes(o.type))this.oval(o.x,o.y,110,110,o.type==='gold'?'#fff855':'#c83751');
     if(this.g.cargo&&near(this.g.cargo))this.oval(this.g.cargo.x,this.g.cargo.y,110,110,'#ff6327');
     c.strokeStyle='#33566f';c.lineWidth=28;c.strokeRect(this.view.x,this.view.y,this.view.w,this.view.h);
@@ -243,7 +244,8 @@ export class Hud extends Painter {
       this.rect(395,46,99,10,5,'#fff','#1b1b1a',2);
       this.c.fillStyle='#ff6745';this.c.fillRect(397,48,95*this.g.p.spin,6);
     }else this.text(this.g.activeGun?this.g.p.ammo+' / '+gun.cap:'∞',304,59,20,this.g.activeGun&&this.g.p.ammo<=gun.cap*.2?'#cc3318':'#454a43','left');
-    this.text(this.g.resting?'ПЕРЕДЫШКА':'ВОЛНА  '+this.g.wave+' / '+this.g.rules.waves,641,49,27);
+    this.text(this.g.resting?'ПЕРЕРЫВ':'ВОЛНА  '+this.g.wave+' / '+this.g.rules.waves,641,35,23);
+    this.text('ЗОМБИ  '+this.g.foes.length,641,59,17,this.g.foes.length?'#9b3024':'#346329');
     this.rect(762,17,100,45,12,this.g.resting?'#9bdcff':'#c7f640');
     this.text(timer(this.g.left),812,49,27);
     this.scoreBadge(922,15,242,46);const session=this.ui.session;
@@ -290,12 +292,14 @@ export class Hud extends Painter {
     let label='',color='white';
     if(this.g.resting){
       const next=this.g.wave%this.g.rules.waves+1;
-      const prefix=this.g.finalResult||(this.g.rules.bossEvery&&next%this.g.rules.bossEvery===0?'Приближается босс':'Передышка');
+      const prefix=this.g.finalResult||(this.g.foes.length?'Осталось зомби: '+this.g.foes.length:
+        this.g.rules.bossEvery&&next%this.g.rules.bossEvery===0?'Приближается босс':'Зачищено');
       label=prefix+'   ·   Волна '+next+' через '+Math.ceil(this.g.left-1e-8)+' с';
       if(this.g.finalResult)color='#d6fa83';
     }else if(this.g.bonusTimer>0){
       label='ВЗРЫВ  ×'+this.g.combo+'    +'+(this.g.combo-1)*GAME.comboBonus+' БОНУС';color='#ffcd49';
-    }else if(this.g.waveNotice>0)label=this.g.boss?'Босс  ·  Выбегай из круга':INTRO[this.g.wave];
+    }else if(this.g.waveNotice>0)label=this.g.boss?'Босс  ·  Выбегай из круга':INTRO[this.g.wave]||
+      'Орда отмечена красным на карте';
     if(label){
       const y=this.g.boss?139:96;
       this.rect(438,y,524,38,10,color);this.text(label,700,y+26,19);
@@ -321,7 +325,18 @@ export class Hud extends Painter {
     }
     this.c.restore();
   }
+  hordeDots(inRange){
+    const c=this.c;
+    c.fillStyle='#ab3027';
+    c.beginPath();
+    for(const z of this.g.foes){
+      if(z.type==='gold'||z.type==='boss'||inRange&&!inRange(z))continue;
+      c.rect(z.x-21,z.y-21,42,42);
+    }
+    c.fill();
+  }
   eventMap(){
+    this.hordeDots();
     for(const pack of this.g.packs){
       this.oval(pack.x,pack.y,166,166,'#ee592d47');
       for(const offset of [-67,0,67])this.oval(pack.x+offset,pack.y+(offset===0?-33:22),30,30,'#ae361b');

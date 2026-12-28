@@ -2,8 +2,9 @@ import { extraRadius } from '../config/classes.js';
 import { COVER } from '../config/coop.js';
 import { enemies,wavePlan } from '../config/enemies.js';
 import { guns,rareDrops } from '../config/weapons.js';
-import { GAME,WORLD,AI,REGION } from '../config/rules.js';
-import { dist,visible,TAU } from '../core/math.js';
+import { deployment } from './Front.js';
+import { GAME,WORLD,AI,REGION,FRONT } from '../config/rules.js';
+import { dist,TAU } from '../core/math.js';
 
 export class Horde {
   constructor(game){
@@ -23,103 +24,30 @@ export class Horde {
     g.wave=g.wave%g.rules.waves+1;
     if(g.wave===1)g.cycle++;
     if(!g.drums||g.wave===1)g.drums=g.arena.objects.filter(o=>o.t==='barrel').map(({x,y})=>({x,y,live:true}));
-    this.children=[];g.acid=[];g.packs=[];g.resting=false;g.foes=[];g.boss=null;
-    this.nextSpawn=AI.firstReplacement;g.finalResult='';g.waveNotice=2.8;
+    this.children=[];g.acid??=[];g.packs=[];g.resting=false;g.foes??=[];g.boss=null;
+    g.finalResult='';g.waveNotice=2.8;
     this.plan=wavePlan(g.wave,g.rules);
     g.left=this.plan.seconds;
-    if(this.plan.final)this.spawnBoss();
-    const pending={...this.plan.counts};
-    let local=4+Math.floor(g.wave/2);
-    for(const type of Object.keys(pending)){
-      if(pending[type]&&this.spawn(type,true)){pending[type]--;local--}
-    }
-    if(!g.arena.nests.length)this.seedPacks(pending);
-    const pool=[];
-    for(const type in pending)for(let i=0;i<pending[type];i++)pool.push(type);
-    let leader=null;
-    while(pool.length){
-      const type=pool.splice(Math.floor(g.random()*pool.length),1)[0],nearby=local-- > 0;
-      const z=this.spawn(type,nearby,nearby?null:leader);
-      leader=nearby||pool.length%3===0?null:z;
-    }
-  }
-  spawnBoss(){
-    const g=this.g,{p,arena}=g;
-    const valid=q=>q.x>85&&q.x<arena.width-85&&q.y>95&&q.y<arena.height-90&&
-      !arena.solid(q.x,q.y,AI.bossClearance)&&dist(q,g.nearest(q))>GAME.safeSpawn;
-    let spot=arena.nests.find(q=>(!arena.large||dist(q,p)<=REGION.spawnRadius)&&valid(q));
-    const start=g.random()*TAU;
-    for(const r of AI.bossRings){
-      if(spot)break;
-      for(let i=0;i<AI.samplesPerRing;i++){
-        const a=start+i*TAU/AI.samplesPerRing;
-        const q={x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r};
-        if(valid(q)&&visible(g.view,q.x,q.y,-74)&&arena.clear(p,q)){spot=q;break}
+    const {total,final,counts}=this.plan;
+    // Keep every survivor. Limit fresh arrivals before creating any new enemies.
+    // The boss keeps its reserved place even if the previous wave filled the map.
+    const adults=g.foes.filter(z=>z.type!=='small').length;
+    const slots=Math.min(total,Math.min(GAME.maxCount,total+FRONT.carry)-adults);
+    const types=final?['boss']:[];
+    const pending={...counts};
+    while(types.length<slots){
+      for(const type of Object.keys(pending)){
+        if(types.length===slots)break;
+        if(pending[type]>0){types.push(type);pending[type]--}
       }
     }
-    spot??=arena.sitesNear(p).filter(valid).sort((a,b)=>dist(p,a)-dist(p,b))[0];
-    if(!spot)return this.spawn('boss');
-    g.boss=this.create('boss',spot.x,spot.y);g.foes.push(g.boss);
-  }
-  spawn(type,local=false,leader=null,hidden=false){
-    const g=this.g,{p,arena,random}=g;
-    const team=arena.large?g.players.filter(a=>a.hp):null;
-    const anchor=arena.large&&!local&&type!=='boss'&&team.length?team[Math.floor(random()*team.length)]:p;
-    const space=enemies[type].space,nests=arena.large?arena.nests.filter(q=>dist(q,anchor)<REGION.spawnRadius):arena.nests;
-    const offset=Math.floor(random()*nests.length);
-    for(let i=0;i<GAME.spawnAttempts;i++){
-      let x,y;
-      const nest=nests.length&&i<GAME.spawnAttempts*AI.nestAttemptRatio;
-      if(nest){
-        const q=nests[(i+offset)%nests.length],r=i<nests.length?0:random()*GAME.nestRadius,a=random()*TAU;
-        x=q.x+Math.cos(a)*r;y=q.y+Math.sin(a)*r;
-      }else if(leader&&i<AI.clusterAttempts&&(!arena.large||dist(leader,anchor)<REGION.spawnRadius)){
-        x=leader.x+random()*240-120;y=leader.y+random()*240-120;
-      }else if(local&&i<AI.nearAttempts){
-        const a=random()*TAU;
-        x=p.x+Math.cos(a)*(320+random()*220);y=p.y+Math.sin(a)*(245+random()*80);
-      }else{
-        if(arena.large){
-          const a=random()*TAU,d=720+random()*(REGION.spawnRadius-720);
-          x=anchor.x+Math.cos(a)*d;y=anchor.y+Math.sin(a)*d;
-          if(x<40||x>arena.width-40||y<55||y>arena.height-55)continue;
-        }else x=50+(arena.width-100)*random();if(!arena.large)y=60+(arena.height-120)*random();
-      }
-      if(x<40||x>arena.width-40||y<55||y>arena.height-55||arena.solid(x,y,space+8))continue;
-      if(g.players.some(a=>a.hp&&(Math.hypot(x-a.x,y-a.y)<GAME.safeSpawn||hidden&&visible(g.viewFor(a),x,y,65))))continue;
-      if(!nest&&local&&i<AI.nearAttempts&&!visible(g.view,x,y,-30))continue;
-      if(!nest&&arena.quiet(x,y)&&random()<(local?.53:.79))continue;
-      if(g.foes.some(z=>Math.hypot(x-z.x,y-z.y)<space+enemies[z.type].space+6))continue;
+    for(const {type,x,y,target} of deployment(g,types)){
       const z=this.create(type,x,y);
-      if(nest&&type!=='gold'){
-        z.target={x:anchor.x,y:anchor.y};
-        z.alert=AI.soundMemory;
-      }
       if(type==='boss')g.boss=z;
-      g.foes.push(z);return z;
-    }
-    return null;
-  }
-  seedPacks(pending){
-    const g=this.g,{arena,p,random}=g,sites=arena.sitesNear(p);
-    const count=g.wave<5?2:3;
-    for(let group=0;group<count;group++){
-      const size=Math.min(AI.packMin+Math.floor(g.wave/3),pending.normal);
-      if(size<AI.packMin)break;
-      const offset=Math.floor(random()*sites.length);
-      for(let i=0;i<sites.length;i++){
-        const q=sites[(offset+i)%sites.length],{x,y}=q,d=dist(p,q);
-        if(x<160||x>arena.width-160||y<160||y>arena.height-160)continue;
-        if(arena.quiet(x,y)||dist(q,g.nearest(q))<AI.packSafety||group===0&&i<sites.length/2&&d>1450||arena.solid(x,y,125))continue;
-        if(g.packs.some(a=>dist(q,a)<AI.packSeparation)||g.foes.some(a=>dist(q,a)<185))continue;
-        const pack={x,y,members:[]};
-        for(let j=0;j<size;j++){
-          const a=j*TAU/size,r=GAME.packRadius-random()*23;
-          const z=this.create('normal',x+Math.cos(a)*r,y+Math.sin(a)*r);
-          z.home={x,y};pack.members.push(z);g.foes.push(z);
-        }
-        g.packs.push(pack);pending.normal-=size;break;
+      if(type!=='gold'){
+        z.target=target;z.alert=FRONT.approach;z.marching=true;
       }
+      g.foes.push(z);
     }
   }
   onDeath(z){
@@ -137,7 +65,8 @@ export class Horde {
     }
     if(z.type==='gold'){
       const gun=rareDrops[Math.floor(g.random()*rareDrops.length)];
-      if(g.loot.length>=GAME.limitLoot)g.loot.shift();
+      // Held guns have a reserved slot on the ground, even with an empty magazine.
+      if(g.loot.length+g.players.filter(p=>p.gun&&guns[p.gun]).length>=GAME.limitLoot)return;
       g.loot.push({x:z.x,y:z.y,gun,ammo:guns[gun].cap});
       g.notify('Добыча  ·  '+guns[gun].name);
     }
@@ -145,7 +74,7 @@ export class Horde {
   noise(source,radius){
     for(const z of this.g.foes){
       if(dist(z,source)>radius||z.sees||z===this.g.boss||z.type==='gold')continue;
-      z.home=null;z.target={x:source.x,y:source.y};z.alert=AI.soundMemory;z.route=0;
+      z.marching=false;z.home=null;z.target={x:source.x,y:source.y};z.alert=AI.soundMemory;z.route=0;
     }
   }
   special(z,d,dt,p){
@@ -224,16 +153,17 @@ export class Horde {
       }
     }
     if((z.sees||z===g.boss)&&z.type!=='gold'){
-      z.home=null;z.target={x:p.x,y:p.y};z.alert=AI.alertSeconds;
+      z.marching=false;z.home=null;z.target={x:p.x,y:p.y};z.alert=AI.alertSeconds;
     }
-    if(z!==g.boss&&z.target&&!z.sees&&(z.alert<=0||d>AI.forgetDistance||dist(z,z.target)<14)){
-      z.target=null;z.route=0;z.roam=0;
+    if(z!==g.boss&&z.target&&!z.sees&&(z.alert<=0||(!z.marching&&d>AI.forgetDistance)||dist(z,z.target)<14)){
+      z.marching=false;z.target=null;z.route=0;z.roam=0;
     }
     let dx,dy,speed;
     if(z.target){
       if(arena.clear(z,z.target,WORLD.clearance))z.point=z.target;
       else if(!z.point||z.route<=0||dist(z,z.point)<2){
-        z.point=arena.waypoint(z,z.target);z.route=AI.pathRefresh;
+        z.point=arena.waypoint(z,z.target);
+        z.route=z.marching?FRONT.approach:AI.pathRefresh;
       }
       dx=z.point.x-z.x;dy=z.point.y-z.y;
       speed=z.speed*(z===g.boss&&z.hp<=z.maxHp/2?AI.rageSpeed:1);
@@ -255,19 +185,10 @@ export class Horde {
   }
   step(dt){
     const g=this.g;
-    if(g.resting)return;
     g.foes=g.foes.filter(z=>z.hp>0);
     if(g.arena.large&&g.tick%GAME.hz===0){
       g.foes=g.foes.filter(z=>z===g.boss||g.players.some(p=>p.hp&&dist(z,p)<REGION.retireRadius));
       for(const pack of g.packs)pack.members=pack.members.filter(z=>g.foes.includes(z));
-    }
-    this.nextSpawn-=dt;
-    if(this.nextSpawn<=0&&g.foes.length<this.plan.total){
-      const missing={...this.plan.counts};
-      for(const z of g.foes)if(z.type in missing)missing[z.type]--;
-      const type=Object.keys(missing).find(k=>missing[k]>0);
-      if(type)this.spawn(type,false,null,true);
-      this.nextSpawn=g.arena.large&&g.foes.length<this.plan.total*.8 ? .12 : GAME.spawnInterval-g.wave*GAME.spawnReduction;
     }
     for(let i=0;i<g.foes.length;i++){
       const z=g.foes[i];

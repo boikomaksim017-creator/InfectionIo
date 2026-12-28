@@ -10,7 +10,7 @@ export class Combat {
   constructor(game){ this.g=game }
   active(p=this.g.p){return juggernaut(p)?HEAVY.axe:p.ammo>0?p.gun:0}
   near(radius=GAME.exchange,p=this.g.p){
-    if(juggernaut(p))return;
+    if(!p.hp||juggernaut(p))return;
     const {arena,loot}=this.g;
     let item;
     for(const a of loot){
@@ -29,6 +29,12 @@ export class Combat {
     p.spin=p.kick=p.slow=p.load=p.reload=0;
     loot.splice(loot.indexOf(item),1);
     if(old.gun)loot.push(old);
+  }
+  dropWeapon(p){
+    if(!p.gun||juggernaut(p))return;
+    const {x,y,gun,ammo}=p;
+    this.g.loot.push({x,y,gun,ammo});
+    p.gun=p.ammo=p.load=p.reload=p.spin=p.slow=0;
   }
   hurt(n,p=this.g.p,cause='contact',source=null,impact={}){
     if(!p.hp||p.hurt>0)return;
@@ -52,6 +58,8 @@ export class Combat {
       ...(allied?{friendly:true,owner:impact.owner}:{}),
       ...(impact.weapon!=null?{weapon:impact.weapon}:{}),
       ...(!p.hp?{skin:p.skin||0,weapon:impact.weapon??(cause==='blast'?this.blastSource(source):cause),held:this.active(p)}:{})});
+    // Record the held weapon for the animation before transferring ownership.
+    if(!p.hp)this.dropWeapon(p);
   }
   hit(z,damage,dx=1,dy=0,force=GAME.knockback,explosive=false,extra=0,owner=this.owner,weapon=this.weapon,head=false){
     if(z.hp<=0)return false;

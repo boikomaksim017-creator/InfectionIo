@@ -31,6 +31,7 @@ export class Match {
     this.combat=new Combat(this);
     this.horde=new Horde(this);
     this.drops=new Supplies(this);
+    this.drops.scatter();
     this.wave=clamp(Math.trunc(first)||1,1,this.rules.waves)-1;
     this.cycle=this.wave?1:0;
     this.follow();this.horde.begin();
@@ -121,6 +122,8 @@ export class Match {
   }
   finish(victory){
     if(this.boss)this.finalResult=victory?'Босс повержен  +'+enemies.boss.reward:'Ты пережил атаку босса';
-    this.resting=true;this.foes=[];this.packs=[];this.acid=[];this.boss=null;this.left=GAME.rest;
+    // A timed-out boss retreats. Ordinary survivors can still fight between waves.
+    this.foes=this.foes.filter(z=>z.hp>0&&z!==this.boss);
+    this.resting=true;this.packs=[];this.boss=null;this.left=GAME.rest;
   }
 }

@@ -116,6 +116,8 @@ test('all ten waves start outside cover with the configured numbers and cycle',(
   for(let i=1;i<=10;i++){
     assert.equal(g.wave,i);assert.equal(g.foes.length,wavePlan(i,g.rules).total);
     assert(g.foes.every(z=>dist(z,g.p)>=GAME.safeSpawn&&!g.arena.solid(z.x,z.y)));
+    // Isolate each full quota in this cycle. Carry-over is tested with live opponents separately.
+    for(const z of g.foes)if(z!==g.boss)z.hp=0;
     if(i===10){assert(g.boss);g.combat.hit(g.boss,999)}
     else g.left=0;
     advance(g,1);assert(g.resting);advance(g,600);
