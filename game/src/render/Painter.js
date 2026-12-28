@@ -109,7 +109,7 @@ export class Painter {
     c.save();c.translate(o.x,o.y);c.rotate((o.turn||0)*Math.PI/2);
     c.scale(o.scale||1,o.scale||1);
     if(d.rise){
-      const n=variant(o.t,o.x,o.y),id=o.t+n;
+      const n=o.texture??variant(o.t,o.x,o.y),id=o.t+n;
       this.pins??=new Map();
       if(!this.pins.has(id))this.pins.set(id,sprite(o.t,n).img);
       const img=this.pins.get(id),s=Math.min(d.w*2.35/img.width,d.h*2.55/img.height);

@@ -13,6 +13,7 @@ async function run(){
   fs.mkdirSync('diagnostics',{recursive:true});
   try{
     browser=await chromium.launch({channel:'chrome',headless:true});
+    await require('./editor.cjs')(browser,'http://127.0.0.1:'+server.address().port);
     await require('./places.cjs')(browser,'http://127.0.0.1:'+server.address().port);
     await require('./wardrobe.cjs')(browser,'http://127.0.0.1:'+server.address().port);
     await require('./iso.cjs')(browser,'http://127.0.0.1:'+server.address().port);
@@ -168,7 +169,8 @@ async function run(){
     await require('./finishes.cjs')(browser,base,file);
     if(process.env.GITHUB_EVENT_NAME==='push'&&
         JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')).head_commit?.message?.includes('[check-live]')){
-      await require('./places.cjs')(browser,'https://infection-io-coop.alikemeerkat256.chatgpt.site');
+      await require('./editor.cjs')(browser,'http://127.0.0.1:'+server.address().port);
+    await require('./places.cjs')(browser,'https://infection-io-coop.alikemeerkat256.chatgpt.site');
       await require('./wardrobe.cjs')(browser,'https://infection-io-coop.alikemeerkat256.chatgpt.site',true);
       await require('./iso.cjs')(browser,'https://infection-io-coop.alikemeerkat256.chatgpt.site');
       await require('./mobile.cjs')(browser,'https://infection-io-coop.alikemeerkat256.chatgpt.site');

@@ -10,7 +10,7 @@ import { LocalSession } from '../src/network/LocalSession.js';
 test('legacy JSON including nonstandard city footprints migrates without changing IDs',()=>{
   const old={...CITY,items:CITY.items.filter(o=>!/^gun(8|9|1[0-3])$/.test(o.t))};
   const migrated=Layout.read(JSON.parse(JSON.stringify(old)));
-  assert.equal(migrated.version,2);assert.equal(migrated.items.length,303);
+  assert.equal(migrated.version,3);assert.equal(migrated.items.length,303);
   assert.deepEqual(Layout.read(migrated),migrated);
 });
 test('reject invalid coordinates, unknown catalog entries, missing starts and unsafe sizes',()=>{

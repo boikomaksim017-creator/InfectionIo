@@ -1,0 +1,46 @@
+const assert=require('node:assert/strict');
+module.exports=async function editor(browser,base){
+  const p=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
+  p.setDefaultTimeout(7500);p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+  try{
+    await p.goto(base+'/?map=port');await p.waitForSelector('#launch:enabled');await p.click('#editMap');
+    assert.equal(await p.getAttribute('#editorIso','aria-pressed'),'true');
+    const capture=name=>p.screenshot({path:'diagnostics/editor-'+name+'.png'});
+    await p.click('#groups button:text-is("Локации")');await capture('port');
+    await p.click('#emptyMap');await p.click('#textureTool');
+    assert.equal(await p.locator('#variants button').count(),24);
+    await capture('textures');await p.click('#variants button:nth-child(13)');
+    const b=await p.locator('#plan').boundingBox();
+    const click=(x,y)=>p.mouse.click(b.x+x*b.width,b.y+y*b.height);
+    const map=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('infectionio.maps.v3')).at(-1));
+    await click(.02,.04);assert.equal((await map()).items.length,1);
+    await click(.36,.43);
+    const home=(await map()).items[1];assert.equal(home.texture,12);
+    await p.click('#moveTool');
+    const baseX=b.x+.36*b.width,baseY=b.y+.43*b.height;
+    await p.mouse.move(baseX,baseY-b.width*.018);await p.mouse.down();
+    await p.mouse.move(baseX+100,baseY+24,{steps:6});await p.mouse.up();
+    const moved=(await map()).items[1];assert.notEqual(moved.x,home.x);assert.equal(moved.texture,12);
+    await p.click('#rotate');await p.click('#resize');
+    assert.equal((await map()).items[1].turn,1);
+    await p.keyboard.press('t');await p.click('#variants button:first-child');
+    assert.equal((await map()).items[1].texture,0);
+    await p.click('#undo');assert.equal((await map()).items[1].texture,12);
+    await p.click('#redo');assert.equal((await map()).items[1].texture,0);
+    await p.click('#groups button:text-is("Кисть")');await p.click('[data-tool=snow]');
+    await p.mouse.move(baseX,baseY+120);await p.mouse.down();
+    await p.mouse.move(baseX+220,baseY+120,{steps:5});await p.mouse.up();
+    assert(Object.keys((await map()).ground).length>5);
+    await capture('brush');
+    await p.click('#undo');assert.equal(Object.keys((await map()).ground).length,0);
+    await p.click('#redo');await p.click('#plus');await p.click('#editorIso');
+    assert.equal(await p.getAttribute('#editorIso','aria-pressed'),'false');
+    await p.keyboard.press('i');assert.equal(await p.getAttribute('#editorIso','aria-pressed'),'true');
+    await p.click('#scale');assert.equal(await p.textContent('#scale'),'100%');
+    await p.click('#leave');await p.goto(base+'/?map=polar');await p.waitForSelector('#launch:enabled');
+    await p.click('#editMap');await p.click('#plus');await p.click('#plus');await capture('polar');
+    assert(await p.locator('#tools').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    assert.deepEqual(errors,[]);
+    console.log('EDITOR iso picking, texture history, brush, zoom and flat mode OK');
+  }finally{await p.close()}
+};

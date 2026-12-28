@@ -1,3 +1,5 @@
+import { graphic } from './Board.js';
+import { U,V } from '../render/iso/Projection.js';
 import { landmarks } from '../config/places.js';
 import { Painter } from '../render/Painter.js';
 import { catalog } from '../world/layout.js';
@@ -18,12 +20,33 @@ export const pressed=(el,on)=>el.setAttribute('aria-pressed',String(on));
 export function label(t){
   return catalog[t]?.label||SURFACES[t]||DISTRICTS[t.slice(5)];
 }
-export function thumbnail(t,sheet){
+export function thumbnail(t,sheet,city,texture=0,turn=0){
   const pic=document.createElement('canvas');pic.width=160;pic.height=112;
   const r=new Painter(pic,sheet),c=r.c,d=catalog[t];
   c.translate(80,56);
-  if(!d){
+  const asset=d&&city&&graphic(city,{t,x:0,y:0,texture,turn});
+  if(asset){
+    // Crop atlas padding for readable landmarks, lamps and cars in small tiles.
+    const {img,width,height}=asset;
+    const px=img.getContext('2d').getImageData(0,0,width,height).data;
+    let x0=width,y0=height,x1=0,y1=0;
+    for(let i=3;i<px.length;i+=4)if(px[i]>55){
+      const offset=(i-3)/4,x=offset%width,y=Math.floor(offset/width);
+      x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
+    }
+    const w=x1-x0+5,h=y1-y0+5,k=Math.min(148/w,102/h);
+    c.drawImage(img,x0-2,y0-2,w,h,-w*k/2,-h*k/2,w*k,h*k);
+  }else if(!d){
     const key=t.startsWith('tile-')?t.slice(5):t;
+    if(city&&key!=='clear'){
+      c.save();c.transform(U,V,-U,V,0,0);c.scale(.32,.32);
+      r.rect(-138,-123,276,246,8,city.get(c,key==='park'?'grass':key),'#344338',8);
+      if(t==='tile-road')for(let x=-126;x<132;x+=84){c.fillStyle='#fff';c.fillRect(x,-10,52,16)}
+      c.restore();
+      if(key==='parking')r.text('P',0,17,51,'white');
+      if(key==='park')r.sprite(42,0,-12,74);
+      return pic;
+    }
     const fill=key==='clear'?'#ffede5':key==='parking'?'#f8f6f0':r.textures.get(c,key==='park'?'grass':key);
     r.rect(-69,-41,138,82,9,fill);
     if(key==='park')r.sprite(42,0,-4,69);
@@ -37,6 +60,8 @@ export function thumbnail(t,sheet){
   return pic;
 }
 const icons={
+ cube:'M12 2 2 7v10l10 5 10-5V7L12 2Zm0 20V12M2 7l10 5 10-5',
+ swatch:'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z',
  left:'M20 12H4m7-7-7 7 7 7',plus:'M4 12h16M12 4v16',minus:'M4 12h16',
  play:'M6 4v16l13-8Z',pen:'M4 16L16 4l4 4L8 20H4ZM14 6l4 4',
  move:'M2 12h20m-4-4 4 4-4 4M6 8l-4 4 4 4M12 2v20M8 6l4-4 4 4M8 18l4 4 4-4',

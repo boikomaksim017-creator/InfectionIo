@@ -1,3 +1,4 @@
+import { textureCount } from '../config/textures.js';
 import { landmarks } from '../config/places.js';
 import { COVER } from '../config/coop.js';
 import { WORLD, EDITOR, STANDARD, GAME, DISTRICTS, SURFACES } from '../config/rules.js';
@@ -80,7 +81,7 @@ export class Layout {
   }
   static read(data){
     const fail=()=>{throw new Error('Неверный формат карты')};
-    if(!data||![1,WORLD.version].includes(data.version)||typeof data.name!=='string')fail();
+    if(!data||![1,2,WORLD.version].includes(data.version)||typeof data.name!=='string')fail();
     const old=data.version===1,size=old?WORLD.standard:data.size;
     if(!WORLD.sizes.includes(size)||!Array.isArray(data.tiles)||data.tiles.length!==size*size||
       data.tiles.some(t=>typeof t!=='string'||!Object.hasOwn(DISTRICTS,t))||
@@ -90,6 +91,11 @@ export class Layout {
       const {t,x,y}=o,turn=old?0:o.turn??0,scale=old?1:o.scale??1;
       if(![0,1,2,3].includes(turn)||!WORLD.scales.includes(scale)||(!canTransform(t)&&(turn||scale!==1)))fail();
       const item={t,x,y,turn,scale};
+      if(data.version>=3&&o.texture!==undefined){
+        const n=o.texture;
+        if(!Number.isInteger(n)||n<0||n>=textureCount(catalog[t].kind||t))fail();
+        item.texture=n;
+      }
       if(!fits(item,size))fail();
       return item;
     });
