@@ -191,7 +191,7 @@ export function assistedTarget(p,view,foes,gun,walls,cover,direction=null,screen
     const a=screen?screen(p):null;
     const angle=a?Math.atan2(q.y-a.y,q.x-a.x):Math.atan2(dy,dx);
     if(direction!==null&&Math.cos(angle-direction)<Math.cos(Math.PI/12))continue;
-    const blocked=Arena.traceWalls(walls,p,dx,dy,1,0,gun.cone&&!gun.burn?null:cover).wall;
+    const blocked=Arena.traceWalls(walls,p,dx,dy,1,0,(gun.icon==='saw'||gun.cone&&!gun.burn)?null:cover).wall;
     if(!blocked){target=z;best=d}
   }
   return target;
