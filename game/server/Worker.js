@@ -1,3 +1,4 @@
+import { identity,profileRequest } from './Profile.js';
 import { Timing } from './Timing.js';
 import { Realtime } from './Realtime.js';
 import { openStream } from './Stream.js';
@@ -11,8 +12,11 @@ export function worker(html){
   return {
     async fetch(request,env,ctx){
       const url=new URL(request.url);
+      if(url.pathname==='/profile')return profileRequest(request,url,env.DB);
       if(request.method==='GET'&&url.pathname==='/'){
-        return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
+        const user=identity(request,url);
+        const page=user===null?html:html.replace('id="identity" content="off"','id="identity" content="'+(user?'member':'guest')+'"');
+        return new Response(page,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
       }
       if(request.method==='GET'&&url.pathname==='/stream'&&typeof WebSocketPair!=='undefined'){
         const origin=request.headers.get('Origin');

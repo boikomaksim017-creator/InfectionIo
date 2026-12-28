@@ -1,3 +1,4 @@
+import { skinId } from '../config/skins.js';
 import { Layout,isWall } from '../world/layout.js';
 import { hasPosition } from '../core/math.js';
 import { Arena } from '../world/Arena.js';
@@ -30,6 +31,7 @@ export class FrameDecoder {
       if(this.tick<0)throw Error('Арена прислала неверную позицию игрока');
       return null;
     }
+    for(const player of packet.players)player.skin=skinId(player.skin);
     this.tick=packet.tick;
     for(const [id,hp] of packet.cover)this.arena.objects[id].hp=hp;
     this.arena.walls=this.arena.objects.filter(o=>isWall(o)&&o.hp!==0);

@@ -1,3 +1,4 @@
+import { Wardrobe } from './Wardrobe.js';
 import { worldControls } from '../render/iso/Projection.js';
 import { FrameMonitor } from './Performance.js';
 import { Preferences } from './Preferences.js';
@@ -27,7 +28,7 @@ export class GameApp {
     this.intro=$('#result').innerHTML;
     this.waveNames=Array.from($('#startWave').options,o=>o.textContent);
     try{this.best=Number(localStorage.infectionBest)||0}catch{}
-    try{$('#nickname').value=localStorage.getItem('infectionName')||''}catch{}
+    this.wardrobe=new Wardrobe(this);
     this.prefs=new Preferences();
     this.controls=new Controls(this);
     $('#iso').addEventListener?.('change',()=>{
@@ -71,6 +72,7 @@ export class GameApp {
     this.id=id;this.custom=Boolean(id);this.practice=couch||this.custom||first>1;
     const args=[this.store.get(id),Math.floor(Math.random()*2**32),first];
     this.session=couch?new CouchSession(...args):this.createSession(...args);
+    this.wardrobe.equip(this.session);
     this.session.metrics=new FrameMonitor();
     this.scene.bind(this.session.frame(),this);
     this.scene.draw();
@@ -85,6 +87,7 @@ export class GameApp {
   menu(id){
     this.suspendMonitor();
     this.session?.close?.();
+    $('#openSkins').hidden=false;
     $('#onlineBar').hidden=!this.lobby.online;
     $('#coopOpen').hidden=false;$('#coop').hidden=true;
     this.mode='menu';this.clearInput();
@@ -123,6 +126,7 @@ export class GameApp {
     if(remote&&this.session.reportId)$('#result').textContent+=' · Матч № '+this.session.reportId+' · Игрок '+g.p.id;
     $('#setup').hidden=!dead||!!remote;
     $('#mainMenu').hidden=!!remote&&dead&&!this.session.publicMatch;
+    $('#openSkins').hidden=true;
     $('#onlineBar').hidden=$('#coopOpen').hidden=true;
     $('#editMap').hidden=!!remote||!dead&&!this.custom;
     $('#editMap').textContent=this.custom?'К редактору':'Редактор карт';
@@ -226,6 +230,7 @@ export class GameApp {
     };
     window.onpagehide=()=>{this.suspendMonitor();this.lobby.pending?.close();this.session?.close?.()};
     window.onkeydown=e=>{
+      if($('#closet').open)return;
       if(this.mode==='editor')return this.editor.key(e);
       if(e.code==='F3'&&!e.repeat){
         e.preventDefault();
