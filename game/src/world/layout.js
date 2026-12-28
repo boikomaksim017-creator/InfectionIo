@@ -1,7 +1,7 @@
 import { textureCount } from '../config/textures.js';
 import { landmarks } from '../config/places.js';
 import { COVER } from '../config/coop.js';
-import { WORLD, EDITOR, STANDARD, GAME, DISTRICTS, SURFACES } from '../config/rules.js';
+import { REGION,regional,WORLD, EDITOR, STANDARD, GAME, DISTRICTS, SURFACES } from '../config/rules.js';
 import { guns } from '../config/weapons.js';
 import { CITY } from '../config/city.js';
 import { dist } from '../core/math.js';
@@ -36,10 +36,13 @@ catalog.prop4165={...catalog.prop41,size:65};
 for(const [kind,w,h] of [['home',117.5,87],['shop',137.5,83],['shop',142,86],['depot',182.5,115],['shop',115,91]]){
   catalog[kind+w+'x'+h]={...catalog[kind],w,h};
 }
+export function limits(size){return regional(size)?REGION:WORLD}
 export function dimensions(size){
+  if(regional(size))return {width:size*REGION.district,height:size*REGION.district};
   return {width:size*WORLD.districtW,height:size*WORLD.districtH};
 }
 export function district(x,y,size){
+  if(regional(size))return Math.floor(y/REGION.district)*size+Math.floor(x/REGION.district);
   return Math.floor(y/WORLD.districtH)*size+Math.floor(x/WORLD.districtW);
 }
 export function footprint(o){
@@ -62,8 +65,9 @@ export function fits(o,size){
 export function placement(layout,obj,ignore){
   if(!fits(obj,layout.size))return 'Слишком близко к краю карты';
   const others=layout.items.filter(a=>a!==ignore),box=isWall(obj);
-  if(others.length>=WORLD.maxObjects)return 'Лимит объектов на карте';
-  if(box&&others.filter(isWall).length>=WORLD.maxWalls)return 'Лимит препятствий на карте';
+  if(others.length>=limits(layout.size).maxObjects)return 'Лимит объектов на карте';
+  if(box&&others.filter(isWall).length>=limits(layout.size).maxWalls)return 'Лимит препятствий на карте';
+  if(regional(layout.size)&&dynamic(obj)&&others.filter(dynamic).length>=WORLD.maxObjects)return 'Лимит активных предметов';
   for(const a of others){
     if(box&&isWall(a)){
       const d=footprint(obj),b=footprint(a);
@@ -73,19 +77,21 @@ export function placement(layout,obj,ignore){
   }
   return '';
 }
+function dynamic(o){return (!isWall(o)&&!decor(o.t))||catalog[o.t].hp!==undefined}
 export class Layout {
   static empty(size=WORLD.standard){
+    if(!WORLD.sizes.includes(size))throw Error('Размер недоступен');
     const {width,height}=dimensions(size);
-    return {version:WORLD.version,name:'Новая карта',size,settings:{...STANDARD},ground:{},
-      tiles:Array(size*size).fill('block'),items:[{t:'start',x:width/2,y:height/2}]};
+    return {version:regional(size)?WORLD.version:WORLD.classicVersion,name:'Новая карта',size,settings:{...STANDARD},ground:{},
+      tiles:Array(size*size).fill(regional(size)?'grass':'block'),items:[{t:'start',x:width/2,y:height/2}]};
   }
   static read(data){
     const fail=()=>{throw new Error('Неверный формат карты')};
-    if(!data||![1,2,WORLD.version].includes(data.version)||typeof data.name!=='string')fail();
+    if(!data||![1,2,WORLD.classicVersion,WORLD.version].includes(data.version)||typeof data.name!=='string')fail();
     const old=data.version===1,size=old?WORLD.standard:data.size;
-    if(!WORLD.sizes.includes(size)||!Array.isArray(data.tiles)||data.tiles.length!==size*size||
-      data.tiles.some(t=>typeof t!=='string'||!Object.hasOwn(DISTRICTS,t))||
-      !Array.isArray(data.items)||data.items.length>WORLD.maxObjects)fail();
+    if(regional(size)!==(data.version===WORLD.version)||!WORLD.sizes.includes(size)||!Array.isArray(data.tiles)||data.tiles.length!==size*size||
+      data.tiles.some(t=>typeof t!=='string'||(!Object.hasOwn(DISTRICTS,t)&&!(regional(size)&&t!=='clear'&&Object.hasOwn(SURFACES,t))))||
+      !Array.isArray(data.items)||data.items.length>limits(size).maxObjects)fail();
     const items=data.items.map(o=>{
       if(!o||typeof o.t!=='string'||!Object.hasOwn(catalog,o.t)||!Number.isInteger(o.x)||!Number.isInteger(o.y))fail();
       const {t,x,y}=o,turn=old?0:o.turn??0,scale=old?1:o.scale??1;
@@ -100,7 +106,7 @@ export class Layout {
       return item;
     });
     const hard=items.filter(isWall);
-    if(hard.length>WORLD.maxWalls||items.filter(a=>a.t==='start').length!==1)fail();
+    if(hard.length>limits(size).maxWalls||items.filter(dynamic).length>WORLD.maxObjects||items.filter(a=>a.t==='start').length!==1)fail();
     for(const a of items){
       if(!isWall(a)&&!decor(a.t)&&hard.some(b=>blocked(a,b,a.t==='start'?35:15)))fail();
     }
@@ -111,6 +117,7 @@ export class Layout {
     const ground={}, {width,height}=dimensions(size);
     if(!old){
       if(!data.ground||typeof data.ground!=='object'||Array.isArray(data.ground))fail();
+      if(regional(size)&&Object.keys(data.ground).length>REGION.maxPaint)fail();
       for(const [key,value] of Object.entries(data.ground)){
         const i=Number(key);
         if(!Number.isInteger(i)||i<0||String(i)!==key||i>=width*height/WORLD.cell**2||
@@ -118,7 +125,7 @@ export class Layout {
         ground[key]=value;
       }
     }
-    return {version:WORLD.version,name:data.name.trim().slice(0,WORLD.maxName)||'Моя карта',size,
+    return {version:regional(size)?WORLD.version:WORLD.classicVersion,name:data.name.trim().slice(0,WORLD.maxName)||'Моя карта',size,
       items,tiles:data.tiles.slice(),ground,settings:{waves,count,bossEvery,bossHp}};
   }
 }

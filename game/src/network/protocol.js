@@ -1,8 +1,8 @@
 import { clamp } from '../core/math.js';
 import { WORLD,GAME } from '../config/rules.js';
 
-export const PROTOCOL=12;
-const maxAim=WORLD.districtW*Math.max(...WORLD.sizes);
+export const PROTOCOL=13;
+const maxAim=WORLD.districtW*4;
 const finite=value=>Number.isFinite(value)?value:0;
 export function command(seq,input={}){
   if(!Number.isSafeInteger(seq)||seq<1)throw new Error('Bad command sequence');

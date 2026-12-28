@@ -9,6 +9,7 @@ import { variation,dist } from '../../core/math.js';
 export class City {
   constructor(arena){
     this.cache=new Map();this.patterns=new Map();this.decals=[];
+    if(arena.width===arena.height&&arena.width>0)return;
     const r=variation(25891);
     for(let i=0;i<arena.width*arena.height/36500;i++){
       const x=Math.floor(80+r()*(arena.width-160)),y=Math.floor(80+r()*(arena.height-160));

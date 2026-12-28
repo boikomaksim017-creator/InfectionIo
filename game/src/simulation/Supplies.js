@@ -37,7 +37,7 @@ export class Supplies {
     const {p,arena,view,clock,random,loot,supplies,drums}=this.g;
     const free=q=>![loot,supplies,drums].some(list=>list.some(a=>dist(q,a)<105))&&
       !arena.objects.some(a=>['lamp','prop42','propbench'].includes(a.t)&&dist(a,q)<100);
-    const nearby=arena.sites.filter(q=>dist(p,q)>=320).sort((a,b)=>dist(p,a)-dist(p,b));
+    const nearby=arena.sitesNear(p).filter(q=>dist(p,q)>=320).sort((a,b)=>dist(p,a)-dist(p,b));
     const local=clock<GAME.dropInterval;
     const choices=nearby.filter(q=>dist(q,p)<(local?590:880)&&free(q)&&
       (!local||visible(view,q.x,q.y,-110)&&q.y>view.y+225&&arena.clear(p,q)));
