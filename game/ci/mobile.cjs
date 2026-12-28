@@ -321,6 +321,9 @@ async function lastRoundOnPhone(browser,base){
     const after=g.p.x;
     assert(after>x);
     await page.waitForFunction(start=>window.positions.at(-1)>start+15,after);
+    // The projected pose is predicted locally and may lead the next room poll.
+    // Keep the stick held until the authoritative simulation advances too.
+    for(let i=0;i<60&&g.p.x<=after;i++)await page.waitForTimeout(25);
     await touch('touchEnd');
     assert(g.p.x>after);
     assert(await page.evaluate(start=>window.positions.every(x=>Number.isFinite(x)&&x>=start-1),x));

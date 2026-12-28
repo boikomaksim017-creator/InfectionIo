@@ -10,7 +10,7 @@ export function azimuth(angle){
 }
 export function worldControls(input){
   const {x,y}=inverse(input.dx,input.dy);
-  const k=Math.hypot(input.dx,input.dy)/(Math.hypot(x,y)||1);
+  const k=Math.min(1,Math.hypot(input.dx,input.dy))/(Math.hypot(x,y)||1);
   input.dx=x*k;input.dy=y*k;
   return input;
 }

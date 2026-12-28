@@ -17,6 +17,9 @@ test('isometric aim and walk directions round trip for all quadrants and analog 
     assert(Math.abs(Math.hypot(v.dx,v.dy)-.67)<1e-10);
     assert(Math.cos(azimuth(Math.atan2(v.dy,v.dx))-a)>.999999);
   }
+  const diagonal=worldControls({dx:1,dy:1});
+  assert(Math.abs(Math.hypot(diagonal.dx,diagonal.dy)-1)<1e-10);
+  assert(Math.abs(azimuth(Math.atan2(diagonal.dy,diagonal.dx))-Math.PI/4)<1e-10);
   assert.deepEqual(worldControls({dx:0,dy:0}),{dx:0,dy:0});
 });
 test('shared view keeps both survivors in frame and assisted fire checks the projected angle',()=>{

@@ -23,12 +23,6 @@ module.exports=async function iso(browser,base){
     await p.click('#launch');
     await p.waitForTimeout(300);
     await p.screenshot({path:'diagnostics/quarantine.png'});
-    const jpg=await p.evaluate(()=>{
-      const out=document.createElement('canvas');out.width=800;out.height=480;
-      out.getContext('2d').drawImage(document.querySelector('main > canvas'),0,0,800,480);
-      return out.toDataURL('image/jpeg',.65).split(',')[1];
-    });
-    for(let i=0;i<jpg.length;i+=3200)console.log('ISOJPEG '+jpg.slice(i,i+3200));
     await p.keyboard.press('Escape');
     await p.click('#touchSettings summary');
     await p.uncheck('#iso');await p.reload();
