@@ -47,8 +47,7 @@ export class RegionHost {
       if(state.packet){
         const every=REGION_NET.ticks[0];
         // Coalesce a backed-up burst into one update. No input or hit is skipped.
-        next=Math.max(next+every,state.packet.tick+1);
-        if(next===state.packet.tick+1&&state.packet.tick%every===0)next++;
+        next=(Math.floor(state.packet.tick/every)+1)*every;
       }
       return state;
     };

@@ -5,7 +5,11 @@ const assert=require('node:assert/strict');
 module.exports=async function regionChrome(browser){
   const {Miniflare}=require(process.env.RUNNER_TEMP+'/arena-runtime/node_modules/miniflare');
   const {command,PROTOCOL}=await import('../src/network/protocol.js');
-  const mf=new Miniflare({modules:true,scriptPath:'dist/arena/index.js',compatibilityDate:'2025-10-01',
+  // Serve the instrumented page through the same loopback server as the
+  // socket. Playwright route.fulfill creates a synthetic document origin.
+  const source=fs.readFileSync('dist/arena/index.js','utf8');
+  const script=source.replace('new GameApp(document.querySelector','window.fixture=new GameApp(document.querySelector');
+  const mf=new Miniflare({modules:true,script,compatibilityDate:'2025-10-01',
     d1Databases:['DB'],durableObjects:{ARENAS:{className:'MatchActor',useSQLite:true}}});
   const page=await browser.newPage({viewport:{width:1400,height:840}});
   const clients=[],errors=[];
@@ -16,11 +20,6 @@ module.exports=async function regionChrome(browser){
   page.setDefaultTimeout(11000);
   try{
     const base=await mf.ready;
-    await page.route(base.href,async route=>{
-      const response=await route.fetch();
-      const html=(await response.text()).replace('new GameApp(document.querySelector','window.fixture=new GameApp(document.querySelector');
-      await route.fulfill({contentType:'text/html',body:html});
-    });
     await page.goto(base.href);await page.waitForSelector('#launch:enabled');
     await page.click('#coopOpen');
     const pending=page.waitForResponse(r=>r.url().endsWith('/api')&&r.request().postDataJSON().action==='region');
@@ -51,7 +50,7 @@ module.exports=async function regionChrome(browser){
       const a=window.fixture,s=a.session;
       return {mode:a.mode,region:s?.region,stream:s?.stream,transport:s?.transport,tick:s?.decoder?.tick,
         players:s?.frame()?.players?.length,error:s?.error,ready:s?.channel?.ready,
-        waiting:!!a.lobby.pending,status:document.querySelector('#coopStatus').textContent.split('\\n').at(-1)};
+        waiting:!!a.lobby.pending};
     });
     try{
       await page.waitForFunction(()=>window.fixture.session?.transport==='WS'&&fixture.session.frame().players.length===100);
