@@ -35,6 +35,32 @@ export class City {
     c.drawImage(a.img,-a.width/2,-a.foot,a.width,a.height);
   }
   floor(s){
+    // Bake only static ground into a padded viewport. Zoomed-out couch play can
+    // see a whole map, so bypass the buffer rather than allocate a map-sized canvas.
+    const {c,cam}=s,w=cam.w/cam.zoom,h=cam.h/cam.zoom;
+    if(w*h>3000000)this.terrain(s);
+    else{
+      const W=Math.ceil(w)+320,H=Math.ceil(h)+320;
+      let layer=this.layer;
+      const delta=layer&&project(layer.x-cam.x,layer.y-cam.y);
+      if(!layer||layer.img.width!==W||layer.img.height!==H||Math.abs(delta.x)>158||Math.abs(delta.y)>158){
+        const img=layer?.img||document.createElement('canvas');
+        if(img.width!==W)img.width=W;
+        if(img.height!==H)img.height=H;
+        const ctx=img.getContext('2d');
+        const ground=Object.create(s);
+        ground.cam={...cam,w:W,h:H,zoom:1};
+        ground.c=ctx;
+        ctx.save();ctx.translate(W/2-cam.x,H/2-cam.y);
+        this.terrain(ground);ctx.restore();
+        layer=this.layer={x:cam.x,y:cam.y,img};
+      }
+      const d=project(layer.x-cam.x,layer.y-cam.y);
+      c.drawImage(layer.img,cam.x+d.x-W/2,cam.y+d.y-H/2);
+    }
+    c.save();this.plane(s,sole*.58);s.effects.drawStains();c.restore();
+  }
+  terrain(s){
     const {c,cam,g}=s,{width,height,layout}=g.arena;
     const a=cam.w/cam.zoom,h=cam.h/cam.zoom;
     c.fillStyle='#abb99b';c.fillRect(cam.x-a/2,cam.y-h/2,a,h);
@@ -48,7 +74,6 @@ export class City {
       c.save();c.translate(x,y);this.stamp(c,key,n);c.restore();
     }
     c.restore();
-    c.save();this.plane(s,sole*.58);s.effects.drawStains();c.restore();
   }
   plane(s,rise=0){
     const {c,cam}=s;

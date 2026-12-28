@@ -44,7 +44,15 @@ export function vehicle(b,type,w,d,n){
     b.rect(d-15,2,30,12,ink);b.line(d-12,7,d+12,7,'#a9aca5');
     b.rect(d-10,16,20,7,'#ffde81',ink,1);
   });
+  if(!police&&n>=8&&n%3!==2){
+    // Improvised roof rack. Rope and tarpaulin distinguish the evacuated cars.
+    const center=(a+end)/2,half=Math.min(32,(end-a)*.4),z=roof+35;
+    for(const y of [-20,17])b.box(center-half,y,z,half*2,4,5,glass,ink,ink);
+    b.box(center-half,-15,z+4,half*2,30,15,n%2?'#9fa751':'#db9655',n%2?'#778446':rust,'#604536');
+    for(const x of [center-half*.56,center+half*.56])b.box(x,-16,z+4,4,32,16,paper,'#b8b389',ink,ink,1);
+  }
   if(police){
+    b.flat(60,()=>b.text(String(20+n),17,8,17,glass,30));
     b.box(-21,-19,60,15,38,5,ink,ink,ink);
     for(const s of [-1,1])b.box(-20,s*10-7,65,13,14,6,s>0?'#fe5946':'#52bcfa',s>0?rust:glass,ink);
   }else if(n%3===2){
@@ -109,7 +117,11 @@ function barrier(b,t,w,d,n){
     if(!crate)b.crack(w*.46,1,4,glass);
     if(n%2&&!crate)b.vine(w*1.5,0,4);
   });
-  if(crate)b.flat(h,()=>{for(const x of [-w+5,w-9])b.rect(x,-d,6,d*2,glass,ink,1)});
+  if(crate)b.flat(h,()=>{
+    for(const x of [-w+5,w-9])b.rect(x,-d,6,d*2,glass,ink,1);
+    b.rect(-17,-16,34,32,n%2?paper:gold,ink,1.5);
+    b.text(['↑↑','X','A4','!','02','V','III','→'][n%8],0,7,20,ink,30);
+  });
   if(t==='barricade')for(const s of [-1,1])b.box(s*w*.74-6,-6,h,12,12,11,'#ffec88','#ff753d',rust);
 }
 export function street(b,t,w,d,n){

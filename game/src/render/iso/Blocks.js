@@ -41,6 +41,33 @@ function tower(b,x,y,z,n){
   });
   if(n%2)b.box(x+8,y-6,z,13,13,47,'#574d40','#b56947','#824633');
 }
+// A broken rescue helicopter on a few depot roofs.
+function wreck(b,z,n){
+  const c=b.c;
+  c.save();c.translate(-20,-z-15);
+  if(n%4===1)c.scale(-1,1);
+  b.dot(0,0,85,27,'#27332f6e');
+  for(let i=0;i<34;i++)b.dot(b.rand(160)-80,b.rand(42)-21,b.rand(9)+1,b.rand(4)+1,'#24383077');
+  c.rotate(.23);
+  b.path([[-3,-39],[-82,-43],[-91,-63],[-101,-64],[-98,-33],[-16,-19]],paper);
+  b.rect(-79,-43,10,12,rust,ink,1);
+  b.line(-106,-32,-81,-54,ink,4);b.line(-103,-54,-83,-31,ink,4);
+  b.dot(-93,-43,5,5,gold,ink);
+  for(const x of [4,52])b.line(x,-14,x-9,3,ink,5);
+  b.line(-23,3,65,3,ink,5);b.line(65,3,78,-3,ink,5);
+  b.path([[-33,-39],[0,-57],[47,-56],[78,-37],[88,-18],[68,-7],[-2,-10],[-33,-28]],n%4===1?'#e98b46':paper,ink,3);
+  b.path([[38,-52],[49,-52],[75,-35],[78,-25],[43,-24]],glass);
+  b.path([[47,-48],[54,-45],[70,-30],[61,-30]],'#84bdc1',null);
+  b.crack(48,-45,3,paper);
+  b.rect(3,-47,30,34,glass,ink);
+  b.rect(4,-27,28,13,'#b8663b',ink);
+  b.rect(-14,-38,5,16,rust);b.rect(-20,-33,17,5,rust);
+  b.line(12,-57,12,-70,ink,7);
+  b.line(-62,-60,83,-79,ink,6);b.line(12,-70,52,-43,ink,5);
+  b.line(-64,-60,-55,-61,gold,4);b.line(78,-78,86,-79,gold,4);
+  b.dot(12,-70,7,5,'#929d94',ink);
+  c.restore();
+}
 function roof(b,w,d,z,n,kind,k){
   const home=kind==='home',shed=kind==='depot';
   const main=accents[k],dark=shade[k];
@@ -69,6 +96,7 @@ function roof(b,w,d,z,n,kind,k){
     b.box(-w-5,d-3,z+10,2*w+10,8,7,paper,'#b1aa94','#777664');
     b.box(w-3,-d-5,z+10,8,2*d+2,7,paper,'#b1aa94','#777664');
   }
+  if(shed&&n%6===3)return wreck(b,z+10,n);
   const u=w-75,v=-d+21;
   switch(n%6){
     case 0:case 3:

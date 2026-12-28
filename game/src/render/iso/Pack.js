@@ -111,7 +111,8 @@ export function sprite(key,n,w,d,scale=1){
   if(tile)surface(b,materials[n%6]);
   else if(mark)decal(b,key,n);
   else{
-    if(desc.w||key==='lamp'||key==='barrel'){
+    if(key==='lamp')b.dot(6,1,18,8,'#25393652');
+    if(desc.w||key==='barrel'){
       b.flat(0,()=>{
         b.rect(-w+11,-d+3,w*2+10,d*2+5,'#25393629');
         b.rect(-w+4,-d+2,w*2,d*2,'#192b3140');

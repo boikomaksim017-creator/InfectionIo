@@ -16,6 +16,25 @@ module.exports=async function iso(browser,base){
     const data=JSON.parse(execFileSync('unzip',['-p',file,'atlas.json']).toString());
     assert.equal(data.sheets.flatMap(s=>s.frames).length,344);
     assert.equal(data.sheets.length,23);
+    await p.evaluate(()=>{window.framesSeen=new Set()});
+    for(const {file:asset,frames} of data.sheets){
+      const png=execFileSync('unzip',['-p',file,asset],{maxBuffer:8000000}).toString('base64');
+      await p.evaluate(async ({png,frames,asset})=>{
+        const img=new Image();img.src='data:image/png;base64,'+png;await img.decode();
+        const canvas=document.createElement('canvas'),c=canvas.getContext('2d',{willReadFrequently:true});
+        for(const {index,x,y,width,height,anchor} of frames){
+          if(x+width>img.width||y+height>img.height||anchor[0]>=width||anchor[1]>=height)throw Error(asset+' invalid bounds');
+          canvas.width=width;canvas.height=height;
+          c.drawImage(img,x,y,width,height,0,0,width,height);
+          const pixels=c.getImageData(0,0,width,height).data;
+          if(!pixels.some(b=>b))throw Error(asset+' empty '+index);
+          const encoded=canvas.toDataURL();
+          if(window.framesSeen.has(encoded))throw Error(asset+' duplicate '+index);
+          window.framesSeen.add(encoded);
+        }
+      },{png,frames,asset});
+    }
+    assert.equal(await p.evaluate(()=>window.framesSeen.size),344);
     console.log('ISO atlas '+data.count+' frames ZIP bytes='+fs.statSync(file).size);
     await p.click('#back');
     await p.waitForSelector('#launch:enabled');
