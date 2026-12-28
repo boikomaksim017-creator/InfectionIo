@@ -65,7 +65,7 @@ function shrub(b,x,y,n){
 }
 function lamp(b,n){
   b.box(-9,-9,0,18,18,13,'#c7c7b7',glass,ink);
-  const x=n%3===0?14:0;
+  const x=[14,-8,0,9,-14,2,20,-4][n%8];
   b.line(0,-10,x,-94,ink,8);b.line(-1,-10,x-1,-94,'#9baba0',3);
   b.line(x,-93,x+25,-107,ink,6);
   b.rect(x+11,-110,33,12,paper,ink,3);

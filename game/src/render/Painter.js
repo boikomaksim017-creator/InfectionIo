@@ -144,7 +144,7 @@ export class Painter {
     tiles.forEach((tile,i)=>{
       const x=i%size*dw+120,y=Math.floor(i/size)*dh+120;
       if(tile==='road'||!this.inView(x+580,y+300,675))return;
-      this.rect(x,y,1160,600,36,surface(tile==='park'?'grass':'block'),'#a4ada3',3);
+      this.rect(x,y,1160,600,36,surface(tile==='park'?'grass':this.cam&&tile==='parking'?'parking':'block'),'#a4ada3',3);
       if(tile==='parking'){
         c.fillStyle='#dedfd8';
         for(let j=1;j<=10;j++)for(const d of [15,455])c.fillRect(x+j*105,y+d,4,130);

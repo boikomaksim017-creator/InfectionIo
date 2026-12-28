@@ -21,7 +21,7 @@ export function camera(g,view,shared){
   if(shared&&team.length===2){
     const [a,b]=team,span=project(a.x-b.x,a.y-b.y);
     x=(a.x+b.x)/2;y=(a.y+b.y)/2;
-    zoom=Math.min(1,view.w/(Math.abs(span.x)+180),view.h/(Math.abs(span.y)+210));
+    zoom=Math.min(1,(view.w-180)/Math.max(1,Math.abs(span.x)),(view.h-192)/Math.max(1,Math.abs(span.y)));
   }
   return {x,y,zoom,w:view.w,h:view.h};
 }

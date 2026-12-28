@@ -1,4 +1,4 @@
-import { U,V,sole,project,offset,azimuth } from './Projection.js';
+import { U,V,sole,project } from './Projection.js';
 import { sprite,materials,stains,variant } from './Pack.js';
 import { daylight,tiers } from '../Hud.js';
 import { catalog,isWall } from '../../world/layout.js';
