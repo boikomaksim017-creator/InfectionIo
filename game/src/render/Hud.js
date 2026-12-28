@@ -6,7 +6,9 @@ import { Painter } from './Painter.js';
 import { landColors } from './RegionTerrain.js';
 import { GAME,WORLD,DISTRICTS,REGION,sector,regional } from '../config/rules.js';
 import { clamp } from '../core/math.js';
-import { guns } from '../config/weapons.js';
+import { axeStatus } from './Juggernaut.js';
+import { maxHealth } from '../config/classes.js';
+import { arsenal } from '../config/weapons.js';
 import { district } from '../world/layout.js';
 import { INTRO } from '../config/enemies.js';
 
@@ -32,8 +34,8 @@ export function standings(players){
   return [...players].sort((a,b)=>b.points-a.points||b.kills-a.kills||a.serial-b.serial);
 }
 
-export function healthState(hp){
-  const ratio=hp/GAME.health;
+export function healthState(hp,cap=GAME.health){
+  const ratio=hp/cap;
   if(hp<=0)return 'dead';
   return ratio<=FEEL.criticalHealth?'critical':ratio<=FEEL.lowHealth?'low':ratio<=FEEL.warnHealth?'warn':'ok';
 }
@@ -55,7 +57,7 @@ export class ScorePulse {
 
 export class Hud extends Painter {
   health(x,y,w,h){
-    const hp=this.g.p.hp,ratio=clamp(hp/GAME.health,0,1),c=this.c;
+    const hp=this.g.p.hp,ratio=clamp(hp/maxHealth(this.g.p),0,1),c=this.c;
     const low=this.danger,fill=low?'#fa3745':this.healthLevel==='warn'?'#ffb537':'#79e690';
     this.rect(x,y,w,h,h*.29,low?'#751b2b':'#f1f3eb','#171914',2);
     if(hp){
@@ -196,8 +198,8 @@ export class Hud extends Painter {
     for(const b of this.g.arena.walls)this.c.fillRect(b.x-b.w,b.y-b.h,b.w*2,b.h*2);
     this.c.fillStyle='#ff5343';
     for(const b of this.g.drums)if(b.live)this.c.fillRect(b.x-24,b.y-24,48,48);
-    for(const a of this.g.loot)if(guns[a.gun].tier>=4){
-      this.oval(a.x,a.y,83,83,'#1b1d1b');this.oval(a.x,a.y,61,61,tiers[guns[a.gun].tier][1]);
+    for(const a of this.g.loot)if(arsenal[a.gun].tier>=4){
+      this.oval(a.x,a.y,83,83,'#1b1d1b');this.oval(a.x,a.y,61,61,tiers[arsenal[a.gun].tier][1]);
     }
     this.eventMap();
     for(const z of this.g.foes)if(z.type==='gold'){this.oval(z.x,z.y,86,86,'#34260e');this.oval(z.x,z.y,62,62,'#ffca19')}
@@ -229,12 +231,13 @@ export class Hud extends Painter {
     this.rect(60,50,100,14,5,'#f1f3f5','#191c19',2);
     if(this.g.p.armor){this.c.fillStyle='#4cacf6';this.c.fillRect(63,53,94*this.g.p.armor/GAME.armor,8)}
     this.text(String(this.g.p.armor),181,64,18);
-    const gun=guns[this.g.activeGun];
+    const gun=arsenal[this.g.activeGun];
     this.rect(213,12,75,53,11,tiers[gun.tier][1],'#191c19',2);
     this.sprite(gun.icon,251,39,68);
     this.text(gun.short||gun.name,304,33,21,'#171914','left');
-    if(this.g.p.reload)this.text('Перезарядка',304,59,17,'#bb4229','left');
-    else if(!this.g.activeGun&&this.g.p.gun)this.text('Нет патронов  ·  '+(guns[this.g.p.gun].short||guns[this.g.p.gun].name),304,58,14,'#bb4229','left');
+    if(gun.windup)this.text(axeStatus(this.g.p),304,59,18,this.g.p.wind?'#bc3218':'#454a43','left');
+    else if(this.g.p.reload)this.text('Перезарядка',304,59,17,'#bb4229','left');
+    else if(!this.g.activeGun&&this.g.p.gun)this.text('Нет патронов  ·  '+(arsenal[this.g.p.gun].short||arsenal[this.g.p.gun].name),304,58,14,'#bb4229','left');
     else if(gun.spin&&this.g.p.spin>0&&this.g.p.spin<.999){
       this.text('Раскрутка',304,57,15,'#af3919','left');
       this.rect(395,46,99,10,5,'#fff','#1b1b1a',2);
@@ -264,7 +267,7 @@ export class Hud extends Painter {
     const locationName=regional(this.g.arena.layout.size)?'Сектор '+sector(this.g.p.x,this.g.p.y):places.find(z=>z.name===this.g.arena.layout.name)?.name;
     this.text((locationName||(this.ui.custom?DISTRICTS[this.g.arena.layout.tiles[zone]]+'  ·  '+(zone+1):districts[zone])).toUpperCase(),24,827,17,'#41483a','left');
     const keys=this.ui.controls?.touch?'Слева движение     Справа огонь     Можно стрелять касанием по цели':session?.couch?'И1   WASD · ЛКМ · E       И2   Стрелки · автоогонь · Enter':
-      'WASD   движение     ЛКМ   огонь     E   оружие     Esc   '+(session?.remote?'меню':'пауза')+'     M   '+(this.ui.muted?'звук выкл.':'звук');
+      'WASD   движение     ЛКМ   '+(gun.windup?'удар секирой':'огонь     E   оружие')+'     Esc   '+(session?.remote?'меню':'пауза')+'     M   '+(this.ui.muted?'звук выкл.':'звук');
     if(this.g.coverId!=null&&(!gun.cone||gun.burn)){
       this.rect(524,807,352,28,8,'#92ecfc','#152625',2);
       this.text('Укрытие   ·   Стреляй поверх мешков',700,827,17);

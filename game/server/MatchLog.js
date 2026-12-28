@@ -1,4 +1,4 @@
-import { GAME } from '../src/config/rules.js';
+import { GAME,HEAVY } from '../src/config/rules.js';
 import { COOP } from '../src/config/coop.js';
 
 const limits={events:28,reports:250,age:7*86400000};
@@ -7,9 +7,9 @@ const integer=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max?n:null;
 // Never copy raw inputs, player objects, room codes, profiles or transport credentials.
 function observation(v){
   if(!v||typeof v!=='object')return undefined;
-  return {gameOver:v.gameOver===true,over:v.over===true,hp:integer(v.hp,GAME.health),
+  return {gameOver:v.gameOver===true,over:v.over===true,hp:integer(v.hp,HEAVY.hp),
     tick:integer(v.tick,2147483647),alive:integer(v.alive,COOP.capacity),
-    shownHp:integer(v.shownHp,GAME.health),shownTick:integer(v.shownTick,2147483647),
+    shownHp:integer(v.shownHp,HEAVY.hp),shownTick:integer(v.shownTick,2147483647),
     channel:v.channel==='WS'?'WS':v.channel==='HTTP'?'HTTP':'?',rtt:integer(v.rtt,60000)};
 }
 

@@ -1,7 +1,8 @@
 import { clamp } from '../core/math.js';
 import { COOP } from '../config/coop.js';
 import { GAME } from '../config/rules.js';
-import { guns } from '../config/weapons.js';
+import { axeStatus } from './Juggernaut.js';
+import { arsenal } from '../config/weapons.js';
 
 // The camera belongs to the renderer. Never change server coordinates or the shared view.
 export function mobileView(frame,width,height,couch=false){
@@ -48,7 +49,7 @@ export function mobileHud(hud,layout,timer){
   badge(30,bar-19,hpWidth-50,8,'#edeff0',4);
   c.fillStyle='#58b7ff';c.fillRect(32,bar-17,(hpWidth-54)*p.armor/GAME.armor,4);
   label(p.armor,hpWidth+1,bar-11,12);
-  const gun=guns[g.activeGun],ammo=p.reload?'Смена…':g.activeGun?p.ammo+' / '+gun.cap:'∞';
+  const gun=arsenal[g.activeGun],ammo=gun.windup?axeStatus(p):p.reload?'Смена…':g.activeGun?p.ammo+' / '+gun.cap:'∞';
   const gy=compact?bar+9:6,gx=compact?10:128;
   if(compact)badge(gx,gy,121,35,'#fffff8ee');
   hud.sprite(gun.icon,gx+20,gy+18,36);

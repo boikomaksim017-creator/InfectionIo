@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict');
 module.exports=async function wardrobe(browser,base,live=false){
+  await require('./heavy.cjs')(browser,base);
   const ctx=await browser.newContext({viewport:{width:393,height:748},isMobile:true,hasTouch:true});
   const p=await ctx.newPage(),errors=[];
   p.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});

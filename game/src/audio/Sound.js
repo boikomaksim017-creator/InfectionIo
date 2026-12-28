@@ -7,7 +7,7 @@ const shotVoices=[
  [.27,650,.26,.4],[.16,245,.56,.47],[.46,88,.78,.61],
  [.48,105,.98,.69],[.082,275,.54,.39],[.21,1120,.08,.51],[.39,457,.35,.42],
  [.19,325,.42,.09],[.43,466,.54,.08],[.17,818,.15,.28],[.29,119,.75,.66],
- [.23,178,.66,.57],[.44,314,.16,.68],[.15,375,.43,.19],[.24,137,.73,.6],[.093,313,.55,.44]
+ [.23,178,.66,.57],[.44,314,.16,.68],[.15,375,.43,.19],[.24,137,.73,.6],[.093,313,.55,.44],[.49,94,.53,.73]
 ];
 export function makeSound(audioCtx,key){
  const rate=24000,rnd=variation(10009+String(key).charCodeAt(0)*31);
@@ -27,6 +27,7 @@ export function makeSound(audioCtx,key){
      const tail=Math.max(0,t-.021);
      v+=shot[3]*(.55*Math.sin(phase*.51)*Math.exp(-u*5)+
        (t>.021?.45*mid*Math.exp(-tail*42):0));
+     if(key===27)v+=.19*Math.sin(6.283*t*670)*Math.exp(-t*14)+.46*(mid-low)*Math.sin(Math.PI*u)*Math.exp(-u*3);
      if(key===11)v+=.28*Math.sin(phase*3.1+n*.45)*Math.exp(-u*4);
    }else if(key==='motor'){
      phase+=6.283*(90+u*100)/rate;

@@ -3,7 +3,7 @@ import { enemies } from '../config/enemies.js';
 import { face } from './Face.js';
 import { infectedLook } from './Survivor.js';
 import { outfit,palette } from '../config/skins.js';
-import { guns } from '../config/weapons.js';
+import { arsenal } from '../config/weapons.js';
 import { clamp } from '../core/math.js';
 import { project,sole } from './iso/Projection.js';
 import { pose } from './Finish.js';
@@ -179,9 +179,9 @@ export function drawFinish(scene,b,age){
   if(age<1.17){
     c.save();c.translate(root.x,root.y);c.scale(scale,scale);signature(c,b,age,root,dye);c.restore();
   }
-  if(human&&guns[b.held]){
+  if(human&&arsenal[b.held]){
     const t=unit(age/.63),k=1-(1-t)**2;
-    scene.sprite(guns[b.held].icon,-root.side*(19+63*k),-27*(1-t)-160*t*(1-t),b.held?71:46,false,k*5);
+    scene.sprite(arsenal[b.held].icon,-root.side*(19+63*k),-27*(1-t)-160*t*(1-t),b.held?71:46,false,k*5);
   }
   c.restore();
 }

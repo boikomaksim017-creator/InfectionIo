@@ -1,3 +1,4 @@
+import { extraRadius } from '../config/classes.js';
 import { COVER } from '../config/coop.js';
 import { enemies,wavePlan } from '../config/enemies.js';
 import { guns,rareDrops } from '../config/weapons.js';
@@ -166,7 +167,7 @@ export class Horde {
       arena.move(z,(z.aim.x-z.x)*fraction,(z.aim.y-z.y)*fraction);
       z.flight=Math.max(0,z.flight-dt);
       if(!z.flight){
-        for(const a of g.players)if(a.hp&&dist(a,z)<def.radius&&arena.clear(z,a))g.combat.hurt(def.damage,a,'jump',z);
+        for(const a of g.players)if(a.hp&&dist(a,z)<def.radius+extraRadius(a)&&arena.clear(z,a))g.combat.hurt(def.damage,a,'jump',z);
         g.ring(z,def.radius);
       }
       return true;
@@ -183,7 +184,7 @@ export class Horde {
         z.hp=0;g.emit('blood',{x:z.x,y:z.y,type:z.type,id:z.id,weapon:'bomber',dx:0,dy:0,lethal:true,explosive:true});
         g.combat.blast(z,def.radius,def.power);
       }else{
-        for(const a of g.players)if(a.hp&&dist(a,z)<def.radius&&arena.clear(z,a))g.combat.hurt(def.damage,a,'slam',z);
+        for(const a of g.players)if(a.hp&&dist(a,z)<def.radius+extraRadius(a)&&arena.clear(z,a))g.combat.hurt(def.damage,a,'slam',z);
         g.ring(z,def.radius);g.sound('boom',z);g.flash=.14;
       }
       return true;
@@ -236,7 +237,7 @@ export class Horde {
       }
       dx=z.point.x-z.x;dy=z.point.y-z.y;
       speed=z.speed*(z===g.boss&&z.hp<=z.maxHp/2?AI.rageSpeed:1);
-      if(!def.windup&&def.damage&&d<def.space+AI.contactPadding&&z.sees)g.combat.hurt(def.damage,p,z.type==='tank'||z.type==='brute'?'heavy':'contact',z);
+      if(!def.windup&&def.damage&&d<def.space+AI.contactPadding+extraRadius(p)&&z.sees)g.combat.hurt(def.damage,p,z.type==='tank'||z.type==='brute'?'heavy':'contact',z);
       if(d<AI.stopDistance&&z.sees)return;
     }else{
       z.roam-=dt;
@@ -291,7 +292,7 @@ export class Horde {
       if(g.arena.trace(b,b.dx,b.dy,s,AI.acidPadding).wall)return false;
       b.x+=s*b.dx;b.y+=s*b.dy;b.left-=s;
       const victim=g.nearest(b);
-      if(dist(victim,b)<AI.acidHit){g.combat.hurt(def.damage,victim,'acid',b);return false}
+      if(dist(victim,b)<AI.acidHit+extraRadius(victim)){g.combat.hurt(def.damage,victim,'acid',b);return false}
       return b.left>0;
     });
   }

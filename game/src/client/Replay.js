@@ -1,4 +1,4 @@
-import { guns,aimedShot } from '../config/weapons.js';
+import { arsenal,aimedShot } from '../config/weapons.js';
 import { enemies } from '../config/enemies.js';
 import { finishes } from '../config/finishes.js';
 import { Effects } from '../render/Effects.js';
@@ -8,7 +8,7 @@ import { sprite } from '../render/iso/Pack.js';
 
 const hazards=[['barrel','Взрыв бочки'],['bomber','Взрывник']];
 const attacks=[['contact','Укус'],['heavy','Удар танка'],['jump','Прыгун'],['slam','Удар босса'],['acid','Кислота'],
-  ...guns.map((g,i)=>[i,g.short||g.name]),...hazards];
+  ...arsenal.map((g,i)=>[i,g.short||g.name]),...hazards];
 const targets={normal:'Зомби',runner:'Бегун',tank:'Танк',spitter:'Плевун',jumper:'Прыгун',gold:'Золотой',brute:'Толстяк',small:'Малыш',bomber:'Взрывник',boss:'Босс',human:'Выживший'};
 
 // This standalone page uses the actual painter and effect timeline, without
@@ -50,7 +50,7 @@ export function replay(sheet){
   const x=502,y=316;
   const mode=$('#headMode');
   function headAllowed(){
-    return aimedShot(guns[weapon])||weapon==='contact'||weapon==='heavy';
+    return aimedShot(arsenal[weapon])||weapon==='contact'||weapon==='heavy';
   }
   function isHead(){return headAllowed()&&mode.getAttribute('aria-pressed')==='true'}
   const takes=[...document.querySelectorAll('.takes button')];
@@ -115,7 +115,7 @@ export function replay(sheet){
   }
   function select(){
     const human=target.value==='human';
-    const list=human?attacks:[...guns.map((g,i)=>[i,g.short||g.name]),...hazards];
+    const list=human?attacks:[...arsenal.map((g,i)=>[i,g.short||g.name]),...hazards];
     if(!list.some(([key])=>key===weapon))weapon=human?'contact':2;
     $('#choices').replaceChildren();
     for(const [key,name] of list){
@@ -123,7 +123,7 @@ export function replay(sheet){
       const icon=document.createElement('canvas');icon.width=100;icon.height=64;
       const brush=new Painter(icon,sheet);
       const enemy={contact:4,heavy:9,jump:'jumper',slam:11,acid:'spitter',bomber:10,barrel:36};
-      brush.sprite(guns[key]?.icon??enemy[key],50,32,typeof key==='number'?110:78);
+      brush.sprite(arsenal[key]?.icon??enemy[key],50,32,typeof key==='number'?110:78);
       button.append(icon,name);button.onclick=()=>{weapon=key;toggle(true);reset()};
       $('#choices').append(button);
     }

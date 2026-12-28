@@ -56,12 +56,15 @@ if(event?.head_commit?.message?.includes('[check-live]')){
     const a=new RemoteSession(endpoint),b=new RemoteSession(endpoint);
     try{
       const map=highlands(80);
-      await a.connect({action:'create',layout:map,name:'Region A',first:1});
-      await b.connect({action:'join',code:a.code,name:'Region B'});
+      await a.connect({action:'create',layout:map,name:'Region A',skin:1001,first:1});
+      await b.connect({action:'join',code:a.code,name:'Region B',skin:1002});
       await a.poll();
       for(const s of [a,b]){
         const f=s.frame();
         assert.equal(f.arena.width,336000);
+        assert.equal(f.activeGun,27);
+        assert.equal(f.p.hp,150);
+        assert.deepEqual(f.players.map(p=>p.skin),[1001,1002]);
         assert.equal(f.players.length,2);
         assert.deepEqual(f.arena.layout.tiles,map.tiles);
         assert(Math.abs(f.p.x-map.items[0].x)<200);
