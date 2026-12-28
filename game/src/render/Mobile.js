@@ -48,7 +48,7 @@ export function mobileHud(hud,layout,timer){
   badge(30,bar-19,hpWidth-50,8,'#edeff0',4);
   c.fillStyle='#58b7ff';c.fillRect(32,bar-17,(hpWidth-54)*p.armor/GAME.armor,4);
   label(p.armor,hpWidth+1,bar-11,12);
-  const gun=guns[g.activeGun],ammo=g.activeGun?p.ammo+' / '+gun.cap:'∞';
+  const gun=guns[g.activeGun],ammo=p.reload?'Смена…':g.activeGun?p.ammo+' / '+gun.cap:'∞';
   const gy=compact?bar+9:6,gx=compact?10:128;
   if(compact)badge(gx,gy,121,35,'#fffff8ee');
   hud.sprite(gun.icon,gx+20,gy+18,36);

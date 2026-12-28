@@ -205,7 +205,8 @@ export class Hud extends Painter {
     this.rect(213,12,75,53,11,tiers[gun.tier][1],'#191c19',2);
     this.sprite(gun.icon,251,39,68);
     this.text(gun.short||gun.name,304,33,21,'#171914','left');
-    if(!this.g.activeGun&&this.g.p.gun)this.text('Нет патронов  ·  '+(guns[this.g.p.gun].short||guns[this.g.p.gun].name),304,58,14,'#bb4229','left');
+    if(this.g.p.reload)this.text('Перезарядка',304,59,17,'#bb4229','left');
+    else if(!this.g.activeGun&&this.g.p.gun)this.text('Нет патронов  ·  '+(guns[this.g.p.gun].short||guns[this.g.p.gun].name),304,58,14,'#bb4229','left');
     else if(gun.spin&&this.g.p.spin>0&&this.g.p.spin<.999){
       this.text('Раскрутка',304,57,15,'#af3919','left');
       this.rect(395,46,99,10,5,'#fff','#1b1b1a',2);

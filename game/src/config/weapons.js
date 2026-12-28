@@ -27,9 +27,35 @@ export const guns=[
  {name:'Два пистолета',short:'Парные',icon:'twin',tier:2,cap:90,delay:.115,power:2,range:820,noise:535,kick:6,
   offset:13,perk:'Стреляют по очереди'},
  {name:'Ракетница',icon:'rocket',tier:5,cap:9,delay:1.1,power:18,range:1180,noise:1140,kick:16,
-  radius:224,perk:'Взрыв при столкновении'}
+  radius:224,perk:'Взрыв при столкновении'},
+ {name:'Двустволка',icon:'double',tier:2,cap:28,delay:.19,power:2,range:320,noise:970,kick:15,pellets:11,mag:2,reload:.9,
+  perk:'Два быстрых залпа по 11 дробин'},
+ {name:'Парные ПП',icon:'twinsmg',tier:3,cap:160,delay:.048,power:1,range:520,noise:700,kick:4,offset:12,spread:.07,mag:40,reload:.65,
+  perk:'Две руки · очередь из 40 пуль'},
+ {name:'Лазерная винтовка',short:'Лазер',icon:'laser',tier:4,cap:48,delay:.24,power:4,range:1280,noise:230,kick:3,pierce:7,
+  perk:'Луч прошивает 7 целей'},
+ {name:'Дискомёт',icon:'disc',tier:4,cap:22,delay:.67,power:6,range:1200,noise:475,kick:7,pierce:6,disc:true,speed:735,
+  perk:'Пила режет до 6 целей на пути'},
+ {name:'Мачете',icon:'blade',tier:1,cap:120,delay:.29,power:7,range:127,noise:120,kick:5,cone:1.28,
+  perk:'Широкий тихий взмах · 120 ударов'},
+ {name:'Газовая граната',short:'Газ',icon:'gas',tier:3,cap:9,delay:1.25,power:2,range:520,noise:260,kick:3,radius:148,cloud:4,interval:.42,
+  perk:'Ядовитое облако на 4 с · задевает своих'},
+ {name:'Контактная мина',short:'Мина',icon:'mine',tier:3,cap:8,delay:.88,power:16,range:225,noise:110,kick:2,radius:164,arm:.33,trigger:77,lifetime:25,
+  perk:'Срабатывает на зомби и союзников'},
+ {name:'Магнум',icon:'magnum',tier:2,cap:48,delay:.39,power:6,range:860,noise:740,kick:11,pierce:2,mag:6,reload:.67,
+  perk:'Шесть выстрелов · пробивает две цели'},
+ {name:'Карабин',icon:'dmr',tier:3,cap:60,delay:.235,power:4,range:1180,noise:760,kick:8,mag:15,reload:.75,
+  perk:'Точный полуавтомат · магазин на 15'},
+ {name:'Импульсная пушка',short:'Импульс',icon:'pulse',tier:4,cap:32,delay:.62,power:3,range:325,noise:415,kick:9,cone:.8,pulse:true,
+  perk:'Отталкивает орду и отключает мины'},
+ {name:'Осколочная граната',short:'Граната',icon:'frag',tier:2,cap:10,delay:.85,power:13,range:580,noise:150,kick:3,radius:188,fuse:.37,
+  perk:'Короткий запал · отойди от круга'},
+ {name:'Тяжёлый пистолет',short:'Ястреб',icon:'hawk',tier:1,cap:63,delay:.255,power:4,range:830,noise:670,kick:8,mag:9,reload:.52,
+  perk:'Убойный пистолет на 9 патронов'},
+ {name:'Микро-ПП',icon:'micro',tier:1,cap:125,delay:.052,power:1,range:445,noise:520,kick:3,spread:.11,mag:25,reload:.46,
+  perk:'Ближний бой · быстрая смена магазина'}
 ];
 export function aimedShot(gun){
-  return !!gun&&!gun.cone&&!gun.links&&!gun.radius;
+  return !!gun&&!gun.disc&&!gun.cone&&!gun.links&&!gun.radius;
 }
 export const rareDrops=guns.flatMap((g,i)=>g.tier>=4?[i]:[]);

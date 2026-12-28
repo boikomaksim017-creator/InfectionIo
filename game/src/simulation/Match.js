@@ -56,7 +56,7 @@ export class Match {
       }
     }
     Object.assign(p,pos,{hp:GAME.health,armor:0,energy:0,wait:0,allyUntil:0,hurt:this.p?COOP.protection:0,
-      gun:0,ammo:0,spin:0,kick:0,slow:0,lastShot:0,rotor:0,angle:0,respawn:0,walk:false,shieldHit:false});
+      gun:0,ammo:0,load:0,reload:0,spin:0,kick:0,slow:0,lastShot:0,rotor:0,angle:0,respawn:0,walk:false,shieldHit:false});
   }
   nearest(point){
     let best=this.p;

@@ -111,7 +111,7 @@ export class Effects {
   }
   casing(ev){
     const gun=guns[ev.key];
-    if(typeof gun.icon==='string'&&gun.icon!=='twin'||gun.radius)return;
+    if(typeof gun.icon==='string'&&!gun.mag&&!gun.offset||gun.radius)return;
     const dx=Math.cos(ev.angle),dy=Math.sin(ev.angle),side=dx<0?-1:1;
     this.parts.push({casing:true,shell:!!gun.pellets,x:ev.x+dx*15,y:ev.y+23+dy*15,
       vx:-dy*side*135-dx*76,vy:dx*side*85-dy*80,height:32+this.splatterRandom()*19,

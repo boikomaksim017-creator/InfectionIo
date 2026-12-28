@@ -22,7 +22,7 @@ export class Combat {
     const {loot}=this.g;
     const old={x:item.x,y:item.y,gun:p.gun,ammo:p.ammo};
     p.gun=item.gun;p.ammo=item.ammo;
-    p.spin=p.kick=p.slow=0;
+    p.spin=p.kick=p.slow=p.load=p.reload=0;
     loot.splice(loot.indexOf(item),1);
     if(old.gun)loot.push(old);
   }
@@ -156,7 +156,7 @@ export class Combat {
       if(--budget===0){end=t;break}
     }
     if(budget)this.damageCover(wall,gun.power);
-    this.g.fx.push({x:origin.x,y:origin.y,dx:dx*end,dy:dy*end,sniper:!!gun.pierce,time:.09,total:.09});
+    this.g.fx.push({x:origin.x,y:origin.y,dx:dx*end,dy:dy*end,laser:gun.icon==='laser'||undefined,sniper:!!gun.pierce,time:.09,total:.09});
   }
   sweep(gun,angle,p=this.g.p){
     const {arena,foes,drums,fx}=this.g;
@@ -168,13 +168,19 @@ export class Combat {
       points.push({x:p.x+dx*limit,y:p.y+dy*limit});
       if(wall)walls.add(wall);
     }
+    if(gun.pulse){
+      for(const b of this.g.grenades){
+        const d=dist(b,p);
+        if(guns[b.type].arm&&d<=gun.range&&(b.x-p.x)*Math.cos(angle)+(b.y-p.y)*Math.sin(angle)>=d*Math.cos(gun.cone)&&arena.clear(p,b))b.left=0;
+      }
+    }
     for(const z of [...foes,...drums,...this.g.players]){
       if(z===p)continue;
       const d=dist(z,p)||1,dx=(z.x-p.x)/d,dy=(z.y-p.y)/d;
       if(d>gun.range||dx*Math.cos(angle)+dy*Math.sin(angle)<Math.cos(gun.cone)||arena.trace(p,dx,dy,d,0,passId).wall)continue;
       if(z.live){this.explode(z);continue}
       if(!(z.hp>0))continue;
-      this.strike(z,gun,dx,dy,gun.burn?COMBAT.flameForce:COMBAT.sawForce);
+      this.strike(z,gun,dx,dy,gun.pulse?AI.maxPush:gun.burn?COMBAT.flameForce:COMBAT.sawForce);
       if(gun.burn&&z.serial==null){z.burnOwner=p.serial;z.burn=gun.burn;z.burnWait??=gun.interval;z.interval=gun.interval}
     }
     for(const w of walls)this.damageCover(w,gun.power);
@@ -214,6 +220,13 @@ export class Combat {
     // The last heavy round can still be slowing the player when the pistol fires.
     p.slow=gun.mobility?Math.min(COMBAT.slowLimit,gun.delay+COMBAT.slowTail):0;
     if(type)p.ammo--;
+    if(gun.mag){
+      p.load=(p.load||0)+1;
+      if(p.load>=gun.mag||!p.ammo){
+        p.load=0;
+        if(p.ammo)p.wait=p.reload=gun.reload;
+      }
+    }
     g.emit('sound',{key:type,x:p.x,y:p.y,angle,owner:p.serial,spin:p.spin});
     g.horde.noise(p,gun.noise);
     if(gun.cone)return this.sweep(gun,angle,p);
@@ -223,7 +236,7 @@ export class Combat {
     let origin={x:p.x-dy*shift,y:p.y+dx*shift};
     if(!g.arena.clear(p,origin))origin={x:p.x,y:p.y};
     origin.passId=g.arena.coverAt(p)?.id;
-    if(gun.radius||gun.icon==='bow'){
+    if(gun.radius||gun.icon==='bow'||gun.disc){
       const left=gun.icon==='rocket'||gun.pierce?gun.range:Math.min(distance,gun.range);
       g.grenades.push({...origin,dx,dy,left,type,owner:p.serial,hit:[]});
     }else{
@@ -232,12 +245,38 @@ export class Combat {
       for(let i=-half;i<=half;i++)this.bullet(gun,angle+offset+i*GAME.pelletSpread,origin);
     }
   }
+  field(b,gun,dt){
+    const g=this.g;
+    b.age+=dt;
+    if(gun.cloud){
+      if(b.age>=gun.cloud){b.left=0;return}
+      b.next-=dt;
+      if(b.next>0)return;
+      b.next+=gun.interval;
+      for(const z of [...g.foes,...g.players]){
+        if(!z.hp||z.serial===b.owner||dist(b,z)>gun.radius||!g.arena.clear(b,z))continue;
+        const d=dist(b,z)||1;
+        this.strike(z,gun,(z.x-b.x)/d,(z.y-b.y)/d,0,b.owner,b.type);
+      }
+      return;
+    }
+    if(gun.arm){
+      if(b.age>=gun.lifetime){b.left=0;return}
+      if(b.age<gun.arm||![...g.foes,...g.players].some(z=>z.hp>0&&z.serial!==b.owner&&dist(z,b)<gun.trigger&&g.arena.clear(b,z)))return;
+    }else if(b.age<gun.fuse)return;
+    this.blast(b,gun.radius,gun.power,{kills:0,owner:b.owner});
+    b.left=0;
+  }
   projectile(b,dt){
-    const gun=guns[b.type],speed=gun.pierce?GAME.boltSpeed:gun.icon==='rocket'?GAME.rocketSpeed:GAME.projectileSpeed;
+    if(b.age!=null)return this.field(b,guns[b.type],dt);
+
+    const gun=guns[b.type],speed=gun.speed|| (gun.pierce?GAME.boltSpeed:gun.icon==='rocket'?GAME.rocketSpeed:GAME.projectileSpeed);
     const step=Math.min(speed*dt,b.left);
     const {hits,limit,wall}=this.trace(b,b.dx,b.dy,step);
     let travel=limit,contact=false;
+    const placed=gun.arm||gun.cloud||gun.fuse;
     for(const {target,t} of hits){
+      if(placed)break;
       if(gun.pierce&&!target.live){
         const key=target.serial!=null?'p'+target.serial:target.id;
         if(b.hit.includes(key))continue;
@@ -249,12 +288,18 @@ export class Combat {
     }
     b.x+=b.dx*travel;b.y+=b.dy*travel;b.left-=travel;
     if(contact||wall||b.left<=1e-8){
+      if(placed){
+        b.age=0;b.next=0;b.left=1;
+        if(wall){b.x-=b.dx*.1;b.y-=b.dy*.1}
+        return;
+      }
       if(gun.radius)this.blast(b,gun.radius,gun.power,{kills:0,owner:b.owner});
       else if(!contact)this.damageCover(wall,gun.power);
       b.left=0;
     }
   }
   step(dt,input,p=this.g.p){
+    p.reload=Math.max(0,(p.reload||0)-dt);
     p.wait-=dt;p.slow-=dt;p.kick=Math.max(0,p.kick-dt*GAME.recoilDecay);
     const gun=guns[this.active(p)];
     if(gun.spin){
@@ -267,7 +312,7 @@ export class Combat {
   world(dt){
     const g=this.g;
     for(const b of g.drums)if(b.live&&b.fuse&&(b.fuse-=dt)<=0)this.explode(b);
-    for(const b of g.grenades)this.projectile(b,dt);
+    for(const b of g.grenades)if(b.left>0||b.age==null)this.projectile(b,dt);
     g.grenades=g.grenades.filter(b=>b.left>0);
     for(const z of g.foes)if(z.hp>0&&z.burn>0){
       z.burn-=dt;z.burnWait-=dt;
