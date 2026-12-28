@@ -1,4 +1,5 @@
 import { LIFE,STRUCTURES,amount,affordable,plan } from '../config/survival.js';
+import { stockade } from '../world/Frontier.js';
 import { Arena } from '../world/Arena.js';
 import { isWall } from '../world/layout.js';
 import { dist } from '../core/math.js';
@@ -28,6 +29,8 @@ export function buildError(g,p,b,blocks,items){
   if(b.x-b.w<50||b.y-b.h<50||b.x+b.w>a.width-50||b.y+b.h>a.height-50)return 'Край карты';
   if([...g.players,...g.foes,a.start||a.objects.find(o=>o.t==='start')].some(q=>q&&touches(b,q,27)))return 'Отойди от прохода или точки старта';
   const overlaps=w=>Math.abs(w.x-b.x)<b.w+w.w&&Math.abs(w.y-b.y)<b.h+w.h;
+  const gates=g.survival.expeditions?.openings||g.survival.sites.flatMap(stockade).filter(b=>b.feature==='entry');
+  if(gates.some(overlaps))return 'Оставь проход ворот свободным';
   if(a.walls.some(overlaps)||blocks.some(overlaps))return 'Место занято';
   if([items,g.loot,g.drums].some(row=>row.some(q=>q.live!==false&&touches(b,q,17))))return 'Убери предметы под постройкой';
   const visible=[0,-.8,.8].some(t=>!Arena.traceWalls(a.walls,p,b.x-p.x+(b.turn?0:t*b.w),b.y-p.y+(b.turn?t*b.h:0),1).wall);

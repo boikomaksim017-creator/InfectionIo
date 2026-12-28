@@ -98,7 +98,7 @@ module.exports=async function survival(browser,file){
       await page.waitForFunction(()=>fixture.session.match.foes.some(z=>z.post));
       await page.evaluate(()=>{
         const g=fixture.session.match,s=g.survival.view(g.p).to;
-        g.p.x=s.x;g.p.y=s.y+160;g.follow();
+        g.p.x=s.x;g.p.y=s.y+24;g.follow();
       });
       await page.waitForSelector('#lifeSite:visible');await page.waitForTimeout(210);
       await page.screenshot({path:'diagnostics/frontier-fort.png'});
@@ -122,6 +122,38 @@ module.exports=async function survival(browser,file){
       await page.keyboard.press('g');await page.waitForFunction(()=>fixture.session.frame().p.bag.wood===10);
       await page.screenshot({path:'diagnostics/frontier-tools.png'});
       console.log('OUTPOST Chrome: guided expedition, guards, field gathering OK');
+      await page.keyboard.press('l');await page.click('[data-field="track.camp"]');
+      await page.waitForFunction(()=>fixture.session.frame().p.guide==='camp');
+      await page.evaluate(()=>{
+        const g=fixture.session.match,d=g.survival.view(g.p).to;
+        g.p.x=d.x;g.p.y=d.y;g.p.bag={wood:42,stone:3,cloth:3};
+        g.follow();g.survival.expeditions.update();
+      });
+      const project=async k=>{
+        await page.keyboard.press('b');
+        await page.click('[data-field="choose.'+k+'"]');
+      };
+      let total=0;
+      const place=async(x,y)=>{
+        const pos=await page.evaluate(([dx,dy])=>{
+          const p=fixture.session.frame().p,q=fixture.scene.screen({x:p.x+dx,y:p.y+dy});
+          const b=fixture.canvas.getBoundingClientRect();
+          return [b.left+q.x*b.width/1400,b.top+(80+q.y)*b.height/840];
+        },[x,y]);
+        await page.mouse.move(...pos);await page.keyboard.press('g');
+        await page.waitForFunction(n=>fixture.session.match.survival.base.all.length===n,++total);
+      };
+      await project('timber');await place(0,-168);await place(168,-168);await place(-168,-168);
+      await page.keyboard.press('t');
+      for(const s of [-1,1]){await place(236*s,-68);await place(236*s,100)}
+      await page.keyboard.press('t');await place(-168,200);await place(168,200);
+      await project('hatch');await place(0,200);await page.keyboard.press('Escape');
+      await page.screenshot({path:'diagnostics/frontier-base.png'});
+      await page.evaluate(()=>{fixture.session.match.p.y+=112;fixture.session.match.follow()});
+      await page.waitForFunction(()=>document.querySelector('#lifeAction').textContent.includes('Открыть'));
+      await page.keyboard.press('g');await page.waitForFunction(()=>fixture.session.match.survival.base.all.at(-1).open);
+      await page.keyboard.press('g');await page.waitForFunction(()=>!fixture.session.match.survival.base.all.at(-1).open);
+      console.log('OUTPOST Chrome: closed ten-panel perimeter, door opens and closes using G');
       assert.deepEqual(errors,[]);
       console.log('SURVIVAL Chrome file:// solo, build, compass, save, reload, online lobby and WS OK');
     }catch(error){

@@ -96,7 +96,12 @@ export class Field {
     else{
       if(op==='action')op=this.kind?'build.'+this.kind+'.'+this.turn:interact(g.survival)[0];
       if(op==='salvage'&&!confirm('Разобрать постройку? Вернётся часть материалов.'))return;
-      if(this.queue.length<5)this.queue.push(op);
+      if(this.queue.length<5){
+        if(op.startsWith('build.')){
+          const {x,y}=a.scene.aim();
+          this.queue.push({task:op,angle:Math.atan2(y,x),distance:Math.hypot(x,y)});
+        }else this.queue.push({task:op});
+      }
       if(op.startsWith('track.')||op.startsWith('build.')&&!STRUCTURES[this.kind]?.wall)this.kind=this.preview=this.tab=null;
     }
     this.draw(g);
@@ -122,7 +127,7 @@ export class Field {
       b.problem=!affordable(p.bag,STRUCTURES[this.kind].cost)?'Нет материалов':
         buildError(g,p,b,w.blocks,w.nodes);
     }
-    if(this.queue.length&&(!this.app.session.remote||!this.app.session.pending.task))input.task=this.queue.shift();
+    if(this.queue.length&&(!this.app.session.remote||!this.app.session.pending.task))Object.assign(input,this.queue.shift());
   }
   draw(g){
     if(!this.root)return;

@@ -90,7 +90,7 @@ export function plan(p,kind,angle,turn,blocks=[],distance=0){
       }else for(const v of [-1,1]){
         // Put the end grain against the other face, flush on the outside.
         if(turn)tryAt(q.x+s*(q.w-b.w),q.y+v*(q.h+b.h));
-        else tryAt(q.x+s*(q.w+b.w),q.y+v*(q.h-b.h));
+        else tryAt(q.x+s*(b.w-q.w),q.y+v*(q.h+b.h));
       }
     }
   }

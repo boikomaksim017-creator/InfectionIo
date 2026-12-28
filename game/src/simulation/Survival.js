@@ -61,17 +61,20 @@ export class Survival {
   enter(p,saved){
     if(saved){
       const {id,serial,name}=p;Object.assign(p,saved,{id,serial,name});
-      if(this.g.arena.solid(p.x,p.y))this.spawn(p);
+
     }else{
       p.bag={...LIFE.start};p.guide='nearest';p.home=0;
       p.food=p.water=100;p.virus=p.blocked=p.lossTime=p.lost=0;
     }
     this.expeditions.update(true);
+    if(p.hp&&this.g.arena.solid(p.x,p.y))this.spawn(p);
     say(p,'G · добыча    B · база    L · вылазки');
   }
   spawn(p){
     const {arena}=this.g;
     const home=this.base.all.find(b=>b.id===p.home)||arena.start;
+    p.x=home.x;p.y=home.y;
+    this.expeditions.update(true);
     for(let r=78;r<=650;r+=55)for(let i=0;i<12;i++){
       const x=home.x+r*Math.cos(i*TAU/12),y=home.y+r*Math.sin(i*TAU/12);
       if(x>40&&x<arena.width-40&&y>55&&y<arena.height-55&&!arena.solid(x,y)&&

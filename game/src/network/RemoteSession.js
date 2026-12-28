@@ -159,7 +159,8 @@ export class RemoteSession {
     this.motion.step(elapsed,raw,this.seq+1);
     const prev=this.sent;
     const urgent=raw.task||!prev||raw.dx!==prev.dx||raw.dy!==prev.dy||raw.swap||!!raw.trigger!==prev.trigger;
-    this.pending={...raw,task:this.pending.task||raw.task,swap:raw.swap||this.pending.swap,trigger:raw.trigger||(!prev?.trigger&&this.pending.trigger)};
+    const placement=this.pending.task?.startsWith('build.')?{angle:this.pending.angle,distance:this.pending.distance}:null;
+    this.pending={...raw,...placement,task:this.pending.task||raw.task,swap:raw.swap||this.pending.swap,trigger:raw.trigger||(!prev?.trigger&&this.pending.trigger)};
     onEvents(this.events,this.current.clock);
     this.events=[];
     this.elapsed+=elapsed*1000;

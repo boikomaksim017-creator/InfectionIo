@@ -16,7 +16,10 @@ export class Expeditions {
     this.state=new Map(data?.state||[]);
     this.places=data?.places||districts(a,[...a.objects,...w.nodes,...w.base.all,...g.loot]);
     this.patches=new Map();this.active=[];this.live=[];this.openings=[];
-    this.update(true);
+    // The player position is assigned after deserializing the world. Keep
+    // previously loaded defenses until the first real survivor enters.
+    this.active=this.places.filter(q=>q.awake);
+    this.rebuild();
   }
   save(){
     return {state:[...this.state],places:this.places};
@@ -37,7 +40,7 @@ export class Expeditions {
     for(const o of this.raw)a.objects[o.id].felled=!!this.state.get(o.id)?.until;
     const natural=[];
     for(const list of this.patches.values())for(const o of list){
-      if(this.state.get(o.id)?.until||this.w.base.all.some(b=>touches(o,b,24)))continue;
+      if(this.state.get(o.id)?.until||this.w.base.all.some(b=>touches(o,b,0)))continue;
       natural.push(o);
     }
     this.live=[...natural,...this.raw.filter(o=>!this.state.get(o.id)?.until)];
@@ -53,7 +56,7 @@ export class Expeditions {
     const spots=[[-202,26],[80,-175],[230,-70],[-60,112],[215,222]];
     for(let i=0;i<loot.length;i++)w.nodes.push({x:s.x+spots[i][0],y:s.y+spots[i][1],kind:loot[i],ready:0,post:s.id});
     if(s.kind==='fort'){
-      for(const [x,y,gun] of [[-237,-238,5],[286,-218,4],[114,49,[6,8,15,22][Math.floor(g.random()*4)]]]){
+      for(const [x,y,gun] of [[-355,14,5],[286,-218,4],[114,49,[6,8,15,22][Math.floor(g.random()*4)]]]){
         g.loot.push({x:s.x+x,y:s.y+y,gun,ammo:guns[gun].cap});
       }
     }
@@ -154,7 +157,7 @@ export class Expeditions {
   passage(p){
     const gate=this.gate(p);
     if(!gate)return 'Подойди к воротам';
-    if(gate.open&&this.w.base.intersects(gate))return 'Проход занят';
+    if(gate.open&&(this.w.base.intersects(gate)||this.w.base.all.some(b=>touches(gate,b,0))))return 'Проход занят';
     const s=this.active.find(a=>a.id===gate.site);
     s.open=!s.open;this.rebuild();
     return s.open?'Ворота открыты':'Ворота закрыты';

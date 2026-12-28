@@ -58,19 +58,22 @@ export class Peer {
     this.seq=next.seq;
     this.swap ||= next.swap;
     this.tap ||= next.trigger;
-    if(next.task&&!this.task)this.task=next.task;
+    if(next.task&&!this.task){
+      this.task=next.task;
+      if(next.task.startsWith('build.'))this.placement={angle:next.angle,distance:next.distance};
+    }
     this.input=next;
     this.lastSeen=now;
   }
   consume(now){
     if(!this.input||now-this.lastSeen>NET.idleMs){
-      this.task=undefined;
+      this.task=this.placement=undefined;
       this.swap=this.tap=false;
       return;
     }
-    const input={...this.input,task:this.task,swap:this.swap,trigger:this.tap||this.input.trigger};
+    const input={...this.input,...this.placement,task:this.task,swap:this.swap,trigger:this.tap||this.input.trigger};
     this.swap=this.tap=false;
-    this.task=undefined;
+    this.task=this.placement=undefined;
     this.ack=input.seq;
     return input;
   }
