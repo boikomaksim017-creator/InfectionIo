@@ -30,6 +30,10 @@ function placement(){
   };
   Room.prototype.step=function(now){
     if(this.game.tick===this.startTick+600)arrange(this.game,true);
+    if(this.game.tick===this.startTick+1540){
+      const {x,y}=this.game.arena.start;
+      for(const p of this.game.players)Object.assign(p,{x,y});
+    }
     step.call(this,now);
   };
 }
@@ -66,7 +70,7 @@ module.exports=async function regionLoad(){
     const start=Math.max(...clients.map(s=>s.tick));
     const full=await post({action:'join',code});
     assert.match(full.error,/заполнена/);
-    const stages=[['spread',120,570],['packed',660,960],['packedFire',1020,1500]].map(([name,from,to])=>({
+    const stages=[['spread',120,570],['packed',660,960],['packedFire',1020,1500],['stacked',1560,1860]].map(([name,from,to])=>({
       name,from,to,bytes:0,acks:[],applied:[],gaps:[],counts:new Map(),visible:[],alive:[],foes:[],shots:0,
       first:Infinity,last:0,low:Infinity,high:0
     }));
@@ -125,7 +129,7 @@ module.exports=async function regionLoad(){
         const t=s.tick-start,i=s.id-1;
         const angle=Math.atan2(Math.floor(i/10)-4.5,i%10-4.5)+.1*Math.sin(t/15);
         const dir=(Math.floor(t/18)+i)%2?1:-1;
-        const input=command(++s.seq,{dx:dir,dy:0,angle,distance:700,trigger:t<600||t>=960});
+        const input=command(++s.seq,{dx:t>=1500?0:dir,dy:0,angle,distance:700,trigger:t<600||t>=960});
         const data={input,since:s.tick};
         if(s.seq===1)Object.assign(data,{stream:1,compact:1,push:1,version:PROTOCOL,code,token:s.token});
         const now=performance.now();
@@ -133,7 +137,7 @@ module.exports=async function regionLoad(){
         s.ws.send(JSON.stringify(data));
       }
     },33);
-    while(Math.min(...clients.map(s=>s.tick))<start+1506){
+    while(Math.min(...clients.map(s=>s.tick))<start+1866){
       await wait(250);
       assert.equal(errors.length,0,JSON.stringify(errors.slice(0,4)));
       if(performance.now()-began>65000)throw Error('regional timeout at tick '+clients[0].tick);

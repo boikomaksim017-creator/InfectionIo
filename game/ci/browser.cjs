@@ -13,6 +13,7 @@ async function run(){
   fs.mkdirSync('diagnostics',{recursive:true});
   try{
     browser=await chromium.launch({channel:'chrome',headless:true});
+    await require('./region-chrome.cjs')(browser);
     await require('./editor.cjs')(browser,'http://127.0.0.1:'+server.address().port);
     await require('./places.cjs')(browser,'http://127.0.0.1:'+server.address().port);
     await require('./wardrobe.cjs')(browser,'http://127.0.0.1:'+server.address().port);

@@ -25,7 +25,9 @@ export function channel(socket,service){
   }
   function push(now){
     if(ended||now-lastInput>NET.pushIdleMs)return stop();
-    if(busy||now-lastSent<NET.streamMs-3)return;
+    // A regional clock already paces the whole room. Staggered send times at
+    // the back of a large fan-out must not suppress the next shared tick.
+    if(busy||(!service.paced&&now-lastSent<NET.streamMs-3))return;
     try{
       const packet=service.push(seat,now);
       if(!packet)return stop();

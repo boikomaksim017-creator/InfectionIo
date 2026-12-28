@@ -49,7 +49,7 @@ export class RegionHost {
       return {room,peer};
     };
     channel(socket,{
-      actor:true,
+      actor:true,paced:true,
       handle:(data,now,timer,pushing)=>{
         const {room,peer}=lookup(data,now);
         peer.accept(data.input,now);

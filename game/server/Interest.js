@@ -72,7 +72,10 @@ export class Interest {
       packs:g.packs.filter(q=>nearby(q,at)&&q.members.filter(z=>z.hp>0&&z.home).length>=4).map(({x,y})=>({x,y}))};
     for(const key of ['loot','supplies','drums','grenades','acid','fx']){
       frame[key]=[];
-      for(const q of g[key])if(nearby(q,at))frame[key].push({...q});
+      for(const q of g[key])if(nearby(q,at)){
+        if(key==='supplies'&&q.cool>0)continue;
+        frame[key].push({...q});
+      }
     }
     const events=peer.events;
     peer.events=[];
