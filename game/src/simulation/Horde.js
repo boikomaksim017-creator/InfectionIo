@@ -174,7 +174,7 @@ export class Horde {
         g.acid.push({x:z.x,y:z.y,dx:(z.aim.x-z.x)/len,dy:(z.aim.y-z.y)/len,left:def.reach});
       }else if(z.type==='jumper')z.flight=def.duration;
       else if(z.type==='bomber'){
-        z.hp=0;g.emit('blood',{x:z.x,y:z.y,type:z.type,dx:0,dy:0,lethal:true,explosive:true});
+        z.hp=0;g.emit('blood',{x:z.x,y:z.y,type:z.type,id:z.id,weapon:'bomber',dx:0,dy:0,lethal:true,explosive:true});
         g.combat.blast(z,def.radius,def.power);
       }else{
         for(const a of g.players)if(a.hp&&dist(a,z)<def.radius&&arena.clear(z,a))g.combat.hurt(def.damage,a,'slam',z);
