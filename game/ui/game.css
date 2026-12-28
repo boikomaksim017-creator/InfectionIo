@@ -248,3 +248,24 @@ main:has(#touchControls:not([hidden])) #expand:active{background:#c9f642}
 #touchSettings>div{flex-wrap:wrap}
 @media (pointer:coarse) and (orientation:portrait){#perfPanel{top:14%;font-size:10px}}
 @media (pointer:coarse) and (orientation:landscape){#perfPanel{top:16%;font-size:10px}}
+#atlasLink,.cityPack a{color:#34584a;text-decoration:underline;text-underline-offset:3px}
+body.cityPack{background:#f6f5e9;display:block;height:auto;overflow:auto;touch-action:auto;padding:0 max(5vw,16px) 60px;color:#21312e}
+.cityPack header,.packHead,.packTitle,.cityPack nav button{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cityPack header{padding:21px 0;border-bottom:2px solid;font-size:14px}
+.cityPack h1{font-size:clamp(44px,7vw,100px);margin:7px 0}
+.packHead{flex-wrap:wrap;padding:32px 0}
+.packGrid{display:grid;grid-template-columns:235px minmax(0,1fr);gap:4vw}
+.cityPack button{font-size:16px;padding:12px 20px;box-shadow:3px 4px #20312d;color:#20312d}
+.cityPack nav button{width:100%;margin-bottom:4px;box-shadow:none;background:transparent;border:0;text-align:left;font-size:15px;padding:10px 12px}
+.cityPack nav button:hover{background:#e2e8d2}
+.cityPack nav button[aria-pressed=true]{background:#243a35;color:#e0fa90}
+.cityPack nav span{font-size:12px;opacity:.72}
+.packTitle{margin:0 0 16px}
+.packTitle h2{margin:0;font-size:24px}
+#art{border:2px solid;border-radius:16px;padding:12px;background:radial-gradient(#9fb1a9 1px, transparent 1px) 0 0/19px 19px,#dde4d9}
+#art canvas{cursor:default}
+.cityPack p{font-size:14px;color:#546459}
+@media(max-width:750px){
+ .packGrid{display:block}.cityPack nav{display:flex;overflow:auto;margin-bottom:18px}
+ .cityPack nav button{white-space:nowrap;width:auto}.cityPack small{font-size:11px}
+}

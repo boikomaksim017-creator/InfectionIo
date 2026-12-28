@@ -120,17 +120,19 @@ export class Controls {
   }
   project(p,view){
     if(this.direction===null)return;
-    const mouse=this.app.mouse;
+    const {mouse,scene}=this.app;
+    const screen=a=>scene?.cam?scene.screen(a):{x:a.x-view.x,y:a.y-view.y};
     if(this.assist&&this.shot?.el===this.fire){
       const game=this.app.scene.g;
-      const target=assistedTarget(p,view,game.foes,guns[game.activeGun],game.arena.walls,game.coverId,this.direction);
+      const target=assistedTarget(p,view,game.foes,guns[game.activeGun],game.arena.walls,game.coverId,this.direction,scene.cam?screen:null);
       if(target){
-        mouse.x=target.x-view.x;mouse.y=target.y-view.y+SCREEN.top;
+        const q=screen(target);mouse.x=q.x;mouse.y=q.y+SCREEN.top;
         return;
       }
     }
-    mouse.x=p.x-view.x+Math.cos(this.direction)*190;
-    mouse.y=p.y-view.y+SCREEN.top+Math.sin(this.direction)*190;
+    const pos=screen(p);
+    mouse.x=pos.x+Math.cos(this.direction)*190;
+    mouse.y=pos.y+SCREEN.top+Math.sin(this.direction)*190;
   }
   drag(e,kind,el){
     if(kind==='aim'){this.aim(e);return}
@@ -179,13 +181,16 @@ export class Controls {
 }
 
 // Aim assistance is optional and only selects an angle. Server collision and damage stay unchanged.
-export function assistedTarget(p,view,foes,gun,walls,cover,direction=null){
+export function assistedTarget(p,view,foes,gun,walls,cover,direction=null,screen=null){
   let target=null,best=gun.range;
   for(const z of foes){
-    if(z.hp<=0||z.x<view.x||z.x>view.x+view.w||z.y<view.y||z.y>view.y+view.h)continue;
+    const q=screen?screen(z):{x:z.x-view.x,y:z.y-view.y};
+    if(z.hp<=0||q.x<0||q.x>view.w||q.y<0||q.y>view.h)continue;
     const dx=z.x-p.x,dy=z.y-p.y,d=Math.hypot(dx,dy);
     if(d>best||d<=(gun.radius||0))continue;
-    if(direction!==null&&Math.cos(Math.atan2(dy,dx)-direction)<Math.cos(Math.PI/12))continue;
+    const a=screen?screen(p):null;
+    const angle=a?Math.atan2(q.y-a.y,q.x-a.x):Math.atan2(dy,dx);
+    if(direction!==null&&Math.cos(angle-direction)<Math.cos(Math.PI/12))continue;
     const blocked=Arena.traceWalls(walls,p,dx,dy,1,0,gun.icon==='saw'?null:cover).wall;
     if(!blocked){target=z;best=d}
   }

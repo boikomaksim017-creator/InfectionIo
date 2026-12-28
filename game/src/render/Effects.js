@@ -201,11 +201,14 @@ export class Effects {
       if(!this.painter.inView(f.x,f.y,130))continue;
       const t=clamp((this.clock-f.born)/.88,0,1),boost=f.value>=40;
       const size=(boost?34:26)*(1+.28*Math.sin(Math.min(t*4,1)*Math.PI));
-      const y=f.y-42-67*Math.sqrt(t);
+      const cam=this.painter.cam;
+      const pos=cam?this.painter.screen(f):f;
+      const x=cam?cam.x+(pos.x-cam.w/2)/cam.zoom:pos.x;
+      const y=(cam?cam.y+(pos.y-cam.h/2)/cam.zoom:pos.y)-42-67*Math.sqrt(t);
       this.painter.c.font='italic 900 '+Math.round(size)+'px Arial';
       this.painter.c.globalAlpha=Math.min(1,(1-t)*4);
-      this.painter.c.lineWidth=6;this.painter.c.strokeStyle='#122013';this.painter.c.strokeText('+'+f.value,f.x,y);
-      this.painter.c.fillStyle=boost?'#ffdc35':'#d0ff46';this.painter.c.fillText('+'+f.value,f.x,y);
+      this.painter.c.lineWidth=6;this.painter.c.strokeStyle='#122013';this.painter.c.strokeText('+'+f.value,x,y);
+      this.painter.c.fillStyle=boost?'#ffdc35':'#d0ff46';this.painter.c.fillText('+'+f.value,x,y);
     }
     this.painter.c.restore();
   }

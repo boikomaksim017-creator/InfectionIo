@@ -23,7 +23,7 @@
   <div class="padActions"><button id="touchSwap">Оружие</button><button id="touchMenu">Меню</button></div>
   <div class="pad" id="firePad" aria-label="Огонь при полном отклонении"><i id="fireKnob"></i><b>ОГОНЬ</b></div>
 </div>
-<section><article><small>STICK CITY　 /　 V {{VERSION}}</small><h1>INFECTION.IO</h1>
+<section><article><small>КАРАНТИН　 /　 V {{VERSION}}</small><h1>INFECTION.IO</h1>
 <div id="result">Переживи 10 волн и встреть босса в финале<br>Стреляй поверх баррикад, подойдя вплотную</div>
 <p class="keyHelp">WASD — движение　·　ЛКМ — огонь<br>E — взять оружие　·　Esc — пауза</p>
 <p class="touchHelp">Слева ходи, справа целься<br>Для огня оттяни правый стик до упора</p>
@@ -45,7 +45,9 @@
 </select><span id="rules">Старт со второй волны и дальше — тренировка без рекорда</span></div>
 <button id="launch" disabled>Загрузка…</button><button id="coopOpen">Кооператив</button><button id="editMap" disabled>Редактор карт</button><button id="mainMenu" hidden>В меню</button><div class="gameTools"><button id="sound" title="Включить или выключить звук (M)">Звук вкл.</button><button type="button" id="fullMenu">На весь экран</button></div>
 <details id="touchSettings"><summary>Управление и эффекты</summary>
-  <div><label class="touchOption">Размер стиков <select id="padSize"><option value="small">Меньше</option><option value="medium" selected>Обычный</option><option value="large">Больше</option></select></label>
+  <div><label><input id="iso" type="checkbox" checked> Изометрия</label>
+  <a href="?atlas" target="_blank" rel="noopener" id="atlasLink">Атлас города ↗</a>
+  <label class="touchOption">Размер стиков <select id="padSize"><option value="small">Меньше</option><option value="medium" selected>Обычный</option><option value="large">Больше</option></select></label>
   <label class="touchOption"><input id="assist" type="checkbox"> Автоприцел в направлении стика</label>
   <label><input id="shake" type="checkbox"> Тряска камеры</label>
   <label id="hapticRow"><input id="vibration" type="checkbox"> Вибрация при стрельбе</label>

@@ -13,6 +13,7 @@ async function run(){
   fs.mkdirSync('diagnostics',{recursive:true});
   try{
     browser=await chromium.launch({channel:'chrome',headless:true});
+    await require('./iso.cjs')(browser,'http://127.0.0.1:'+server.address().port);
     for(let i=0;i<2;i++){
       const context=await browser.newContext({viewport:{width:1400,height:840}});
       const p=await context.newPage();

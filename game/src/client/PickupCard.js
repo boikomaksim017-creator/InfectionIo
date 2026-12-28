@@ -60,7 +60,8 @@ export class PickupCard {
     }
     const canvas=app.canvas,w=canvas.clientWidth,h=canvas.clientHeight;
     const scale=mobile?w/view.w:w/SCREEN.width;
-    const px=(g.p.x-view.x)*scale,py=(g.p.y-view.y+(mobile?0:SCREEN.top))*scale;
+    const anchor=scene.screen(g.p);
+    const px=anchor.x*scale,py=(anchor.y+(mobile?0:SCREEN.top))*scale;
     // In landscape the sticks share the field. Reserve their actual size, including large pads.
     const landscape=mobile&&matchMedia('(orientation:landscape)').matches;
     const inset=landscape?Math.ceil(app.controls.fire.offsetWidth+w*.035+9):6;
