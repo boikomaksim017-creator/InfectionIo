@@ -67,7 +67,10 @@ export function replay(sheet){
       if(human)fx.wound(event);else fx.bleed(event);
       fx.finish(event,take);triggered=true;
     }
-    if(t>=0)fx.step([],t);
+    if(t>=0){
+      while(fx.clock+1/60<t)fx.step([],fx.clock+1/60);
+      fx.step([],t);
+    }
     c.save();c.translate(560,310);
     const zoom=type==='boss'?1.5:spec.travel>90?1.84:2.45;
     c.scale(zoom,zoom);c.translate(-x-spec.travel*.4,-y+8);

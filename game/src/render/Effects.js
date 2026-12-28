@@ -1,3 +1,4 @@
+import { project,sole } from './iso/Projection.js';
 import { planFinish } from './Finish.js';
 import { drawFinish } from './Remains.js';
 import { clamp,variation } from '../core/math.js';
@@ -117,8 +118,8 @@ export class Effects {
     this.trimParts();
     return true;
   }
-  addPool(x,y,r,angle,ttl,tone='normal'){
-    this.pools.push({x,y,r,angle,ttl,tone,born:this.clock,variant:Math.floor(this.splatterRandom()*3)});
+  addPool(x,y,r,angle,ttl,tone='normal',born=this.clock){
+    this.pools.push({x,y,r,angle,ttl,tone,born,variant:Math.floor(this.splatterRandom()*3)});
     this.trimPools();
   }
   trimPools(){
@@ -153,10 +154,12 @@ export class Effects {
   bleed(z){
     const scale=bloodScale(z.type),a=Math.atan2(z.dy,z.dx),feet=z.y+24*scale;
     const offset=(z.lethal?12:29)*scale;
+    const spread=z.weapon===4?.36:z.weapon===9?3.55:z.weapon===10?.65:z.weapon===2?1.19:1.75;
+    const reach=z.weapon===4?238:z.scatter?179:z.weapon===8?48:132;
     this.addPool(z.x+z.dx*offset,feet+z.dy*offset,(z.lethal?63:21)*scale,a,
       (z.lethal?24:11)+this.splatterRandom()*5,z.type);
     this.drops(z.x,feet,a,z.type,scale,z.lethal?(z.explosive?34:25):9,
-      z.lethal?(z.scatter?179:132):79,z.explosive?6.28:1.75,true);
+      z.lethal?reach:79,z.explosive?6.28:spread,true);
   }
   drops(x,y,a,tone,scale,count,reach,spread,stick){
     if(!this.painter.inView(x,y,360))return;
@@ -175,7 +178,7 @@ export class Effects {
     let n=0;
     for(const d of this.spray){
       if(this.clock-d.born<d.flight)this.spray[n++]=d;
-      else if(d.stick)this.addPool(d.x+d.ex,d.y+d.ey,d.r*1.35,Math.atan2(d.ey,d.ex),12+4*this.splatterRandom(),d.tone);
+      else if(d.stick)this.addPool(d.x+d.ex,d.y+d.ey,d.r*1.35,Math.atan2(d.ey,d.ex),12+4*this.splatterRandom(),d.tone,d.born+d.flight);
     }
     this.spray.length=n;
     n=0;
@@ -218,8 +221,12 @@ export class Effects {
     for(const d of this.spray){
       if(!this.painter.inView(d.x,d.y,310))continue;
       const t=clamp((this.clock-d.born)/d.flight,0,1);
-      const x=d.x+d.ex*t,y=d.y+d.ey*t-(1-t)*(d.h+4*d.arc*t);
-      const angle=Math.atan2(d.ey+d.h-4*d.arc*(1-2*t),d.ex);
+      const cam=this.painter.cam;
+      const foot=cam?project(d.x-cam.x,d.y-cam.y):null;
+      const v=cam?project(d.ex,d.ey):{x:d.ex,y:d.ey};
+      const x=(cam?cam.x+foot.x:d.x)+v.x*t;
+      const y=(cam?cam.y+foot.y+sole*.58:d.y)+v.y*t-(1-t)*(d.h+4*d.arc*t);
+      const angle=Math.atan2(v.y+d.h-4*d.arc*(1-2*t),v.x);
       const r=d.r*(1-.35*t),long=r*(1.18+1.15*(1-t));
       this.painter.c.beginPath();this.painter.c.ellipse(x,y,long,r,angle,0,Math.PI*2);
       this.painter.c.lineWidth=1.4;this.painter.c.strokeStyle=inks[d.tone][0];this.painter.c.fillStyle=inks[d.tone][d.shade];this.painter.c.fill();this.painter.c.stroke();

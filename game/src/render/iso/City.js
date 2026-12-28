@@ -114,7 +114,7 @@ export class City {
     c.save();c.translate(cam.x,cam.y);c.scale(cam.zoom,cam.zoom);c.translate(-cam.x,-cam.y);
     this.floor(s);
     s.effects.drawBodies();
-    c.save();this.plane(s);s.effects.drawParts();s.effects.drawSpray();c.restore();
+    c.save();this.plane(s);s.effects.drawParts();c.restore();s.effects.drawSpray();
     // Upright sprites use their original world anchor. Never mutate a network frame.
     const at=(p,draw)=>{
       const q=project(p.x-cam.x,p.y-cam.y);
