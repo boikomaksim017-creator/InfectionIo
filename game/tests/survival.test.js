@@ -64,9 +64,12 @@ test('turret needs ammo, sees enemies and stops behind walls, collector fills',(
   w.base.step(.1);assert.equal(z.hp,z.maxHp);
   act('service');w.base.step(.1);assert.equal(b.ammo,LIFE.reload-1);assert(z.hp<z.maxHp);
   assert(z.target);g.foes=[];
-  act('build.rain.0',Math.PI);const tank=w.base.all.find(q=>q.kind==='rain');assert(tank);
+  act('build.rain.0',Math.PI);assert.equal(w.base.all.length,1,'must not block the common spawn');
+  act('build.rain.0',Math.PI/2);const tank=w.base.all.find(q=>q.kind==='rain');assert(tank);
   w.base.step(151);assert.equal(tank.level,1);
   p.x=tank.x+72;p.y=tank.y;act('service');assert.equal(p.bag.water,1);
+  z.x=2*tank.x-b.x;z.y=2*tank.y-b.y;g.foes=[z];
+  const ammo=b.ammo;w.base.step(1);assert.equal(b.ammo,ammo);
 });
 test('a solo death drops one bag and the local loop resumes without ending the world',()=>{
   const s=new LocalSession(map,302),g=s.match,w=new Survival(g);

@@ -53,7 +53,8 @@ export class Outpost {
     }
     if(op==='salvage'){
       if(b.store&&amount(b.store))return 'Сначала опустоши склад';
-      if(b.ammo||b.level)return 'Внутри ещё есть запасы';
+      if(b.level)return 'Сначала набери воду';
+      if(b.ammo>=LIFE.reload)return 'В турели есть патроны';
       const bag={};
       for(const [k,n] of Object.entries(a.cost))if(n>1)bag[k]=Math.floor(n/2);
       this.world.drop(b,bag);b.hp=0;this.clean();

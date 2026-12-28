@@ -170,7 +170,10 @@ export class Survival {
       this.migrate();this.next=g.clock+LIFE.packDelay+g.random()*LIFE.packJitter;
     }
     this.base.step(dt);
-    if(g.tick%GAME.hz===0)this.bags=this.bags.filter(b=>b.until>g.clock);
+    if(g.tick%GAME.hz===0){
+      this.bags=this.bags.filter(b=>b.until>g.clock);
+      for(const q of this.nodes)if(q.ready&&q.ready<=g.clock&&g.players.some(p=>p.hp&&dist(p,q)<370))q.ready=g.clock+60;
+    }
     for(const e of g.events)if(e.kind==='wound'&&e.loss&&!e.friendly&&
       ['contact','jump','slam','acid','heavy'].includes(e.cause)){
       const p=g.players.find(t=>t.serial===e.serial);

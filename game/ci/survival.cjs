@@ -1,0 +1,95 @@
+// Run from GitHub Actions only. Use real HTTP/WS sessions and restart the
+// sandboxed workerd instance on the same isolated storage directory.
+const fs=require('node:fs');
+const {pathToFileURL}=require('node:url');
+const assert=require('node:assert/strict');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+module.exports=async function survival(browser,file){
+  const {Miniflare}=require(process.env.RUNNER_TEMP+'/arena-runtime/node_modules/miniflare');
+  const {RemoteSession}=await import('../src/network/RemoteSession.js');
+  const source=fs.readFileSync('dist/arena/index.js','utf8');
+  const script=source.replace('new GameApp(document.querySelector','window.fixture=new GameApp(document.querySelector');
+  const path=fs.mkdtempSync(process.env.RUNNER_TEMP+'/life-');
+  const open=()=>new Miniflare({modules:true,script,compatibilityDate:'2025-10-01',d1Databases:['DB'],
+    durableObjects:{ARENAS:{className:'MatchActor',useSQLite:true}},durableObjectsPersist:path});
+  const errors=[];
+  let mf=open(),clients=[],code;
+  const connect=async (action,i)=>{
+    const s=new RemoteSession(new URL('/api',await mf.ready).href);
+    await s.connect({action,code,profile:String(i).repeat(48),name:'Тест'+i});clients.push(s);
+    return s;
+  };
+  const play=async ms=>{
+    const start=performance.now();let last=start;
+    while(performance.now()-start<ms){
+      const now=performance.now();
+      for(const s of clients){
+        assert(!s.error,s.error);
+        s.advance((now-last)/1000,()=>({dx:0,dy:0,angle:0}),()=>{});
+      }
+      last=now;await wait(16);
+    }
+  };
+  const close=async()=>{
+    await Promise.all(clients.map(s=>s.close()));clients=[];await mf.dispose();
+  };
+  try{
+    const host=await connect('survival',1);code=host.code;
+    assert(/^S[A-F0-9]{5}$/.test(code));
+    assert(host.frame().survival);assert.equal(host.frame().players.length,1);
+    host.pending={task:'build.chest.0'};await host.poll();
+    await wait(100);
+    const guest=await connect('join',2);
+    assert.equal(guest.frame().survival.blocks.length,1);
+    await play(1050);
+    for(const s of clients)assert.equal(s.transport,'WS');
+    assert.equal(host.frame().p.bag.wood,1);assert.equal(guest.frame().p.bag.wood,6);
+    await host.close();clients.shift();await play(320);
+    assert.equal(guest.frame().players.length,1);
+    const tick=guest.decoder.tick;
+    await close();mf=open();
+    const back=await connect('join',1);
+    assert(back.decoder.tick>=tick);
+    assert.equal(back.frame().p.bag.wood,1);
+    assert.equal(back.frame().survival.blocks[0].kind,'chest');
+    assert.equal(back.frame().players.length,1);
+    console.log('SURVIVAL shared HTTP + WS, host departure, world and inventory after workerd restart OK');
+    const page=await browser.newPage({viewport:{width:1400,height:840}});
+    page.setDefaultTimeout(7500);page.on('pageerror',e=>{errors.push(e.message);console.log('SURVIVAL UI error',e.message)});
+    try{
+      await page.goto(pathToFileURL(file).href);
+      await page.waitForSelector('#launch:enabled');
+      await page.click('#longPlay');await page.click('#lifeSolo');
+      await page.waitForSelector('#lifeStats:visible');
+      await page.keyboard.press('b');
+      await page.waitForSelector('[data-field="choose.chest"]');
+      await page.screenshot({path:'diagnostics/survival-build.png'});
+      await page.click('[data-field="choose.chest"]');
+      await page.mouse.move(1040,480);await page.keyboard.press('g');
+      await page.waitForFunction(()=>document.querySelector('#lifeNotice').textContent.includes('готово'));
+      await page.keyboard.press('i');
+      await page.waitForSelector('#lifePanel:visible');
+      await page.click('#lifeTabs [data-field="route"]');
+      await page.click('[data-field="track.meds"]');
+      await page.waitForFunction(()=>document.querySelector('#lifeRoute').textContent.includes('Лекарство'));
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#launch:visible');
+      assert(await page.evaluate(()=>JSON.parse(localStorage.getItem('infection-long-v1')).world.blocks.length===1));
+      await page.reload();await page.waitForSelector('#launch:enabled');await page.click('#longPlay');
+      assert((await page.textContent('#lifeSolo')).includes('Продолжить'));
+      await page.click('#lifeSolo');await page.waitForSelector('#lifeRoute:visible');
+      assert((await page.textContent('#lifeRoute')).includes('Лекарство'));
+      await page.screenshot({path:'diagnostics/survival-world.png'});
+      await page.goto((await mf.ready).href);await page.waitForSelector('#launch:enabled');
+      await page.click('#longPlay');await page.click('#lifeHost');
+      await page.waitForFunction(()=>window.fixture.session?.transport==='WS'&&!!fixture.session.frame().survival);
+      await page.keyboard.press('i');await page.waitForSelector('#lifePanel:visible');
+      await page.screenshot({path:'diagnostics/survival-bag.png'});
+      assert.deepEqual(errors,[]);
+      console.log('SURVIVAL Chrome file:// solo, build, compass, save, reload, online lobby and WS OK');
+    }catch(error){
+      console.log('SURVIVAL failed at',await page.evaluate(()=>[document.querySelector('#lifeHint')?.textContent,document.querySelector('#lifeNotice')?.textContent]));
+      await page.screenshot({path:'diagnostics/survival-error.png'});throw error;
+    }finally{await page.close()}
+  }finally{await close();fs.rmSync(path,{recursive:true,force:true})}
+};
