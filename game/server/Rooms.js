@@ -2,7 +2,7 @@ import { nickname,skinId } from '../src/config/skins.js';
 import { MatchLog } from './MatchLog.js';
 import { COOP,NET } from '../src/config/coop.js';
 import { command,PROTOCOL,snapshot } from '../src/network/protocol.js';
-import { stockCity } from '../src/world/layout.js';
+import { expedition } from '../src/world/expedition.js';
 import { Match } from '../src/simulation/Match.js';
 
 function randomHex(bytes){
@@ -23,8 +23,8 @@ export function freeArena(taken){
   }
   throw Error('Все арены заняты. Попробуй чуть позже');
 }
-export function publicArena(code){
-  const room=new Room(code,stockCity,1);
+export function publicArena(code,layout=expedition()){
+  const room=new Room(code,layout,1);
   room.started=true;
   return room;
 }
@@ -136,15 +136,16 @@ export class Room {
 
 export class Rooms {
   constructor(){this.list=new Map()}
-  quick(now,name,key,skin){
+  quick(now,name,key,skin,zone){
+    const layout=expedition(zone);
     if(key)for(const room of this.list.values()){
-      if(isPublic(room.code)&&!room.game.over&&room.previous(key))return room.join(now,name,key,skin);
+      if(isPublic(room.code)&&room.game.arena.layout.name===layout.name&&!room.game.over&&room.previous(key))return room.join(now,name,key,skin);
     }
     for(const room of this.list.values()){
-      if(isPublic(room.code)&&!room.game.over&&room.peers.size<COOP.capacity)return room.join(now,name,key,skin);
+      if(isPublic(room.code)&&room.game.arena.layout.name===layout.name&&!room.game.over&&room.peers.size<COOP.capacity)return room.join(now,name,key,skin);
     }
     if(this.list.size>=NET.rooms)throw Error('Все арены заняты. Попробуй чуть позже');
-    const room=publicArena(freeArena(this.list));
+    const room=publicArena(freeArena(this.list),layout);
     this.list.set(room.code,room);
     return room.join(now,name,key,skin);
   }
@@ -152,7 +153,7 @@ export class Rooms {
     if(data?.version!==PROTOCOL)throw Error('Обновите страницу игры');
     const {action,layout,first,token,input,name,skin}=data;
     const key=profileKey(data.profile);
-    if(action==='quick')return this.quick(now,name,key,skin);
+    if(action==='quick')return this.quick(now,name,key,skin,data.zone);
     if(action==='create'){
       if(this.list.size>=NET.rooms)throw Error('Сервер заполнен');
       let code;

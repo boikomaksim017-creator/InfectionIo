@@ -1,3 +1,4 @@
+import { places,pigments } from '../config/places.js';
 import { inverse } from './iso/Projection.js';
 import { FEEL } from '../config/feedback.js';
 import { COOP } from '../config/coop.js';
@@ -150,12 +151,19 @@ export class Hud extends Painter {
     this.c.fillStyle='#bec2b9';
     for(let i=1;i<size;i++)this.c.fillRect(i*WORLD.districtW-62,0,124,this.g.arena.height);
     for(let i=1;i<size;i++)this.c.fillRect(0,i*WORLD.districtH-62,this.g.arena.width,124);
-    const palette={road:'#a6aaa2',water:'#65bfdf',sand:'#edd29d',grass:'#b9e188'};
-    const cols=this.g.arena.width/WORLD.cell;
-    for(const [index,key] of Object.entries(this.g.arena.layout.ground)){
-      this.c.fillStyle=palette[key];
-      this.c.fillRect(index%cols*WORLD.cell,Math.floor(index/cols)*WORLD.cell,WORLD.cell,WORLD.cell);
+    const {layout,width:mapW,height:mapH}=this.g.arena;
+    if(this.mapData!==layout.ground){
+      const palette={...pigments,road:'#a6aaa2',water:'#65bfdf',sand:'#edd29d',grass:'#b9e188'};
+      const cols=mapW/WORLD.cell,layer=document.createElement('canvas');
+      layer.width=cols;layer.height=mapH/WORLD.cell;
+      const pen=layer.getContext('2d');
+      for(const [index,key] of Object.entries(layout.ground)){
+        pen.fillStyle=palette[key];pen.fillRect(index%cols,Math.floor(index/cols),1,1);
+      }
+      this.mapData=layout.ground;this.mapFloor=layer;
     }
+    this.c.save();this.c.imageSmoothingEnabled=false;
+    this.c.drawImage(this.mapFloor,0,0,mapW,mapH);this.c.restore();
     this.c.fillStyle='#494e48';
     for(const b of this.g.arena.walls)this.c.fillRect(b.x-b.w,b.y-b.h,b.w*2,b.h*2);
     this.c.fillStyle='#ff5343';
@@ -224,7 +232,8 @@ export class Hud extends Painter {
       this.text('Возвращение через '+Math.ceil(this.g.p.respawn)+' с',700,729,23);
     }
     const zone=district(this.g.p.x,this.g.p.y,this.g.arena.layout.size);
-    this.text((this.ui.custom?DISTRICTS[this.g.arena.layout.tiles[zone]]+'  ·  '+(zone+1):districts[zone]).toUpperCase(),24,827,17,'#41483a','left');
+    const locationName=places.find(z=>z.name===this.g.arena.layout.name)?.name;
+    this.text((locationName||(this.ui.custom?DISTRICTS[this.g.arena.layout.tiles[zone]]+'  ·  '+(zone+1):districts[zone])).toUpperCase(),24,827,17,'#41483a','left');
     const keys=this.ui.controls?.touch?'Слева движение     Справа огонь     Можно стрелять касанием по цели':session?.couch?'И1   WASD · ЛКМ · E       И2   Стрелки · автоогонь · Enter':
       'WASD   движение     ЛКМ   огонь     E   оружие     Esc   '+(session?.remote?'меню':'пауза')+'     M   '+(this.ui.muted?'звук выкл.':'звук');
     if(this.g.coverId!=null&&guns[this.g.activeGun].icon!=='saw'){

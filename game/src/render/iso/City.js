@@ -1,3 +1,4 @@
+import { floors } from '../../config/places.js';
 import { U,V,sole,project } from './Projection.js';
 import { sprite,materials,stains,variant } from './Pack.js';
 import { daylight,tiers } from '../Hud.js';
@@ -17,10 +18,10 @@ export class City {
   }
   get(c,key){
     if(!this.patterns.has(key)){
-      const i=materials.indexOf(key),img=document.createElement('canvas');
+      const land=floors.indexOf(key),i=land<0?materials.indexOf(key):land,img=document.createElement('canvas');
       img.width=img.height=560;
       const ctx=img.getContext('2d');
-      for(let j=0;j<4;j++)ctx.drawImage(sprite('paving',i+j*6).img,j%2*280,Math.floor(j/2)*280);
+      for(let j=0;j<4;j++)ctx.drawImage(sprite(land<0?'paving':'biomes',i+j*6).img,j%2*280,Math.floor(j/2)*280);
       this.patterns.set(key,c.createPattern(img,'repeat'));
     }
     return this.patterns.get(key);
@@ -85,10 +86,10 @@ export class City {
     const w=o.w/scale,d=o.h/scale;
     c.save();c.translate(o.x,o.y+sole);c.scale(scale,scale);
     if(isWall(o)){
-      const high=desc.kind&&desc.kind!=='fountain';
+      const high=desc.rise||desc.kind&&desc.kind!=='fountain';
       const hide=p=>{
         const q=project((p.x-o.x)/scale,(p.y-o.y)/scale);
-        return q.y<0&&Math.abs(q.x)<U*(w+d)+15&&q.y>-(w+d)*V-(high?142:37);
+        return q.y<0&&Math.abs(q.x)<U*(w+d)+15&&q.y>-(w+d)*V-(desc.rise||(high?142:37));
       };
       if(g.players.some(p=>p.hp&&hide(p))||high&&g.foes.some(hide)){
         c.save();c.transform(U,V,-U,V,0,0);

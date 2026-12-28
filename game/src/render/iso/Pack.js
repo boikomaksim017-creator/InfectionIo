@@ -1,3 +1,5 @@
+import { landmarks,floors } from '../../config/places.js';
+import { landmark,terrain } from './Landmarks.js';
 import { catalog } from '../../world/layout.js';
 import { Ink,ink,paper,glass,rust,gold } from './Ink.js';
 import { block } from './Blocks.js';
@@ -12,7 +14,8 @@ export const sets=[
   ['lamp','Фонари',8],['prop42','Кусты',16],['prop40','Сухостой',8],
   ['kit','Малая архитектура',8],['hazard','Зона карантина',16],['scrap','Обломки',16],
   ['leaks','Разливы',16],['asphalt','Повреждения дорог',16],['growth','Зарастание',16],
-  ['papers','Следы эвакуации',16],['tracks','Колея',16],['paving','Покрытия',24]
+  ['papers','Следы эвакуации',16],['tracks','Колея',16],['paving','Покрытия',24],
+  ...landmarks.map(([key,label])=>[key,label,8]),['biomes','Ландшафты',24]
 ];
 export const kit=['fence','propbench','propparking','prop39','prop43','fountain','barrel','prop38'];
 export const stains=['hazard','scrap','leaks','asphalt','growth','papers','tracks'];
@@ -98,17 +101,18 @@ function decal(b,key,n){
 export function sprite(key,n,w,d,scale=1){
   if(key==='kit'){key=kit[n];n=0}
   const desc=catalog[key],kind=desc?.kind;
-  const tile=key==='paving',mark=stains.includes(key),building=kind&&kind!=='fountain';
+  const tile=key==='paving'||key==='biomes',mark=stains.includes(key),building=kind&&kind!=='fountain';
   const car=key.startsWith('car'),flip=car&&(d>w);
   w=w??desc?.w??35;d=d??desc?.h??35;
   const width=tile?280:mark?160:Math.ceil((w+d)*U+42)*2;
-  const foot=tile?140:mark?80:Math.ceil((w+d)*V)+(building?210:137);
+  const foot=tile?140:mark?80:Math.ceil((w+d)*V)+(desc?.rise?desc.rise+44:building?210:137);
   const height=tile?280:mark?160:foot+Math.ceil((w+d)*V)+42;
   const img=document.createElement('canvas');
   img.width=Math.ceil(width*scale);img.height=Math.ceil(height*scale);
   const c=img.getContext('2d');c.scale(scale,scale);c.translate(width/2,foot);
   const b=new Ink(c,n+key.length*33);
-  if(tile)surface(b,materials[n%6]);
+  if(key==='biomes')terrain(b,floors[n%6]);
+  else if(tile)surface(b,materials[n%6]);
   else if(mark)decal(b,key,n);
   else{
     if(key==='lamp')b.dot(6,1,18,8,'#25393652');
@@ -118,7 +122,10 @@ export function sprite(key,n,w,d,scale=1){
         b.rect(-w+4,-d+2,w*2,d*2,'#192b3140');
       });
     }
-    if(building)block(b,kind,w,d,n);
+    if(desc.rise){
+      if(d>w)c.scale(-1,1);
+      landmark(b,key,desc.w,desc.h,n);
+    }else if(building)block(b,kind,w,d,n);
     else if(car){
       if(flip)c.scale(-1,1);
       vehicle(b,key,Math.max(w,d),Math.min(w,d),n);

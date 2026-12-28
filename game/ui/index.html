@@ -30,8 +30,8 @@
 <button id="openSkins" disabled type="button" aria-haspopup="dialog"><canvas id="badgeSkin" width="100" height="100"></canvas><span id="suitLabel">Скины</span><span id="accountLabel"></span></button>
 <div id="onlineBar" hidden>
 <input id="nickname" aria-label="Никнейм в сети" maxlength="12" placeholder="Твой ник" autocomplete="off" spellcheck="false">
-<button id="quick"><span>Играть онлайн</span><small>Stick City · до 6 игроков</small></button></div>
-<div id="setup"><label for="mapSelect">Карта</label><select id="mapSelect"><option value="">Stick City</option></select><button hidden id="deleteMap" data-icon="trash" title="Удалить карту"></button>
+<button id="quick"><span>Играть онлайн</span><small id="quickMap">Stick City · до 6 игроков</small></button></div>
+<div id="setup"><button type="button" id="browse" aria-haspopup="dialog">Карты</button><select id="mapSelect" aria-label="Карта"><option value="">Stick City</option></select><button hidden id="deleteMap" data-icon="trash" title="Удалить карту"></button>
 <label for="startWave">Старт</label><select id="startWave">
 <option value="1">С начала · на рекорд</option>
 <option value="2">Волна 2 · Бегуны</option>
@@ -117,6 +117,10 @@
  </div>
 </div>
 </main>
+<dialog id="routes" aria-labelledby="routesTitle">
+  <header><h2 id="routesTitle">Локации</h2><button id="cityMap">Stick City</button><button id="closeMap" aria-label="Закрыть">×</button></header>
+  <div id="itinerary"></div>
+</dialog>
 <dialog id="closet" aria-labelledby="closetTitle">
   <div class="lockerHead"><h2 id="closetTitle">Скины</h2><button id="closeSkins" aria-label="Закрыть">×</button></div>
   <div class="passLine"><span id="passState"></span>

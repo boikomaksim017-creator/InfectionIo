@@ -19,7 +19,7 @@ export class Editor {
   open(id,blank=false){
     if(blank)id=this.store.add(Layout.empty());
     const same=id&&this.id===id&&this.store.maps.has(id);
-    this.id=id||'';
+    this.source=id;this.id=this.store.maps.has(id)?id:'';
     if(!same){
       const layout=id?this.store.get(id):{...stockCity,name:'Мой город'};
       this.doc=new MapDocument(layout,m=>this.changed(m));
@@ -41,7 +41,7 @@ export class Editor {
     this.status();this.refresh();this.paint();
   }
   status(){
-    $('#saved').textContent=!this.id?'Копия Stick City':this.store.ok?'✓  Сохранено':'Скачайте копию';
+    $('#saved').textContent=!this.id?'Копия '+(this.source?this.map.name:'Stick City'):this.store.ok?'✓  Сохранено':'Скачайте копию';
     $('#saved').classList.toggle('warn',!this.store.ok);
   }
   refresh(){
@@ -264,14 +264,14 @@ export class Editor {
     }
     if(e.code==='Escape'){
       if(this.drag||this.selected||this.tool!=='move')this.choose('move');
-      else this.app.menu(this.id);
+      else this.app.menu(this.id||this.source);
     }else if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)){
       e.preventDefault();this.history(e.code==='KeyZ'&&!e.shiftKey);
     }else if(e.code==='Space'){e.preventDefault();this.space=true}
     else if(!e.ctrlKey&&!e.metaKey&&e.code==='KeyR')this.transform(true);
   }
   bind(){
-    $('#leave').onclick=()=>this.app.menu(this.id);
+    $('#leave').onclick=()=>this.app.menu(this.id||this.source);
     $('#testMap').onclick=()=>{
       if(!this.id)this.changed(this.map);
       this.app.start(this.id,Number($('#waveTest').value)||1);

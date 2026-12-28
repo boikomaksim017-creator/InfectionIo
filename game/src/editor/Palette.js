@@ -1,3 +1,4 @@
+import { landmarks } from '../config/places.js';
 import { Painter } from '../render/Painter.js';
 import { catalog } from '../world/layout.js';
 import { SURFACES,DISTRICTS } from '../config/rules.js';
@@ -9,6 +10,7 @@ export const groups={
   'Запасы':['med','ammo','armor','energy','barrel','crate'],
   'Декор':['prop42','prop43','lamp','propbench','propparking','prop38','prop39','prop40','prop41','fountain'],
   'Кисть':Object.keys(SURFACES).concat(Object.keys(DISTRICTS).map(k=>'tile-'+k)),
+  'Локации':landmarks.map(a=>a[0]),
   'Матч':[]
 };
 export const $=q=>document.querySelector(q);
@@ -29,7 +31,7 @@ export function thumbnail(t,sheet){
     if(key==='parking')r.text('P',0,24,69,'#637993');
     if(key==='clear')r.text('×',0,22,74,'#b23224');
   }else{
-    const scale=d.kind?Math.min(67/d.w,43/d.h):d.w?140/d.size:['start','nest'].includes(t)?.76:t==='lamp'?1:108/d.size;
+    const scale=d.kind||d.rise?Math.min(67/d.w,43/d.h):d.w?140/d.size:['start','nest'].includes(t)?.76:t==='lamp'?1:108/d.size;
     c.scale(scale,scale);r.object({t,x:0,y:0},true);
   }
   return pic;

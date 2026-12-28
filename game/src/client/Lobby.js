@@ -1,3 +1,4 @@
+import { place } from '../config/places.js';
 import { RemoteSession } from '../network/RemoteSession.js';
 import { NET } from '../config/coop.js';
 import { $ } from '../editor/Palette.js';
@@ -42,8 +43,9 @@ export class Lobby {
     if(!this.online||this.pending)return;
     this.open();
     $('#coopTitle').textContent='ОБЩАЯ АРЕНА';
-    $('#coopMap').textContent='Stick City · до 6 игроков';
-    return this.connect({action:'quick'});
+    const zone=place($('#mapSelect').value);
+    $('#coopMap').textContent=(zone?.name||'Stick City')+' · до 6 игроков';
+    return this.connect({action:'quick',zone:zone?.id});
   }
   open(){
     $('#coopTitle').textContent='КООПЕРАТИВ';

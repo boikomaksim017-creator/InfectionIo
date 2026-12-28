@@ -1,3 +1,4 @@
+import { floors } from '../../config/places.js';
 import { sets,sprite,kit,materials } from './Pack.js';
 
 // ZIP stored entries. PNG data is already compressed. No dependencies or network.
@@ -41,7 +42,7 @@ export function sheet([key,label,count]){
   const frames=sprites.map(({img,foot,width,height},i)=>{
     const x=(i%4)*w,y=Math.floor(i/4)*h;
     c.drawImage(img,x,y);
-    return {key:key==='kit'?kit[i]:key==='paving'?materials[i%6]:key,index:i,x,y,width,height,anchor:[width/2,foot]};
+    return {key:key==='kit'?kit[i]:key==='paving'?materials[i%6]:key==='biomes'?floors[i%6]:key,index:i,x,y,width,height,anchor:[width/2,foot]};
   });
   return {canvas,meta:{label,file:key+'.png',frames}};
 }
@@ -50,7 +51,7 @@ export function gallery(){
   document.title='Карантин · Атлас Infection.io';
   document.body.className='cityPack';
   document.body.innerHTML='<header><a id="back">← В игру</a><b>INFECTION.IO　/　03</b></header>'+
-    '<div class="packHead"><div><small>АТЛАС ГОРОДА　 /　 '+count+' ВАРИАНТА</small><h1>КАРАНТИН</h1></div>'+
+    '<div class="packHead"><div><small>АТЛАС ЛОКАЦИЙ　 /　 '+count+' ВАРИАНТОВ</small><h1>КАРАНТИН</h1></div>'+
     '<button id="allPng">Скачать весь набор ↓</button></div>'+
     '<div class="packGrid"><nav></nav><div><div class="packTitle"><h2></h2><button id="onePng">PNG ↓</button></div>'+
     '<div id="art"></div><p>В архиве '+sets.length+' листа PNG и файл atlas.json с размерами и точками привязки. Покрытия и следы лежат в плоскости карты.</p></div></div>';

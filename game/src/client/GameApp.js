@@ -1,3 +1,5 @@
+import { place,places } from '../config/places.js';
+import { browse } from './Routes.js';
 import { Wardrobe } from './Wardrobe.js';
 import { worldControls } from '../render/iso/Projection.js';
 import { FrameMonitor } from './Performance.js';
@@ -27,7 +29,6 @@ export class GameApp {
     this.panel=$('#perfPanel');
     this.intro=$('#result').innerHTML;
     this.waveNames=Array.from($('#startWave').options,o=>o.textContent);
-    try{this.best=Number(localStorage.infectionBest)||0}catch{}
     this.wardrobe=new Wardrobe(this);
     this.prefs=new Preferences();
     this.controls=new Controls(this);
@@ -37,7 +38,10 @@ export class GameApp {
     });
     this.display=new Display(this);
     this.lobby=new Lobby(this);
-    this.bind();this.menu('');this.soundLabel();
+    const params=new URLSearchParams(globalThis.location?.search);
+    this.bind();this.menu(place(params.get('map'))?.id||'');this.soundLabel();
+    $('#browse').onclick=()=>browse(this);
+    if(params.has('maps'))browse(this);
     $('#openSkins').disabled=$('#launch').disabled=$('#editMap').disabled=false;
     requestAnimationFrame(now=>this.frame(now));
   }
@@ -50,11 +54,15 @@ export class GameApp {
   selectMap(id,first=1){
     const select=$('#mapSelect');
     select.replaceChildren(new Option('Stick City',''));
+    for(const p of places)select.add(new Option(p.name,p.id));
     for(const [key,map] of this.store.maps)select.add(new Option(map.name,key));
-    select.value=this.store.maps.has(id)?id:'';
-    const custom=Boolean(select.value),rules=this.store.get(select.value).settings;
+    select.value=place(id)||this.store.maps.has(id)?id:'';
+    const zone=place(select.value);
+    $('#quickMap').textContent=(zone?.name||'Stick City')+' · до 6 игроков';
+    const custom=this.store.maps.has(select.value),rules=this.store.get(select.value).settings;
     if(this.mode==='menu'){
-      if(custom)$('#result').textContent=this.store.get(select.value).name+'  ·  Волн в цикле — '+rules.waves;
+      if(zone)$('#result').textContent=zone.tip;
+      else if(custom)$('#result').textContent=this.store.get(select.value).name+'  ·  Волн в цикле — '+rules.waves;
       else $('#result').innerHTML=this.intro;
     }
     $('#deleteMap').hidden=!custom;
@@ -69,7 +77,9 @@ export class GameApp {
     wave.value=String(clamp(Math.trunc(first),1,rules.waves));
   }
   load(id,first,couch=false){
-    this.id=id;this.custom=Boolean(id);this.practice=couch||this.custom||first>1;
+    this.id=id;this.custom=Boolean(id);this.practice=couch||this.store.maps.has(id)||first>1;
+    this.recordKey=place(id)?'infectionBest-'+id:'infectionBest';
+    try{this.best=Number(localStorage.getItem(this.recordKey))||0}catch{this.best=0}
     const args=[this.store.get(id),Math.floor(Math.random()*2**32),first];
     this.session=couch?new CouchSession(...args):this.createSession(...args);
     this.wardrobe.equip(this.session);
@@ -185,7 +195,7 @@ export class GameApp {
       const g=this.session.frame();
       if(!this.practice&&g.score>this.best){
         this.best=g.score;
-        try{localStorage.infectionBest=this.best}catch{}
+        try{localStorage.setItem(this.recordKey,String(this.best))}catch{}
       }
       if(g.over)this.stop(true);
       const begin=performance.now();
@@ -209,7 +219,7 @@ export class GameApp {
     };
     $('#deleteMap').onclick=()=>{
       const id=$('#mapSelect').value;
-      if(!id||!confirm('Удалить карту «'+this.store.get(id).name+'»?'))return;
+      if(!this.store.maps.has(id)||!confirm('Удалить карту «'+this.store.get(id).name+'»?'))return;
       this.store.remove(id);this.menu('');
     };
     $('#launch').onclick=()=>this.mode==='pause'?this.resume():this.mode==='dead'?this.restart():this.start();
@@ -230,7 +240,7 @@ export class GameApp {
     };
     window.onpagehide=()=>{this.suspendMonitor();this.lobby.pending?.close();this.session?.close?.()};
     window.onkeydown=e=>{
-      if($('#closet').open)return;
+      if($('#closet').open||$('#routes').open)return;
       if(this.mode==='editor')return this.editor.key(e);
       if(e.code==='F3'&&!e.repeat){
         e.preventDefault();

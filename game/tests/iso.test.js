@@ -6,7 +6,7 @@ import { assistedTarget } from '../src/client/Controls.js';
 
 test('city pack has distinct sheet IDs and numbered variants',()=>{
   assert.equal(new Set(sets.map(a=>a[0])).size,sets.length);
-  assert.equal(sets.reduce((n,a)=>n+a[2],0),344);
+  assert.equal(sets.reduce((n,a)=>n+a[2],0),512);
 });
 test('isometric aim and walk directions round trip for all quadrants and analog magnitudes',()=>{
   for(let i=0;i<64;i++){

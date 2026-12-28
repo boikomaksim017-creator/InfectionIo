@@ -7,15 +7,15 @@ module.exports=async function iso(browser,base){
   try{
     await p.goto(base+'/?atlas');
     await p.waitForSelector('#art canvas');
-    assert.equal(await p.locator('nav button').count(),23);
+    assert.equal(await p.locator('nav button').count(),42);
     await p.screenshot({path:'diagnostics/atlas.png'});
     const result=p.waitForEvent('download',{timeout:45000});
     await p.click('#allPng');
     const file=await (await result).path();
     execFileSync('unzip',['-t',file]);
     const data=JSON.parse(execFileSync('unzip',['-p',file,'atlas.json']).toString());
-    assert.equal(data.sheets.flatMap(s=>s.frames).length,344);
-    assert.equal(data.sheets.length,23);
+    assert.equal(data.sheets.flatMap(s=>s.frames).length,512);
+    assert.equal(data.sheets.length,42);
     await p.evaluate(()=>{window.framesSeen=new Set()});
     for(const {file:asset,frames} of data.sheets){
       const png=execFileSync('unzip',['-p',file,asset],{maxBuffer:8000000}).toString('base64');
@@ -27,6 +27,12 @@ module.exports=async function iso(browser,base){
           canvas.width=width;canvas.height=height;
           c.drawImage(img,x,y,width,height,0,0,width,height);
           const pixels=c.getImageData(0,0,width,height).data;
+          if(asset==='beacon.png'&&index===0){
+            for(const [r,g,b] of [[255,246,216],[56,84,90],[170,85,58]]){
+              if(!pixels.some((v,i)=>i%4===0&&v===r&&pixels[i+1]===g&&pixels[i+2]===b&&pixels[i+3]===255))
+                throw Error('Missing palette colour '+[r,g,b].join(','));
+            }
+          }
           if(!pixels.some(b=>b))throw Error(asset+' empty '+index);
           const encoded=canvas.toDataURL();
           if(window.framesSeen.has(encoded))throw Error(asset+' duplicate '+index);
@@ -34,7 +40,7 @@ module.exports=async function iso(browser,base){
         }
       },{png,frames,asset});
     }
-    assert.equal(await p.evaluate(()=>window.framesSeen.size),344);
+    assert.equal(await p.evaluate(()=>window.framesSeen.size),512);
     console.log('ISO atlas '+data.count+' frames ZIP bytes='+fs.statSync(file).size);
     await p.click('#back');
     await p.waitForSelector('#launch:enabled');

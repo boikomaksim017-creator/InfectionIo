@@ -1,3 +1,4 @@
+import { sprite,variant } from './iso/Pack.js';
 import { vector,Textures } from './art.js';
 import { WORLD } from '../config/rules.js';
 import { catalog,dimensions } from '../world/layout.js';
@@ -107,7 +108,14 @@ export class Painter {
     const c=this.c,d=catalog[o.t];
     c.save();c.translate(o.x,o.y);c.rotate((o.turn||0)*Math.PI/2);
     c.scale(o.scale||1,o.scale||1);
-    if(d.kind)this.drawBuilding({...d,x:0,y:0,tint:o.x});
+    if(d.rise){
+      const n=variant(o.t,o.x,o.y),id=o.t+n;
+      this.pins??=new Map();
+      if(!this.pins.has(id))this.pins.set(id,sprite(o.t,n).img);
+      const img=this.pins.get(id),s=Math.min(d.w*2.35/img.width,d.h*2.55/img.height);
+      this.rect(-d.w,-d.h,d.w*2,d.h*2,9,'#f8f2cd','#293734',4);
+      c.drawImage(img,-img.width*s/2,-img.height*s/2,img.width*s,img.height*s);
+    }else if(d.kind)this.drawBuilding({...d,x:0,y:0,tint:o.x});
     else if(d.prop!==undefined)this.furniture(d.prop,0,0,d.size);
     else if(o.t==='lamp')this.drawLamp(0,thumb?40:0);
     else if(o.t==='start'||o.t==='nest'){
