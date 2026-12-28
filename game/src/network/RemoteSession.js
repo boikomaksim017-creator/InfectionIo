@@ -2,7 +2,7 @@ import { Channel } from './Channel.js';
 import { command,PROTOCOL } from './protocol.js';
 import { FrameDecoder } from './Frame.js';
 import { Motion } from './Motion.js';
-import { NET } from '../config/coop.js';
+import { NET,REGION_NET } from '../config/coop.js';
 
 export class RemoteSession {
   constructor(endpoint='/api'){
@@ -168,7 +168,7 @@ export class RemoteSession {
     const companions=!this.region&&this.limit>1?this.current.players.filter(p=>!p.away&&p.id!==this.id).length:0;
     const streaming=this.channel?.ready;
     const fast=streaming&&this.channel.memory;
-    this.limit=streaming?NET.socketWindow:this.period===NET.cloudPollMs?NET.inFlight:1;
+    this.limit=streaming?(this.region?REGION_NET.socketWindow:NET.socketWindow):this.period===NET.cloudPollMs?NET.inFlight:1;
     const pushing=fast&&performance.now()-this.channel.lastPush<NET.heartbeatMs;
     const idle=pushing&&!raw.trigger&&!raw.dx&&!raw.dy&&prev&&Math.abs(raw.angle-prev.angle)<.015;
     const period=fast?(idle?NET.heartbeatMs:NET.streamMs):this.period+companions*NET.extraPlayerMs;

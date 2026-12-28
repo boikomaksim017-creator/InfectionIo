@@ -189,6 +189,9 @@ export class Effects {
     while(this.popups.length&&this.clock-this.popups[0].born>.88)this.popups.shift();
   }
   flag(e){
+    const frame=this.painter.g;
+    // Keep the battlefield legible. Other allies still show hits and falls.
+    if(frame?.roster&&e.owner!==frame.p.serial&&e.serial!==frame.p.serial)return;
     const key=e.kind+':'+(e.serial??e.id);
     // Keep a single readable callout per victim, even for point-blank buckshot.
     const index=this.popups.findIndex(f=>f.key===key);

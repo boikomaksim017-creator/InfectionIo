@@ -40,6 +40,7 @@ function placement(){
 module.exports=async function regionLoad(){
   const {Miniflare}=require(process.env.RUNNER_TEMP+'/arena-runtime/node_modules/miniflare');
   const {PROTOCOL,command}=await import('../src/network/protocol.js');
+  const {REGION_NET}=await import('../src/config/coop.js');
   const {Delta}=await import('../src/network/Delta.js');
   const {FrameDecoder}=await import('../src/network/Frame.js');
   const source=fs.readFileSync('dist/arena/index.js','utf8');
@@ -125,7 +126,7 @@ module.exports=async function regionLoad(){
     const began=performance.now();
     timer=setInterval(()=>{
       for(const s of clients){
-        if(s.ws.readyState!==1||s.pending.size>=6)continue;
+        if(s.ws.readyState!==1||s.pending.size>=REGION_NET.socketWindow)continue;
         const t=s.tick-start,i=s.id-1;
         const angle=Math.atan2(Math.floor(i/10)-4.5,i%10-4.5)+.1*Math.sin(t/15);
         const dir=(Math.floor(t/18)+i)%2?1:-1;
@@ -142,7 +143,7 @@ module.exports=async function regionLoad(){
       assert.equal(errors.length,0,JSON.stringify(errors.slice(0,4)));
       if(performance.now()-began>65000)throw Error('regional timeout at tick '+clients[0].tick);
     }
-    const report={players:100,metres:8000,transport:'workerd / loopback / JSON WS',errors:errors.length,phases:[]};
+    const report={players:100,metres:8000,commandWindow:REGION_NET.socketWindow,transport:'workerd / loopback / JSON WS',errors:errors.length,phases:[]};
     for(const a of stages){
       const sec=(a.last-a.first)/1000,counts=[...a.counts.values()],frames=a.visible.length;
       const row={scenario:a.name,seconds:r(sec),connected:a.counts.size,ticksPerSec:r((a.high-a.low)/sec),

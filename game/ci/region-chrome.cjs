@@ -68,10 +68,10 @@ module.exports=async function regionChrome(browser){
       app.scene.draw=draw;
       const duration=performance.now()-start;
       return {durationMs:Math.round(duration),fps:Math.round(frames*10000/duration)/10,
-        ticks:s.decoder.tick-tick,players:s.frame().players.length,transport:s.transport,crowd:app.scene.crowd};
+        ticks:s.decoder.tick-tick,players:s.frame().players.length,transport:s.transport,crowd:app.scene.crowd,poses:app.scene.poses.size};
     });
     console.log('REGION Chrome '+JSON.stringify(measure));
-    assert(measure.players===100&&measure.crowd&&measure.fps>0&&measure.ticks>0&&measure.transport==='WS');
+    assert(measure.players===100&&measure.crowd&&measure.poses>0&&measure.fps>0&&measure.ticks>0&&measure.transport==='WS');
     await page.screenshot({path:'diagnostics/region-100.png'});
     await page.keyboard.down('Tab');await page.waitForTimeout(300);
     await page.screenshot({path:'diagnostics/region-scores.png'});await page.keyboard.up('Tab');

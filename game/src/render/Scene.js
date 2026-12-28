@@ -1,6 +1,7 @@
 import { survivor } from './Survivor.js';
 import { City } from './iso/City.js';
 import { camera,offset,inverse,azimuth } from './iso/Projection.js';
+import { FEEL } from '../config/feedback.js';
 import { Feedback } from './Feedback.js';
 import { COOP } from '../config/coop.js';
 import { fitCanvas,mobileView,mobileHud } from './Mobile.js';
@@ -16,6 +17,7 @@ import { SCREEN,GAME } from '../config/rules.js';
 export class Scene extends Hud {
   bind(game,ui){
     this.g=game;this.ui=ui;this.view=game.view;
+    this.poses=new Map();
     this.city=new City(game.arena);this.cam=null;
     this.effects=new Effects(this,game);
     this.feedback=new Feedback(this);
@@ -236,9 +238,34 @@ export class Scene extends Hud {
     }
     this.c.globalAlpha=1;
   }
+  // Reuse a bounded set of poses for background players. The local player,
+  // heavy class, wind-ups and moving weapon parts always use the full rig.
+  drawAlly(p,weapon,angle,x,y){
+    const n=FEEL.poseDirections,step=p.walk?Math.round(Math.sin(this.g.clock*17)):0;
+    const turn=Math.round(angle*n/TAU),a=turn*TAU/n;
+    const key=[p.skin,weapon,turn,step,p.hand||1,p.hurt>0].join('/');
+    let img=this.poses.get(key);
+    if(!img){
+      if(this.poses.size>=FEEL.poseLimit){
+        const id=this.poses.keys().next().value;
+        img=this.poses.get(id);this.poses.delete(id);
+        img.getContext('2d').clearRect(0,0,img.width,img.height);
+      }else{
+        img=document.createElement('canvas');img.width=img.height=160;
+      }
+      survivor(img.getContext('2d'),p.skin,80,80,Math.cos(a)<0,step,
+        {angle:a,weapon,hand:p.hand||1,action:p.hurt>0?'hurt':''});
+      this.poses.set(key,img);
+    }
+    this.c.drawImage(img,x-80,y-80);
+  }
   drawPlayer(p){
     const local=p===this.g.p,heavy=juggernaut(p),lift=heavy?29:0,active=heavy||p.ammo?p.gun:0;
     const color=COOP.colors[p.id-1],a=this.displayAngle(local?this.angleToCursor():p.angle),flip=Math.cos(a)<0;
+    if(local&&this.crowd){
+      this.oval(p.x,p.y+35,heavy?49:41,17,'#112435');
+      this.oval(p.x,p.y+35,heavy?45:37,14,'#dcff47');
+    }
     if(p.energy>0){
       this.oval(p.x,p.y+35,36,13,'#ffbf19');
       for(let i=0;i<5;i++){
@@ -251,7 +278,9 @@ export class Scene extends Hud {
     const gun=arsenal[active],kick=this.feedback.kick(p),side=flip?-1:1;
     const dx=Math.cos(a),dy=Math.sin(a);
     const phase=gun.reload&&p.reload?Math.sin(Math.PI*p.reload/gun.reload):0;
-    survivor(this.c,p.skin,p.x-dx*kick*.24,p.y-dy*kick*.22,flip,p.walk?Math.sin(this.g.clock*17):0,{
+    if(this.crowd&&!local&&!heavy&&!gun.spin&&!gun.windup&&!p.reload)
+      this.drawAlly(p,active,a,p.x-dx*kick*.24,p.y-dy*kick*.22);
+    else survivor(this.c,p.skin,p.x-dx*kick*.24,p.y-dy*kick*.22,flip,p.walk?Math.sin(this.g.clock*17):0,{
       angle:a,wind:p.wind,wait:p.wait,weapon:active,kick,hand:p.hand,rotor:p.rotor,load:phase,clock:this.g.clock,
       action:p.hurt>0?'hurt':kick?'shoot':(this.g.clock+p.id)%3<.095?'blink':''
     });
@@ -278,7 +307,7 @@ export class Scene extends Hud {
   }
   draw(frame=this.g){
     this.g=frame;this.resize(frame);
-    this.crowd=!!frame.roster&&frame.players.filter(p=>p.hp&&this.inView(p.x,p.y)).length>12;
+    this.crowd=!!frame.roster&&frame.players.filter(p=>p.hp&&this.inView(p.x,p.y)).length>FEEL.crowdSize;
     this.scorePulse.update(frame.score,frame.clock);
     this.healthLevel=healthState(frame.p.hp,frame.p);
     this.danger=this.healthLevel==='low'||this.healthLevel==='critical';

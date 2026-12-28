@@ -34,6 +34,7 @@ export class RegionHost {
       if(result.token)Object.assign(result,{stream:1,period:NET.cloudPollMs,region:1});
       return Response.json(result,{headers});
     }catch(error){
+      if(data.action==='poll'&&error.message==='Устаревшая команда')return Response.json({stale:true},{headers});
       return Response.json({error:error.message},{status:400,headers});
     }
   }
@@ -45,7 +46,7 @@ export class RegionHost {
     const frame=(room,peer)=>{
       const state=room.state(peer);
       if(state.packet){
-        const every=REGION_NET.ticks[0];
+        const every=state.packet.units.length>=REGION_NET.crowdAt?REGION_NET.crowdTicks:REGION_NET.ticks[0];
         // Coalesce a backed-up burst into one update. No input or hit is skipped.
         next=(Math.floor(state.packet.tick/every)+1)*every;
       }

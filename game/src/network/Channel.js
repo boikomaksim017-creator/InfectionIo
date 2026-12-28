@@ -58,6 +58,7 @@ export class Channel {
       this.pending.set(input.seq,{resolve,reject,timer});
       try{
         const body=JSON.stringify({...this.seat,input,since,perf});
+        if(this.socket.readyState>1){this.close();return}
         this.socket.send(body);
         this.session.metrics?.traffic(true,body);
         this.seat=null;

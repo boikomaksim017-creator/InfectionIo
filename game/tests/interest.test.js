@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Effects } from '../src/render/Effects.js';
 import { Rooms } from '../server/Rooms.js';
 import { command,PROTOCOL } from '../src/network/protocol.js';
 import { Delta } from '../src/network/Delta.js';
@@ -78,4 +79,12 @@ test('band cadence, immutable unit deltas, re-entry and local effects',()=>{
   assert.equal(decoder.last.events[0].owner,p.serial);
   z.target=null;z.hit=0;
   assert(!frame(20).foes[0].target);
+});
+
+test('crowd keeps hit callouts for the local victim and shooter only',()=>{
+  const effects=new Effects({g:{roster:[],p:{serial:7}}},{arena:{width:100,height:100}});
+  const hit={kind:'wound',friendly:true,x:10,y:15,owner:1,serial:3};
+  effects.flag(hit);assert.equal(effects.popups.length,0);
+  effects.flag({...hit,owner:7});effects.flag({...hit,serial:7});
+  assert.equal(effects.popups.length,2);
 });

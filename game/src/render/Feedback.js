@@ -63,9 +63,16 @@ export class Feedback {
   }
   shoot(e,p,own){
     const {ui,effects}=this.scene,gun=arsenal[e.key];
-    ui.audio.soundAt(e.key,e,p);
-    if(!own&&!this.scene.inView(e.x,e.y,210))return;
+    const background=!own&&this.scene.crowd;
+    if(background&&!this.scene.inView(e.x,e.y,210))return;
+    const sound=!background||this.clock>=(this.nextCrowdShot||0);
+    if(sound){
+      ui.audio.soundAt(e.key,e,p);
+      if(background)this.nextCrowdShot=this.clock+FEEL.crowdShotInterval;
+    }
+    if(!own&&!background&&!this.scene.inView(e.x,e.y,210))return;
     this.shots.set(e.owner,{at:this.clock,key:e.key,angle:e.angle});
+    if(!sound)return;
     if(effects.casing(e))ui.audio.soundAt('brass',e,p,.38);
     if(!own||ui.mode!=='play')return;
     if(gun.kick>=10||gun.spin){
