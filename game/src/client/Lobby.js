@@ -72,13 +72,15 @@ export class Lobby {
     $('#coopChoices').hidden=true;
     this.status(options.action==='quick'?'Ищем свободное место…':'Подключение…');
     try{
+      if(this.app.wardrobe.ready)await this.app.wardrobe.ready;
+      if(this.pending!==session)return;
       const name=$('#nickname').value.trim();
-      try{localStorage.setItem('infectionName',name)}catch{}
+      this.app.wardrobe.rememberGuest(name);
       const shared=options.action==='quick';
       const profile=shared&&globalThis.navigator?.locks?
         await navigator.locks.request('infection-arena-seat',()=>seatKey(true)):seatKey(shared);
       if(this.pending!==session)return;
-      await session.connect({...options,name,profile});
+      await session.connect({...options,name,profile,skin:this.app.wardrobe.skin});
       if(this.pending!==session)return;
       this.watch(session);
     }catch(error){this.failed(session,error)}

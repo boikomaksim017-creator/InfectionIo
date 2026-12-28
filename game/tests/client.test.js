@@ -8,7 +8,7 @@ import { GameApp } from '../src/client/GameApp.js';
 test('menu → brush → test match → pause → editor → stock city → restart',()=>{
   const html=readFileSync(new URL('../ui/index.html',import.meta.url),'utf8');
   const noop=()=>{};
-  const ctx=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(target,k)=>target[k]??noop});
+  const ctx=new Proxy({scale:(x,y)=>assert(Number.isFinite(x)&&Number.isFinite(y)),createRadialGradient:()=>({addColorStop:noop})},{get:(target,k)=>target[k]??noop});
   const el=()=>({
     options:[],value:'',classList:{toggle:noop},style:{},setAttribute:noop,
     add(o){this.options.push(o)},replaceChildren(...args){this.options=args},
@@ -21,6 +21,7 @@ test('menu → brush → test match → pause → editor → stock city → rest
   }
   const get=id=>elements.get('#'+id);
   get('startWave').options=Array.from({length:10},(_,i)=>({textContent:String(i+1)}));
+  get('badgeSkin').width=get('badgeSkin').height=100;
   get('plan').width=2100;get('plan').height=1260;
   Object.assign(globalThis,{
     document:{querySelector:q=>{assert(elements.has(q),q);return elements.get(q)},createElement:el,querySelectorAll:()=>[]},

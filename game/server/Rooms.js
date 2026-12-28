@@ -1,3 +1,4 @@
+import { nickname,skinId } from '../src/config/skins.js';
 import { MatchLog } from './MatchLog.js';
 import { COOP,NET } from '../src/config/coop.js';
 import { command,PROTOCOL,snapshot } from '../src/network/protocol.js';
@@ -29,8 +30,7 @@ export function publicArena(code){
 }
 
 function playerName(value,id,others){
-  const base=(typeof value==='string'?value:'').normalize('NFKC').replace(/[^\p{L}\p{N} _-]/gu,'')
-    .trim().replace(/ +/g,' ').slice(0,COOP.nickLength).trim()||'Игрок '+id;
+  const base=nickname(value)||'Игрок '+id;
   const taken=new Set(others.map(p=>p.name.toLowerCase()));
   let name=base;
   for(let n=2;taken.has(name.toLowerCase());n++)name=base.slice(0,COOP.nickLength-2)+' '+n;
@@ -78,7 +78,7 @@ export class Room {
   previous(key){
     return key&&[...this.peers.values()].find(peer=>peer.profile===key);
   }
-  join(now,name,key=null){
+  join(now,name,key=null,skin){
     if(this.game.over)throw Error('Матч окончен');
     const previous=this.previous(key);
     if(!previous&&!isPublic(this.code)&&this.peers.size>=COOP.privateCapacity)throw Error('В комнате уже четыре игрока');
@@ -89,6 +89,7 @@ export class Room {
     const p=previous?previous.player:this.peers.size?this.game.addPlayer(id):this.game.p;
     if(previous)this.peers.delete(previous.token);
     id=p.id;
+    p.skin=skinId(skin??(previous?p.skin:0));
     p.name=playerName(name,id,this.game.players.filter(a=>a!==p));
     const peer=new Peer(p,now);
     if(key)peer.profile=key;
@@ -135,36 +136,36 @@ export class Room {
 
 export class Rooms {
   constructor(){this.list=new Map()}
-  quick(now,name,key){
+  quick(now,name,key,skin){
     if(key)for(const room of this.list.values()){
-      if(isPublic(room.code)&&!room.game.over&&room.previous(key))return room.join(now,name,key);
+      if(isPublic(room.code)&&!room.game.over&&room.previous(key))return room.join(now,name,key,skin);
     }
     for(const room of this.list.values()){
-      if(isPublic(room.code)&&!room.game.over&&room.peers.size<COOP.capacity)return room.join(now,name,key);
+      if(isPublic(room.code)&&!room.game.over&&room.peers.size<COOP.capacity)return room.join(now,name,key,skin);
     }
     if(this.list.size>=NET.rooms)throw Error('Все арены заняты. Попробуй чуть позже');
     const room=publicArena(freeArena(this.list));
     this.list.set(room.code,room);
-    return room.join(now,name,key);
+    return room.join(now,name,key,skin);
   }
   handle(data,now){
     if(data?.version!==PROTOCOL)throw Error('Обновите страницу игры');
-    const {action,layout,first,token,input,name}=data;
+    const {action,layout,first,token,input,name,skin}=data;
     const key=profileKey(data.profile);
-    if(action==='quick')return this.quick(now,name,key);
+    if(action==='quick')return this.quick(now,name,key,skin);
     if(action==='create'){
       if(this.list.size>=NET.rooms)throw Error('Сервер заполнен');
       let code;
       do{code=randomHex(NET.codeLength).slice(0,NET.codeLength).toUpperCase()}while(this.list.has(code));
       const room=new Room(code,layout,Number.isInteger(first)?first:1);
       this.list.set(code,room);
-      return room.join(now,name,key);
+      return room.join(now,name,key,skin);
     }
     const room=this.list.get(data.code);
     if(!room)throw Error('Комната не найдена. Проверьте код и адрес сервера');
     if(action==='join'){
       if(isPublic(room.code))throw Error('Для общей арены нажми «Играть онлайн»');
-      return room.join(now,name,key);
+      return room.join(now,name,key,skin);
     }
     const peer=room.peers.get(token);
     if(!peer)throw Error('Подключение завершено');

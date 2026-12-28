@@ -1,3 +1,4 @@
+import { survivor } from './Survivor.js';
 import { City } from './iso/City.js';
 import { camera,offset,inverse,azimuth } from './iso/Projection.js';
 import { Feedback } from './Feedback.js';
@@ -217,7 +218,8 @@ export class Scene extends Hud {
     this.c.globalAlpha=p.hurt>0?.55:1;
     const gun=guns[active],kick=this.feedback.kick(p),side=flip?-1:1;
     const dx=Math.cos(a),dy=Math.sin(a);
-    this.sprite(p.walk?1:0,p.x+(flip?-22:22)-dx*kick*.24,p.y-5-dy*kick*.22+(p.walk?Math.sin(this.g.clock*21)*3:0),106,flip,-side*kick*.005);
+    if(p.skin)survivor(this.c,p.skin,p.x-dx*kick*.24,p.y-dy*kick*.22,flip,p.walk?Math.sin(this.g.clock*17):0);
+    else this.sprite(p.walk?1:0,p.x+(flip?-22:22)-dx*kick*.24,p.y-5-dy*kick*.22+(p.walk?Math.sin(this.g.clock*21)*3:0),106,flip,-side*kick*.005);
     this.c.save();this.c.lineWidth=3.5;this.c.strokeStyle='#151914';this.c.lineCap='round';
     this.c.beginPath();this.c.moveTo(p.x,p.y-4);
     this.c.lineTo(p.x+dx*6-dy*7-dx*kick*.55,p.y+6+dy*6);

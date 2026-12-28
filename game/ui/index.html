@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="ru"><meta id="identity" content="off"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Infection.io • {{VERSION}}</title>
 <style>{{CSS}}</style>
 
@@ -27,6 +27,7 @@
 <div id="result">Переживи 10 волн и встреть босса в финале<br>Стреляй поверх баррикад, подойдя вплотную</div>
 <p class="keyHelp">WASD — движение　·　ЛКМ — огонь<br>E — взять оружие　·　Esc — пауза</p>
 <p class="touchHelp">Слева ходи, справа целься<br>Для огня оттяни правый стик до упора</p>
+<button id="openSkins" disabled type="button" aria-haspopup="dialog"><canvas id="badgeSkin" width="100" height="100"></canvas><span id="suitLabel">Скины</span><span id="accountLabel"></span></button>
 <div id="onlineBar" hidden>
 <input id="nickname" aria-label="Никнейм в сети" maxlength="12" placeholder="Твой ник" autocomplete="off" spellcheck="false">
 <button id="quick"><span>Играть онлайн</span><small>Stick City · до 6 игроков</small></button></div>
@@ -116,5 +117,21 @@
  </div>
 </div>
 </main>
+<dialog id="closet" aria-labelledby="closetTitle">
+  <div class="lockerHead"><h2 id="closetTitle">Скины</h2><button id="closeSkins" aria-label="Закрыть">×</button></div>
+  <div class="passLine"><span id="passState"></span>
+    <a hidden id="login" target="_top" href="/signin-with-chatgpt?return_to=%2F%3Fwardrobe">Войти через ChatGPT</a>
+    <a hidden id="logout" target="_top" href="/signout-with-chatgpt?return_to=%2F">Выйти</a>
+  </div>
+  <div class="locker">
+    <div class="idCard">
+      <div id="heroCard"><canvas width="360" height="360" id="previewSkin"></canvas><strong id="skinName"></strong></div>
+      <label id="nameField">Игровой ник<input id="skinNick" maxlength="12" placeholder="Твой ник" autocomplete="off"></label>
+      <div id="targets"><button id="firstSuit">Игрок 1</button><button id="secondSuit">Игрок 2</button></div>
+    </div>
+    <div id="suits" role="group" aria-label="Выбор костюма"></div>
+  </div>
+  <div class="lockerFoot"><div id="profileNote" role="status"></div><button id="saveSuit">Сохранить</button></div>
+</dialog>
 <div id="displayNotice" role="status" hidden></div>
 <script>{{BUNDLE}}</script></html>
