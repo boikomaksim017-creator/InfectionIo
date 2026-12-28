@@ -1,6 +1,7 @@
 import { LocalSession } from './LocalSession.js';
 import { command } from './protocol.js';
 import { guns } from '../config/weapons.js';
+import { COMBAT } from '../config/rules.js';
 import { dist } from '../core/math.js';
 
 export class CouchSession extends LocalSession {
@@ -19,6 +20,13 @@ export class CouchSession extends LocalSession {
       const d=dist(z,p);
       if(z.hp<=0||d>distance||d<=gun.radius)continue;
       if(g.arena.trace(p,z.x-p.x,z.y-p.y,1,0,passId).wall)continue;
+      // The second player cannot manually redirect auto-fire around a teammate.
+      if(g.players.some(a=>{
+        if(a===p||!a.hp)return false;
+        const x=a.x-p.x,y=a.y-p.y,dx=(z.x-p.x)/d,dy=(z.y-p.y)/d;
+        const along=x*dx+y*dy;
+        return along>=0&&along<d&&Math.abs(x*dy-y*dx)<COMBAT.allyRadius;
+      }))continue;
       distance=d;angle=Math.atan2(z.y-p.y,z.x-p.x);trigger=true;
     }
     return g.stepTeam({1:input,2:command(input.seq,{...second,distance,angle,trigger})});

@@ -29,4 +29,7 @@ export const guns=[
  {name:'Ракетница',icon:'rocket',tier:5,cap:9,delay:1.1,power:18,range:1180,noise:1140,kick:16,
   radius:224,perk:'Взрыв при столкновении'}
 ];
+export function aimedShot(gun){
+  return !!gun&&!gun.cone&&!gun.links&&!gun.radius;
+}
 export const rareDrops=guns.flatMap((g,i)=>g.tier>=4?[i]:[]);

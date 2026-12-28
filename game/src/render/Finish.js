@@ -19,25 +19,26 @@ export function planFinish(event,arena,scale,born,light=false,take){
   const spec=finishes[weapon]||finishes[0],{kind,travel,lift,delay,scatter}=spec;
   const yaw=human?event.dir:event.dx||event.dy?Math.atan2(event.dy,event.dx):random()*Math.PI*2;
   const tone=human?(event.cause==='acid'?'acid':event.cause==='blast'?'blast':event.cause==='contact'?'cut':'heavy'):event.type;
-  const mask=spec.masks[variant],mass=Math.sqrt(scale),amount=light?.77:1;
+  const head=!!event.head,mask=spec.masks[variant]|Number(head),mass=Math.sqrt(scale),amount=light?.77:1;
   const length=travel*[.8,1,1.18][variant]*amount/mass;
   const x=event.x,y=event.y,dir=yaw+[.04,-.16,.13][variant];
   const vx=Math.cos(dir)*length,vy=Math.sin(dir)*length;
   const body={x,y,scale,human,tone,skin:event.skin||0,held:event.held,air:event.air||0,
-    born,weapon,variant,light,kind,delay,yaw,mask,pieces:[],life:light?1.18:human?2.45:3.15};
+    born,weapon,variant,head,light,kind,delay,yaw,mask,pieces:[],life:light?1.18:human?2.45:3.15};
   for(let i=0;i<6;i++){
     const loose=i>0&&!!(mask&(1<<(i-1))),side=i%2?1:-1;
     let a=yaw+(i-1)*1.256+random()*.65;
     if(kind==='saw')a=yaw+side*(1.15+random()*.65);
     if(kind==='rail'||kind==='buck')a=yaw+side*(.14+i*.14);
     if(kind==='bolt')a=yaw+Math.PI+side*.4;
-    const spread=loose?scatter*(.53+random()*.66)*amount/mass:0;
+    if(head&&i===1)a=yaw+side*.21;
+    const spread=loose?((head&&i===1)?128:scatter)*(.53+random()*.66)*amount/mass:0;
     const dx=vx+Math.cos(a)*spread,dy=vy+Math.sin(a)*spread;
     const clip=Arena.traceWalls(arena.walls||[],event,dx,dy,1,7);
     const ex=clamp(x+dx*clip.limit,0,arena.width),ey=clamp(y+dy*clip.limit,0,arena.height);
-    const height=lift*(.72+variant*.19)*amount/mass+(loose?random()*44:0);
+    const height=lift*(.72+variant*.19)*amount/mass+(loose?random()*44:0)+(head&&i===1?52:0);
     const flight=Math.min(.59,.265+height*.0022+(loose?.042:0)+variant*.027);
-    const start=delay+(loose?i*.009:0);
+    const start=head&&i===1?0:delay+(loose?i*.009:0);
     body.pieces.push({i,loose,dx:ex-x,dy:ey-y,wall:!!clip.wall,height,flight,start,
       spin:(random()>.5?1:-1)*(3.1+random()*8.8),land:start+flight});
   }

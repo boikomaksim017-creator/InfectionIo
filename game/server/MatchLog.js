@@ -48,7 +48,8 @@ export class MatchLog {
     if(down)for(const p of down)if(p.hp)this.add(g,'respawn',p,{hp:p.hp});
     for(const e of events)if(e.kind==='wound'){
       const p=g.players.find(a=>a.serial===e.serial);
-      if(p)this.add(g,e.dead?'death':'hit',p,{cause:e.cause,loss:e.loss,shield:e.shield,hp:p.hp,armor:p.armor});
+      if(p)this.add(g,e.dead?'death':'hit',p,{cause:e.cause,loss:e.loss,shield:e.shield,hp:p.hp,armor:p.armor,
+        ...(e.head?{head:true}:{}),...(e.friendly?{friendly:true,owner:e.owner,weapon:e.weapon}:{})});
     }
     if(g.over)this.finish(room,now,'all_dead');
   }

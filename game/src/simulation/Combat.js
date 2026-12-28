@@ -1,5 +1,5 @@
 import { COOP } from '../config/coop.js';
-import { guns } from '../config/weapons.js';
+import { guns,aimedShot } from '../config/weapons.js';
 import { enemies } from '../config/enemies.js';
 import { GAME,AI,COMBAT } from '../config/rules.js';
 import { clamp,dist,TAU } from '../core/math.js';
@@ -26,24 +26,36 @@ export class Combat {
     loot.splice(loot.indexOf(item),1);
     if(old.gun)loot.push(old);
   }
-  hurt(n,p=this.g.p,cause='contact',source=null){
+  hurt(n,p=this.g.p,cause='contact',source=null,impact={}){
     if(!p.hp||p.hurt>0)return;
+    const allied=impact.owner!=null&&impact.owner!==p.serial;
+    if(cause==='friendly'&&(!allied||p.allyUntil>this.g.tick))return;
+    const melee=(cause==='contact'||cause==='heavy')&&source?.id!=null;
+    const head=impact.head||(melee&&this.g.random()<COMBAT.meleeHeadChance);
+    if(head)n*=COMBAT.headMultiplier;
     const shield=Math.min(p.armor,n),loss=Math.min(p.hp,n-shield);
-    const dir=source?(cause==='acid'?Math.atan2(source.dy,source.dx):
-      Math.atan2(p.y-source.y,p.x-source.x)):0;
+    const dir=impact.dir??(source?(cause==='acid'?Math.atan2(source.dy,source.dx):
+      Math.atan2(p.y-source.y,p.x-source.x)):0);
     p.armor-=shield;
     p.hp=Math.max(0,p.hp-(n-shield));
-    p.hurt=GAME.immunity;p.shieldHit=shield>0;
+    // Teammates cannot grant immunity to the horde by shooting each other.
+    if(cause==='friendly')p.allyUntil=this.g.tick+Math.ceil(COMBAT.allyCooldown*GAME.hz);
+    else p.hurt=GAME.immunity;
+    p.shieldHit=shield>0;
     if(!p.hp)p.respawn=COOP.respawn;
     this.g.emit('wound',{x:p.x,y:p.y,serial:p.serial,loss,shield,cause,dir,dead:!p.hp,
-      ...(!p.hp?{skin:p.skin||0,weapon:cause==='blast'?this.blastSource(source):cause,held:this.active(p)}:{})});
+      ...(head?{head:true}:{}),
+      ...(allied?{friendly:true,owner:impact.owner}:{}),
+      ...(impact.weapon!=null?{weapon:impact.weapon}:{}),
+      ...(!p.hp?{skin:p.skin||0,weapon:impact.weapon??(cause==='blast'?this.blastSource(source):cause),held:this.active(p)}:{})});
   }
-  hit(z,damage,dx=1,dy=0,force=GAME.knockback,explosive=false,extra=0,owner=this.owner,weapon=this.weapon){
+  hit(z,damage,dx=1,dy=0,force=GAME.knockback,explosive=false,extra=0,owner=this.owner,weapon=this.weapon,head=false){
     if(z.hp<=0)return false;
     const g=this.g;
-    z.hp-=damage;z.hit=.1;
+    z.hp-=damage*(head?COMBAT.headMultiplier:1);z.hit=.1;
     // Match the JSON checkpoint even when a hit has no scatter or owner.
     const impact={x:z.x,y:z.y,type:z.type,id:z.id,dx,dy,lethal:z.hp<=0,explosive};
+    if(head)impact.head=true;
     if(impact.lethal){
       impact.weapon=weapon??(explosive?'barrel':this.scatter?2:0);
       if(z.flight)impact.air=Math.sin(Math.PI*z.flight/enemies[z.type].duration)*75;
@@ -84,7 +96,7 @@ export class Combat {
     g.effect(45,origin,radius*2.15,.46);
     if(dist(g.p,origin)<COMBAT.shakeRange)g.flash=COMBAT.shakeDuration;
     g.horde.noise(origin,COMBAT.noiseRadius);
-    for(const p of g.players)if(dist(p,origin)<radius&&(origin.type!=='bomber'||g.arena.clear(origin,p)))this.hurt(GAME.blastDamage,p,'blast',origin);
+    for(const p of g.players)if(dist(p,origin)<radius&&(origin.type!=='bomber'||g.arena.clear(origin,p)))this.hurt(GAME.blastDamage,p,'blast',origin,{owner:origin.type==='bomber'?undefined:chain.owner,weapon:this.blastSource(origin)});
     for(const z of g.foes){
       const d=dist(z,origin);
       if(d>=radius||z.hp<=0)continue;
@@ -105,7 +117,20 @@ export class Combat {
     b.live=false;
     this.blast(b,GAME.barrelRadius,GAME.barrelPower,b.chain||{kills:0,owner});
   }
-  trace(origin,dx,dy,length,passId=origin.passId){
+  // A shotgun shares one roll across all pellets that strike the same target.
+  strike(target,gun,dx,dy,force,owner=this.owner,weapon=this.weapon){
+    const ally=target.serial!=null;
+    if(ally&&(target.hurt>0||target.allyUntil>this.g.tick||target.serial===owner))return;
+    let head=false;
+    if(aimedShot(gun)){
+      head=this.pelletRolls?.get(target)??(this.g.random()<COMBAT.headChance);
+      this.pelletRolls?.set(target,head);
+    }
+    if(ally){
+      this.hurt(COMBAT.allyDamage[weapon],target,'friendly',null,{owner,weapon,head,dir:Math.atan2(dy,dx)});
+    }else this.hit(target,gun.power,dx,dy,force,false,0,owner,weapon,head);
+  }
+  trace(origin,dx,dy,length,passId=origin.passId,owner=origin.owner??this.owner){
     const {limit,wall}=this.g.arena.trace(origin,dx,dy,length,0,passId),hits=[];
     function test(target,r){
       const x=target.x-origin.x,y=target.y-origin.y;
@@ -115,6 +140,7 @@ export class Combat {
       if(t<=limit&&(!wall||along<limit))hits.push({target,t});
     }
     for(const z of this.g.foes)if(z.hp>0)test(z,enemies[z.type].hitbox);
+    for(const p of this.g.players)if(p.hp&&p.serial!==owner)test(p,COMBAT.allyRadius);
     for(const drum of this.g.drums)if(drum.live)test(drum,COMBAT.barrelHitbox);
     hits.sort((a,b)=>a.t-b.t);
     return {hits,limit,wall};
@@ -125,7 +151,7 @@ export class Combat {
     let end=limit,budget=gun.pierce||1;
     for(const {target,t} of hits){
       if(target.live){this.explode(target);end=t;budget=0;break}
-      this.hit(target,gun.power,dx,dy,gun.pellets?COMBAT.pelletForce:gun.pierce?COMBAT.sniperForce:
+      this.strike(target,gun,dx,dy,gun.pellets?COMBAT.pelletForce:gun.pierce?COMBAT.sniperForce:
         gun.spin?COMBAT.rapidForce:gun.power===1?COMBAT.lightForce:GAME.knockback);
       if(--budget===0){end=t;break}
     }
@@ -142,13 +168,14 @@ export class Combat {
       points.push({x:p.x+dx*limit,y:p.y+dy*limit});
       if(wall)walls.add(wall);
     }
-    for(const z of [...foes,...drums]){
+    for(const z of [...foes,...drums,...this.g.players]){
+      if(z===p)continue;
       const d=dist(z,p)||1,dx=(z.x-p.x)/d,dy=(z.y-p.y)/d;
       if(d>gun.range||dx*Math.cos(angle)+dy*Math.sin(angle)<Math.cos(gun.cone)||arena.trace(p,dx,dy,d,0,passId).wall)continue;
       if(z.live){this.explode(z);continue}
       if(!(z.hp>0))continue;
-      this.hit(z,gun.power,dx,dy,gun.burn?COMBAT.flameForce:COMBAT.sawForce);
-      if(gun.burn){z.burnOwner=p.serial;z.burn=gun.burn;z.burnWait??=gun.interval;z.interval=gun.interval}
+      this.strike(z,gun,dx,dy,gun.burn?COMBAT.flameForce:COMBAT.sawForce);
+      if(gun.burn&&z.serial==null){z.burnOwner=p.serial;z.burn=gun.burn;z.burnWait??=gun.interval;z.interval=gun.interval}
     }
     for(const w of walls)this.damageCover(w,gun.power);
     fx.push({kind:gun.icon,x:p.x,y:p.y,points,time:.13,total:.13});
@@ -167,17 +194,18 @@ export class Combat {
       if(z.live){this.explode(z);break}
       used.add(z);
       const from=points.at(-2),len=dist(z,from)||1;
-      this.hit(z,gun.power,(z.x-from.x)/len,(z.y-from.y)/len);
+      this.strike(z,gun,(z.x-from.x)/len,(z.y-from.y)/len);
       const last=z;
-      z=foes.filter(a=>a.hp>0&&!used.has(a)&&dist(last,a)<=gun.jump&&arena.clear(last,a))
+      z=[...foes,...this.g.players].filter(a=>a!==p&&a.hp>0&&!used.has(a)&&dist(last,a)<=gun.jump&&arena.clear(last,a))
         .sort((a,b)=>dist(last,a)-dist(last,b))[0];
     }
     fx.push({kind:'arc',points,time:.19,total:.19});
   }
   fire(angle,distance,p=this.g.p){
     this.owner=p.serial;this.weapon=this.active(p);this.scatter=!!guns[this.weapon].pellets;
+    this.pelletRolls=this.scatter?new Map():null;
     try{return this.shoot(angle,distance,p)}
-    finally{this.owner=this.weapon=undefined;this.scatter=false}
+    finally{this.owner=this.weapon=undefined;this.scatter=false;this.pelletRolls=null}
   }
   shoot(angle,distance,p){
     const g=this.g,type=this.active(p),gun=guns[type],dx=Math.cos(angle),dy=Math.sin(angle);
@@ -211,9 +239,10 @@ export class Combat {
     let travel=limit,contact=false;
     for(const {target,t} of hits){
       if(gun.pierce&&!target.live){
-        if(b.hit.includes(target.id))continue;
-        b.hit.push(target.id);
-        this.hit(target,gun.power,b.dx,b.dy,GAME.knockback,false,0,b.owner,b.type);
+        const key=target.serial!=null?'p'+target.serial:target.id;
+        if(b.hit.includes(key))continue;
+        b.hit.push(key);
+        this.strike(target,gun,b.dx,b.dy,GAME.knockback,b.owner,b.type);
         if(b.hit.length<gun.pierce)continue;
       }else if(target.live&&gun.pierce)this.explode(target,b.owner);
       contact=true;travel=t;break;

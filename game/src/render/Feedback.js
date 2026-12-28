@@ -51,7 +51,7 @@ export class Feedback {
         if(!e.lethal)this.hits.set(e.id,{at:now,dx:e.dx,dy:e.dy});
         if(e.owner==null||e.owner!==p.serial)continue;
         if(e.lethal||now>=this.markerEnd||!this.kill){
-          this.kill=e.lethal;
+          this.kill=e.lethal;this.head=!!e.head;
           this.markerEnd=now+(this.kill?FEEL.deathSeconds:FEEL.markerSeconds);
           this.target=e;
         }
@@ -136,7 +136,7 @@ export class Feedback {
       c.moveTo(dx*r,dy*r);c.lineTo(dx*(r+8),dy*(r+8));
     }
     c.lineWidth=7;c.strokeStyle='#151914';c.stroke();
-    c.lineWidth=4;c.strokeStyle=this.kill?'#ff3e32':'#fff';c.stroke();c.restore();
+    c.lineWidth=4;c.strokeStyle=this.head?'#ffcf35':this.kill?'#ff3e32':'#fff';c.stroke();c.restore();
   }
   ribbon(y){
     const {streak:s,clock}=this,left=s.until-clock;
