@@ -236,7 +236,8 @@ export class Field {
     const angle=target?this.app.scene.displayAngle(Math.atan2(target.y-p.y,target.x-p.x)):0;
     const dir=arrows[(Math.round(angle*4/Math.PI)+8)%8];
     const marker=p.guide==='nearest'||p.guide==='depot'?target?.kind:p.guide;
-    $('#lifeRoute').textContent=target?dir+'  '+label(marker)+' · '+ceil(dist(p,target)/REGION.metre)+' м':
+    const atBase=marker==='base'&&target&&dist(p,target)<REGION.metre;
+    $('#lifeRoute').textContent=atBase?'Моя база · ты здесь':target?dir+'  '+label(marker)+' · '+ceil(dist(p,target)/REGION.metre)+' м':
       p.guide==='depot'?(touch?'Хранилищ нет · Строить':'Хранилищ нет · B построить'):'Нет цели · выбрать маршрут';
     const action=$('#lifeAction');
     action.disabled=!p.hp||!(this.kind||w.gate||w.tree||w.take||b);
@@ -258,7 +259,7 @@ export class Field {
     for(const k of ['turn','cancel'])this.root.querySelector('[data-field='+k+']').hidden=!this.kind;
     $('#lifeNotice').textContent=this.storageError&&!s.remote?'Сохранение недоступно':!p.hp?'Возрождение · '+ceil(p.respawn)+' с':
       this.kind?(this.preview?.problem||(this.preview?.snapped?'Стык':'Место свободно'))+(touch?' · Выбери место касанием':' · G поставить · T поворот · Esc выход'):p.noticeTime>0?
-        (touch&&p.notice?.startsWith('E ·')?'Удерживай действие для добычи':p.notice):
+        (touch&&p.notice?.startsWith('E ·')?'У дерева или камня удерживай жёлтую кнопку':p.notice):
       p.virus?'Заражение · ищи лекарства':Math.min(p.food,p.water)<20?'Пополни еду и воду':'';
     $('#lifePanel').hidden=!this.tab;
     if(!this.tab)return;

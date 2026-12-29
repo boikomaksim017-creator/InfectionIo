@@ -21,6 +21,11 @@ module.exports=async function fieldMobile(browser,url){
   const fits=()=>page.evaluate(()=>{
     const keys=['#movePad','#firePad','#touchMenu','#touchSwap','#touchAction','#lifeMapBtn','#lifeBtns [data-field=bag]','#lifeBtns [data-field=build]','#lifeRoute','#lifeRadar','#lifeBelt'];
     const a=keys.map(k=>document.querySelector(k).getBoundingClientRect());
+    const notice=document.querySelector('#lifeNotice').getBoundingClientRect();
+    const scene=fixture.scene,q=scene.screen(scene.g.p),b=fixture.canvas.getBoundingClientRect();
+    const x=b.left+q.x*b.width/scene.view.w,y=b.top+q.y*b.height/scene.view.h;
+    if(notice.width&&notice.left<x+12&&notice.right>x-12&&notice.bottom>y-35&&notice.top<y+10)
+      return 'notice covers player';
     for(const [i,b] of a.entries()){
       if(b.width<30||b.height<28||b.left<0||b.top<0||b.right>innerWidth+1||b.bottom>innerHeight+1)return keys[i]+' beyond screen';
       for(let j=0;j<i;j++){
@@ -98,7 +103,7 @@ module.exports=async function fieldMobile(browser,url){
     await page.waitForSelector('#lifeAtlas:visible');
     await shot('map-wide');
     await tap('[data-map="guide"]');await waitTask();
-    await page.waitForFunction(()=>document.querySelector('#lifeRoute').textContent.includes('Моя база'));
+    await page.waitForFunction(()=>document.querySelector('#lifeRoute').textContent.includes('Моя база · ты здесь'));
     await shot('landscape');assert.equal(await fits(),'');
     await page.evaluate(()=>{
       const g=fixture.session.match;

@@ -748,6 +748,14 @@ body.reel{display:block;height:auto;min-height:100dvh;background:#f6f5e9;color:#
   #field.touch #lifeBtns button{padding:4px 7px}
   #field.touch #lifeNotice{font-size:11px}
 }
+@media (orientation:portrait) and (max-height:710px){
+  #field.touch #lifeNotice{
+    top:auto;bottom:calc(100% - var(--life-foot) + 71px);
+    max-width:calc(100% - var(--left) - var(--right) - 18px);
+  }
+  #field.touch #lifeSite{top:auto;bottom:calc(100% - var(--life-foot) + 115px)}
+  #field.touch #lifeStats{max-width:calc(100% - 93px - var(--left) - var(--right))}
+}
 @media (max-height:390px){
   #atlasTools{gap:6px}
   #field #atlasTools button{min-height:36px}
