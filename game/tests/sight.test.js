@@ -119,3 +119,15 @@ test('a shot behind a walker turns it around, but contact still requires sight',
   assert(!z.sees);assert.equal(p.hp,100);
   advance(1);assert(z.sees);assert(p.hp<100);
 });
+test('a crowd of 100 hidden survivors cannot pull 120 walkers through a closed door',()=>{
+  const {g,b,p,toggle}=base();
+  const players=Array.from({length:100},(_,i)=>({...p,hp:100,x:b.x+2+i%10*3,y:b.y-46-Math.floor(i/10)*4}));
+  const walkers=Array.from({length:120},(_,i)=>({x:b.x-2-i%12*3,y:b.y+45+Math.floor(i/12)*4,heading:-Math.PI/2,type:'normal'}));
+  const view={arena:g.arena,players};
+  const start=performance.now();
+  for(const z of walkers)assert.equal(visibleSurvivor(view,z),null);
+  const elapsed=performance.now()-start;
+  toggle();assert(b.open);
+  for(const z of walkers)assert.equal(visibleSurvivor(view,z),players[0]);
+  console.log('SIGHT 120 walkers x 100 hidden players, one visibility pass',elapsed.toFixed(2),'ms');
+});

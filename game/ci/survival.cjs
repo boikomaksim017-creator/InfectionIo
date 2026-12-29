@@ -162,11 +162,11 @@ module.exports=async function survival(browser,file){
       await page.keyboard.press('g');await page.waitForFunction(()=>fixture.session.match.survival.base.all.at(-1).open);
       await page.keyboard.press('g');await page.waitForFunction(()=>!fixture.session.match.survival.base.all.at(-1).open);
       console.log('OUTPOST Chrome: closed ten-panel perimeter, door opens and closes using G');
-      // A sentry just outside the closed base, held still for the two projections.
+      // Leave enough room to close the door before the walker reaches the threshold.
       await page.evaluate(()=>{
         const g=fixture.session.match,b=g.survival.base.all.at(-1);
-        const z=g.horde.create('normal',b.x,b.y+50);
-        Object.assign(z,{heading:-Math.PI/2,roam:120,born:g.clock,speed:0});
+        const z=g.horde.create('normal',b.x,b.y+190);
+        Object.assign(z,{heading:-Math.PI/2,roam:120,born:g.clock});
         g.foes=[z];
       });
       await page.keyboard.press('v');
@@ -180,7 +180,13 @@ module.exports=async function survival(browser,file){
       await page.waitForFunction(()=>fixture.session.match.foes[0].sees);
       await page.screenshot({path:'diagnostics/sight-open.png'});
       await page.keyboard.press('g');
+      await page.waitForFunction(()=>!fixture.session.match.survival.base.all.at(-1).open);
       await page.waitForFunction(()=>!fixture.session.match.foes[0].sees);
+      // Reach the door while the last sighting is still fresh. No damage until a shot.
+      await page.waitForFunction(()=>{
+        const g=fixture.session.match,z=g.foes[0],door=g.survival.base.all.at(-1);
+        return z.y-door.y<54&&z.cue==='sight';
+      });
       await page.waitForTimeout(330);
       assert.equal(await page.evaluate(()=>fixture.session.match.survival.base.all.at(-1).hp),78);
       await page.mouse.click(1070,330);

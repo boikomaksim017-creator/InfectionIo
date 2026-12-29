@@ -2,6 +2,8 @@ import { eyes,inCone,sightRange } from '../simulation/Vision.js';
 import { SIGHT } from '../config/survival.js';
 import { Arena } from '../world/Arena.js';
 import { dist } from '../core/math.js';
+import { inverse,sole } from './iso/Projection.js';
+import { enemies } from '../config/enemies.js';
 
 // Optional ground projection. The fan is for drawing only. The simulation
 // tests actual players, so nobody can slip between the display samples.
@@ -31,7 +33,12 @@ export function drawSight(s){
     c.strokeStyle=rays.length?'#be352bc9':'#9765109e';c.lineWidth=2;c.stroke();
     if(rays.length){
       c.beginPath();
-      for(const eye of rays){c.moveTo(eye.x,eye.y);c.lineTo(p.x,p.y)}
+      // Raise the overlay from the floor to eye level. Occlusion above is
+      // still tested in world space with the same eye origins as the server.
+      const rise=(enemies[z.type].size||92)*.17+Math.abs(Math.sin(z.step*1.65))*3;
+      const a=s.cam?inverse(0,-sole-rise):{x:0,y:-rise};
+      const b=s.cam?inverse(0,-sole):{x:0,y:0};
+      for(const eye of rays){c.moveTo(eye.x+a.x,eye.y+a.y);c.lineTo(p.x+b.x,p.y+b.y)}
       c.strokeStyle='#c53127';c.lineWidth=2.5;c.stroke();
     }
   }
