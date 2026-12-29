@@ -31,13 +31,38 @@ export class PickupCard {
     };
   }
   hide(){
+    this.padTask=null;
     if(!this.card.hidden)this.card.hidden=true;
     if(this.pad.textContent!=='Оружие')this.pad.textContent='Оружие';
     this.last=null;
   }
+  // The belt occupies the popup area in survival. Use the same thumb button
+  // for the offer and its action, without covering the character or the belt.
+  fieldButton(g,state){
+    const {app,pad}=this;
+    if(!this.card.hidden)this.card.hidden=true;
+    this.last=null;
+    const gun=state&&guns[state.item.gun];
+    let task='make',text='Крафт';
+    if(app.field.kind){task='turn';text='Повернуть'}
+    else if(state?.ready){
+      task='pickup';
+      text=(gun.short||gun.name)+'\n'+state.label+' · '+state.item.ammo;
+    }else if(state&&dist(g.p,state.item)<GAME.exchange){task='bag';text='Нет места\nРюкзак'}
+    this.padTask=task;
+    if(pad.textContent!==text)pad.textContent=text;
+  }
+  useFieldButton(){
+    const a=this.app;
+    if(a.field.tab||!this.padTask)return;
+    if(this.padTask==='pickup'){
+      if(!a.field.kind&&pickupState(a.scene.g)?.ready)a.swap=true;
+    }else a.field.select(this.padTask);
+  }
   update(scene){
     const {app,card}=this,{g,view,mobile}=scene;
     const state=pickupState(g);
+    if(g.survival&&mobile&&app.mode==='play')return this.fieldButton(g,state);
     if(!state||g.survival&&(app.field?.tab||app.field?.kind)||app.mode!=='play'||app.showBoard||app.mouse.down||
        g.foes.some(z=>(z.windup||z.flight)&&dist(g.p,z)<200)){
       this.hide();return;

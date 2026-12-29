@@ -36,7 +36,11 @@ export class Controls {
     this.bind(app.canvas,'aim');
     this.bind(this.move,'move');
     this.bind(this.fire,'fire');
-    $('#touchSwap').onclick=()=>{if(app.mode==='play')app.swap=true};
+    $('#touchSwap').onclick=()=>{
+      if(app.mode!=='play')return;
+      if(app.scene?.g?.survival&&app.scene.mobile)return this.pickup.useFieldButton();
+      app.swap=true;
+    };
     $('#touchMenu').onclick=()=>{if(app.mode==='play')app.stop()};
     window.onpointerup=e=>this.release(e.pointerId,false);
     window.onpointercancel=e=>this.release(e.pointerId,true);
@@ -65,7 +69,7 @@ export class Controls {
   show(){
     this.panel.hidden=!this.touch||this.app.mode!=='play';
     if($('#touchAction'))$('#touchAction').hidden=this.panel.hidden||!this.app.scene?.g?.survival;
-    $('#touchSwap').hidden=!!arsenal[this.app.scene?.g?.activeGun]?.windup;
+    $('#touchSwap').hidden=!this.app.scene?.g?.survival&&!!arsenal[this.app.scene?.g?.activeGun]?.windup;
     $('#touchRank').hidden=this.panel.hidden||!this.app.session?.remote;
     if(this.app.mode==='play'){this.layout=this.size();this.app.scene?.resize?.()}
   }

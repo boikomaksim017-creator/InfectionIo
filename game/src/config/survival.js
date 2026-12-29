@@ -34,7 +34,7 @@ export const STRUCTURES=Object.freeze({
   low:{label:'Низкая баррикада',cost:{wood:2},hp:48,color:'#a57a55',wall:true,info:'Вблизи можно стрелять поверх'},
   rock:{label:'Каменная стена',cost:{stone:5,wood:1},hp:210,color:'#879599',wall:true,info:'Выдерживает больше ударов'},
   steel:{label:'Бронестена',cost:{scrap:7,stone:2},hp:420,color:'#5b7994',wall:true,info:'Самая прочная стена'},
-  hatch:{label:'Деревянная дверь',cost:{wood:3},hp:78,color:'#b67943',wall:true,gate:true,info:'G · открыть или закрыть'},
+  hatch:{label:'Деревянная дверь',cost:{wood:3},hp:78,color:'#b67943',wall:true,gate:true,info:'Открывается вручную'},
   door:{gate:true,label:'Ворота',cost:{wood:4,scrap:2},hp:125,color:'#bd894f',wall:true,info:'Открыть и закрыть рядом'},
   bed:{label:'Кровать',cost:{wood:4,cloth:3},hp:65,color:'#619e99',info:'Точка возрождения и дом'},
   rain:{label:'Водосборник',cost:{scrap:3,cloth:2},hp:90,color:'#529bc4',info:'1 вода за 150 с, до 4'},

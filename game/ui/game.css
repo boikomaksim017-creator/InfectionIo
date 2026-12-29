@@ -708,6 +708,9 @@ body.reel{display:block;height:auto;min-height:100dvh;background:#f6f5e9;color:#
 #touchControls:has(#touchAction:not([hidden])) .padActions{gap:6px;opacity:1}
 #touchControls:has(#touchAction:not([hidden])) .padActions button{padding:0 7px;font:800 13px/1.05 Arial}
 #touchControls #touchAction:not([hidden]){width:116px;white-space:normal;min-height:44px;background:#ffd14c;touch-action:none;-webkit-touch-callout:none}
+#touchControls:has(#touchAction:not([hidden])) #touchSwap{
+  white-space:pre-line;overflow-wrap:anywhere;width:var(--buttons,104px);font-size:12px;padding:0 2px;
+}
 #touchControls #touchAction:disabled{background:#e0e5da;color:#4c5a51;opacity:.94}
 #touchControls #touchAction:active:not(:disabled){background:#dbfa83;box-shadow:inset 0 2px #718738}
 @media (orientation:portrait){
@@ -722,7 +725,7 @@ body.reel{display:block;height:auto;min-height:100dvh;background:#f6f5e9;color:#
   #field.touch #lifeSite{top:calc(var(--life-y) + 48px)}
   #field.touch:not([hidden]) #lifeBelt:not([hidden]){top:calc(var(--life-foot) - 66px)}
   #field.touch #lifeBelt .beltSlot{width:clamp(42px,6.6vw,57px)}
-  #touchControls:has(#touchAction:not([hidden])) .pad{max-width:calc(50% - 139px)}
+  #touchControls:has(#touchAction:not([hidden])) .pad{max-width:calc(50% - 152px)}
 }
 @media (max-width:740px) and (orientation:landscape){
   #field.touch #lifeBtns{left:calc(50% + 45px)}

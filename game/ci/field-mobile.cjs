@@ -46,7 +46,7 @@ module.exports=async function fieldMobile(browser,url){
       throw Error('missing tree');
     });
     await page.waitForFunction(()=>document.querySelector('#touchAction').textContent.includes('Рубить'));
-    await shot('portrait');assert.equal(await fits(),'');
+    await shot('survival-portrait');assert.equal(await fits(),'');
     await touch('touchStart',await button('#touchAction'));
     await page.waitForFunction(()=>fixture.session.match.p.bag.wood===18);
     await touch('touchEnd');
@@ -60,6 +60,12 @@ module.exports=async function fieldMobile(browser,url){
     await tap('#lifeBtns [data-field="build"]');await shot('blueprints');
     await tap('[data-field="choose.timber"]');
     await tap('[data-field="turn"]');
+    const stick=await button('#firePad');
+    await touch('touchStart',stick);
+    await touch('touchMove',{...stick,x:stick.x+60});
+    await page.waitForFunction(()=>fixture.controls.shot?.dragged&&fixture.field.preview?.turn===1);
+    assert(await page.evaluate(()=>!fixture.mouse.down&&!fixture.tap&&fixture.session.match.p.wait<=0));
+    await touch('touchEnd');
     const target=await page.evaluate(()=>{
       const s=fixture.scene,p=s.g.p,q=s.screen({x:p.x+168,y:p.y}),b=fixture.canvas.getBoundingClientRect();
       return {x:b.left+q.x*b.width/s.view.w,y:b.top+q.y*b.height/s.view.h};
@@ -94,7 +100,23 @@ module.exports=async function fieldMobile(browser,url){
     await tap('[data-map="guide"]');await waitTask();
     await page.waitForFunction(()=>document.querySelector('#lifeRoute').textContent.includes('Моя база'));
     await shot('landscape');assert.equal(await fits(),'');
-    await tap('#lifeBtns [data-field="bag"]');await tap('#lifeTabs [data-field="make"]');
+    await page.evaluate(()=>{
+      const g=fixture.session.match;
+      g.loot.push({x:g.p.x,y:g.p.y,gun:1,ammo:84});
+    });
+    await page.waitForFunction(()=>document.querySelector('#touchSwap').textContent.includes('В руки'));
+    await shot('pickup');assert.equal(await fits(),'');
+    await tap('#touchSwap');
+    await page.waitForFunction(()=>fixture.session.match.p.slot===1);
+    await tap('#lifeBtns [data-field="bag"]');
+    await shot('pack');
+    await tap('[data-side="player"] .sortArm');
+    await tap('[data-side="player"] .gearCell:nth-child(4) .sortTo');
+    await page.waitForFunction(()=>fixture.session.match.p.slot===4&&fixture.session.match.p.ammo===84);
+    await tap('#lifeTabs [data-field="make"]');
+    await page.waitForSelector('[data-field="make.bandage"]');
+    await tap('#lifeTabs [data-field="close"]');
+    await tap('#touchSwap');
     await page.waitForSelector('[data-field="make.bandage"]');
     await tap('#lifeTabs [data-field="close"]');
     await tap('#touchMenu');await page.waitForSelector('#launch:visible');
@@ -103,10 +125,20 @@ module.exports=async function fieldMobile(browser,url){
     assert.deepEqual(await page.evaluate(()=>fixture.session.match.p.basePin),pin);
     assert(await page.evaluate(()=>{
       const g=fixture.session.match;
-      return g.survival.base.all[0].kind==='timber'&&g.p.bag.wood===14&&g.p.guide==='base';
+      return g.survival.base.all[0].kind==='timber'&&g.p.bag.wood===14&&g.p.guide==='base'&&g.p.slot===4&&g.p.ammo===84;
     }));
+    for(const [width,height] of [[320,568],[667,375]]){
+      await page.setViewportSize({width,height});
+      await page.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h&&fixture.controls.size()===fixture.controls.layout,[width,height]);
+      await page.waitForSelector('#lifeBelt:visible');
+      await shot('small-'+width);assert.equal(await fits(),'');
+      await tap('#lifeMapBtn');
+      await page.waitForSelector('#atlasCanvas:visible');
+      await shot('atlas-'+width);
+      await tap('#lifeTabs [data-field="close"]');
+    }
     assert.deepEqual(errors,[]);
-    console.log('TOUCH survival portrait and landscape, hold harvest, placement, map, marker, save, pause and reload OK');
+    console.log('TOUCH survival portrait and landscape, hold harvest, placement, map, marker, weapon pickup and slots, save, pause and reload OK');
   }catch(e){
     console.log('TOUCH state',await page.evaluate(()=>[window.fixture?.mode,window.fixture?.field?.tab,window.fixture?.field?.kind,document.querySelector('#lifeNotice')?.textContent]));
     await shot('error');throw e;
