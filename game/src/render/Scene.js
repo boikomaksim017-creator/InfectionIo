@@ -1,3 +1,4 @@
+import { drawSight } from './SightOverlay.js';
 import { yards } from './FrontierArt.js';
 import { settlement } from './OutpostArt.js';
 import { survivor } from './Survivor.js';
@@ -147,7 +148,8 @@ export class Scene extends Hud {
     this.c.restore();
   }
   drawEnemy(z){
-    const def=enemies[z.type],flip=this.cam?Math.cos(azimuth(z.heading))<0:z.target?z.x>z.target.x:Math.cos(z.heading)<0;
+    const def=enemies[z.type],flip=this.cam?Math.cos(azimuth(z.heading))<0:
+      !this.g.survival&&z.target?z.x>z.target.x:Math.cos(z.heading)<0;
     const sway=Math.sin(z.step*1.65);
     const icon=z.type+':'+Math.round(sway*3);
     const size=(def.size||92)*(z.windup?1+.045*Math.sin(this.g.clock*31):1);
@@ -330,6 +332,7 @@ export class Scene extends Hud {
   classic(){
     this.street();
     this.lightCity();
+    drawSight(this);
     this.effects.drawBodies();this.effects.drawParts();this.effects.drawSpray();
     for(const a of this.g.drums)if(a.live&&this.inView(a.x,a.y))this.sprite(36,a.x,a.y,a.fuse?96:78);
     for(const a of this.g.supplies)if(a.cool<=0&&this.inView(a.x,a.y))this.sprite(catalog[a.kind].icon,a.x,a.y,catalog[a.kind].size);

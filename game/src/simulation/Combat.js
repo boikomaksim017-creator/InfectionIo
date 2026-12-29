@@ -242,7 +242,7 @@ export class Combat {
       }
     }
     g.emit('sound',{key:type,x:p.x,y:p.y,angle,owner:p.serial,spin:p.spin});
-    g.horde.noise(p,gun.noise);
+    g.horde.noise(p,gun.noise,gun.shot!==false);
     if(gun.cone)return this.sweep(gun,angle,p);
     if(gun.links)return this.arc(gun,dx,dy,p);
     if(gun.offset)p.hand=-(p.hand||1);

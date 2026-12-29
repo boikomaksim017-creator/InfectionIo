@@ -1,3 +1,4 @@
+import { drawSight } from '../SightOverlay.js';
 import { yards } from '../FrontierArt.js';
 import { settlement } from '../OutpostArt.js';
 import { floors } from '../../config/places.js';
@@ -119,7 +120,7 @@ export class City {
     const {c,cam,g}=s,{night,warm}=daylight(g.clock);
     c.save();c.translate(cam.x,cam.y);c.scale(cam.zoom,cam.zoom);c.translate(-cam.x,-cam.y);
     this.floor(s);
-    if(g.survival){c.save();this.plane(s,sole);yards(s);c.restore()}
+    if(g.survival){c.save();this.plane(s,sole);yards(s);drawSight(s);c.restore()}
     s.effects.drawBodies();
     c.save();this.plane(s);s.effects.drawParts();c.restore();s.effects.drawSpray();
     // Upright sprites use their original world anchor. Never mutate a network frame.

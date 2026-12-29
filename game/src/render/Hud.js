@@ -288,7 +288,7 @@ export class Hud extends Painter {
     const zone=district(this.g.p.x,this.g.p.y,this.g.arena.layout.size);
     const locationName=regional(this.g.arena.layout.size)?'Сектор '+sector(this.g.p.x,this.g.p.y):places.find(z=>z.name===this.g.arena.layout.name)?.name;
     this.text((locationName||(this.ui.custom?DISTRICTS[this.g.arena.layout.tiles[zone]]+'  ·  '+(zone+1):districts[zone])).toUpperCase(),24,827,17,'#41483a','left');
-    const keys=this.g.survival?'E   взять     1–5   оружие     I   рюкзак     B   строить     G   действие     L   поиск':this.ui.controls?.touch?'Слева движение     Справа огонь     Можно стрелять касанием по цели':session?.couch?'И1   WASD · ЛКМ · E       И2   Стрелки · автоогонь · Enter':
+    const keys=this.g.survival?'E  взять    1–5  оружие    I  рюкзак    B  строить    G  действие    L  поиск    V  обзор':this.ui.controls?.touch?'Слева движение     Справа огонь     Можно стрелять касанием по цели':session?.couch?'И1   WASD · ЛКМ · E       И2   Стрелки · автоогонь · Enter':
       'WASD   движение     ЛКМ   '+(gun.windup?'удар секирой':'огонь     E   оружие')+'     Esc   '+(session?.remote?'меню':'пауза')+'     M   '+(this.ui.muted?'звук выкл.':'звук');
     if(this.g.coverId!=null&&(!gun.cone||gun.burn)){
       this.rect(524,807,352,28,8,'#92ecfc','#152625',2);

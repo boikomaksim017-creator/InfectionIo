@@ -262,6 +262,10 @@ export class Survival {
     for(const b of this.base.all)if(b.store)b.rack??=[];
     g.tick=data.tick;g.clock=g.tick/GAME.hz;g.random=variation(data.seed);g.score=data.score;
     g.foes=data.foes;g.horde.serial=data.foeId;g.serialPlayer=data.playerId;
+    // A legacy target could come from gathering or proximity. Do not treat it as a shot.
+    for(const z of g.foes)if(z.target&&!z.cue){
+      z.target=null;z.sees=false;z.alert=z.route=z.roam=0;
+    }
     g.loot=data.loot;g.drums=data.drums;g.cycle=1+Math.floor(g.clock/LIFE.day);
     for(const [id,hp] of data.cover)g.arena.objects[id].hp=hp;
     g.arena.walls=g.arena.walls.filter(w=>w.hp!==0);setWalls(g.arena,this.base.all);

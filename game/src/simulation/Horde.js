@@ -1,4 +1,5 @@
-import { LIFE } from '../config/survival.js';
+import { visibleSurvivor } from './Vision.js';
+import { LIFE,SIGHT } from '../config/survival.js';
 import { extraRadius } from '../config/classes.js';
 import { COVER } from '../config/coop.js';
 import { enemies,wavePlan } from '../config/enemies.js';
@@ -74,9 +75,12 @@ export class Horde {
       g.notify('Добыча  ·  '+guns[gun].name);
     }
   }
-  noise(source,radius){
-    for(const z of this.g.foes){
-      if(dist(z,source)>radius||z.sees||z===this.g.boss||z.type==='gold')continue;
+  noise(source,radius,shot=false){
+    const g=this.g;
+    if(g.survival&&!shot)return;
+    for(const z of g.foes){
+      if(dist(z,source)>radius||(!g.survival&&z.sees)||z===g.boss||z.type==='gold')continue;
+      if(g.survival){z.cue='shot';z.point=null}
       z.marching=false;z.home=null;z.target={x:source.x,y:source.y};z.alert=AI.soundMemory;z.route=0;
     }
   }
@@ -131,37 +135,60 @@ export class Horde {
     }
     return false;
   }
+  strikeCover(z,point){
+    const g=this.g,d=dist(z,point);
+    if(!d)return false;
+    const {wall}=g.arena.trace(z,(point.x-z.x)/d,(point.y-z.y)/d,Math.min(d,COVER.attackRange));
+    if(wall?.t!=='barricade')return false;
+    z.heading=Math.atan2(point.y-z.y,point.x-z.x);
+    if((z.nextStrike||0)<=g.clock){
+      z.nextStrike=g.clock+COVER.attackDelay;
+      g.combat.damageCover(wall,z===g.boss?COVER.bossDamage:COVER.damage);
+      g.effect(46,z,40,.16);
+    }
+    return true;
+  }
   chase(z,dt){
-    const g=this.g,{arena,random}=g,p=g.nearest(z),def=enemies[z.type];
+    const g=this.g,{arena,random}=g,def=enemies[z.type];
     if(z.pushX||z.pushY){
       const attenuation=Math.exp(-dt*AI.recoilDecay),factor=(1-attenuation)/AI.recoilDecay;
       arena.move(z,z.pushX*factor,z.pushY*factor);
       z.pushX*=attenuation;z.pushY*=attenuation;
       if(Math.abs(z.pushX)+Math.abs(z.pushY)<AI.minPush)z.pushX=z.pushY=0;
     }
-    const d=dist(z,p);
+    const p=g.survival?visibleSurvivor(g,z):g.nearest(z);
+    const d=p?dist(z,p):Infinity;
     z.hit-=dt;z.alert-=dt;z.route-=dt;
-    z.sees=d<Math.max(z.sees?AI.track:AI.detect+g.wave*AI.detectPerWave,def.range||0)&&arena.clear(z,p);
-    if(this.special(z,d,dt,p))return;
-    if(!z.sees&&d<AI.track&&z.type!=='gold'){
-      const {wall}=arena.trace(z,(p.x-z.x)/d,(p.y-z.y)/d,Math.min(d,COVER.attackRange));
-      if(wall?.t==='barricade'){
+    z.sees=g.survival?!!p:
+      d<Math.max(z.sees?AI.track:AI.detect+g.wave*AI.detectPerWave,def.range||0)&&arena.clear(z,p);
+    if(g.survival){
+      if(p){
         z.heading=Math.atan2(p.y-z.y,p.x-z.x);
-        if((z.nextStrike||0)<=g.clock){
-          z.nextStrike=g.clock+COVER.attackDelay;
-          g.combat.damageCover(wall,z===g.boss?COVER.bossDamage:COVER.damage);
-          g.effect(46,z,40,.16);
+        if(z.type!=='gold'){
+          z.cue='sight';z.home=null;z.target={x:p.x,y:p.y};z.alert=AI.alertSeconds;
         }
-        return;
+      }else{
+        // Lose the live reference immediately. A sighting permits a search
+        // only. A shot permits striking the obstacle on the line to that shot.
+        if(z.windup&&!z.flight){z.windup=0;z.aim=null}
+        if(z.target&&(z.alert<=0||dist(z,z.target)<SIGHT.arrival)){
+          z.target=z.cue=z.point=null;z.route=z.roam=0;
+        }
       }
     }
-    if(g.survival&&z.drift&&z.drift<=g.clock&&!z.target){z.drift=0;z.roam=0;z.heading+=random()*TAU}
-    if((z.sees||z===g.boss)&&z.type!=='gold'){
-      if(z.marching)z.route=0;
-      z.marching=false;z.home=null;z.target={x:p.x,y:p.y};z.alert=AI.alertSeconds;
-    }
-    if(z!==g.boss&&z.target&&!z.sees&&(z.alert<=0||(!z.marching&&d>AI.forgetDistance)||dist(z,z.target)<14)){
-      z.marching=false;z.target=null;z.route=0;z.roam=0;
+    if(this.special(z,d,dt,p))return;
+    if(g.survival){
+      if(!p&&z.target&&z.cue==='shot'&&this.strikeCover(z,z.target))return;
+      if(z.drift&&z.drift<=g.clock&&!z.target){z.drift=0;z.roam=0;z.heading+=random()*TAU}
+    }else{
+      if(!z.sees&&d<AI.track&&z.type!=='gold'&&this.strikeCover(z,p))return;
+      if((z.sees||z===g.boss)&&z.type!=='gold'){
+        if(z.marching)z.route=0;
+        z.marching=false;z.home=null;z.target={x:p.x,y:p.y};z.alert=AI.alertSeconds;
+      }
+      if(z!==g.boss&&z.target&&!z.sees&&(z.alert<=0||(!z.marching&&d>AI.forgetDistance)||dist(z,z.target)<14)){
+        z.marching=false;z.target=null;z.route=0;z.roam=0;
+      }
     }
     let dx,dy,speed;
     if(z.target){
@@ -172,8 +199,10 @@ export class Horde {
         z.route=z.marching?FRONT.approach:AI.pathRefresh;
       }
       dx=z.point.x-z.x;dy=z.point.y-z.y;
+      if(g.survival&&!z.sees&&(dx||dy))z.heading=Math.atan2(dy,dx);
       speed=z.speed*(z===g.boss&&z.hp<=z.maxHp/2?AI.rageSpeed:1);
-      if(!def.windup&&def.damage&&d<def.space+AI.contactPadding+extraRadius(p)&&z.sees)g.combat.hurt(def.damage,p,z.type==='tank'||z.type==='brute'?'heavy':'contact',z);
+      if(z.sees&&!def.windup&&def.damage&&d<def.space+AI.contactPadding+extraRadius(p)&&
+        (!g.survival||arena.clear(z,p)))g.combat.hurt(def.damage,p,z.type==='tank'||z.type==='brute'?'heavy':'contact',z);
       if(d<AI.stopDistance&&z.sees)return;
     }else{
       z.roam-=dt;

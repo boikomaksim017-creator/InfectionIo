@@ -10,6 +10,10 @@ export const LIFE=Object.freeze({
   zone:3700,clearance:51,wildStep:6,tracePeriod:30,restockRadius:370,restockDelay:60,
   start:{wood:6,stone:2,cloth:2,food:1,water:2,rounds:1}
 });
+// The half angle is measured from the zombie's facing direction in world space.
+export const SIGHT=Object.freeze({
+  halfAngle:Math.PI/3,range:360,eyeForward:4,eyeSide:5,arrival:14
+});
 export const ITEMS=Object.freeze({
   wood:['Дерево','#cc9450',5,540],stone:['Камень','#98abb9',4,720],
   scrap:['Металл','#819caa',4,960],cloth:['Ткань','#dfb0d7',3,780],

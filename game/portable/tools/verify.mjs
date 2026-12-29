@@ -5,4 +5,4 @@ const worker=readFileSync(new URL('../dist/arena/index.js',import.meta.url));
 if(createHash('sha256').update(worker).digest('hex')!=='{{WORKER_DIGEST}}'){
   throw Error('Файл сервера повреждён. Распакуйте архив заново.');
 }
-console.log('Infection.io 0.8.2  ·  GitHub Actions #{{RUN}}  ·  SHA-256 OK');
+console.log('Infection.io 0.8.3  ·  GitHub Actions #{{RUN}}  ·  SHA-256 OK');

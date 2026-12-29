@@ -162,6 +162,32 @@ module.exports=async function survival(browser,file){
       await page.keyboard.press('g');await page.waitForFunction(()=>fixture.session.match.survival.base.all.at(-1).open);
       await page.keyboard.press('g');await page.waitForFunction(()=>!fixture.session.match.survival.base.all.at(-1).open);
       console.log('OUTPOST Chrome: closed ten-panel perimeter, door opens and closes using G');
+      // A sentry just outside the closed base, held still for the two projections.
+      await page.evaluate(()=>{
+        const g=fixture.session.match,b=g.survival.base.all.at(-1);
+        const z=g.horde.create('normal',b.x,b.y+50);
+        Object.assign(z,{heading:-Math.PI/2,roam:120,born:g.clock,speed:0});
+        g.foes=[z];
+      });
+      await page.keyboard.press('v');
+      await page.waitForFunction(()=>fixture.field.sight&&fixture.session.match.foes[0].roam<119.7);
+      assert(await page.evaluate(()=>{
+        const g=fixture.session.match,z=g.foes[0],door=g.survival.base.all.at(-1);
+        return !z.sees&&!z.target&&door.hp===78;
+      }));
+      await page.screenshot({path:'diagnostics/sight-closed.png'});
+      await page.keyboard.press('g');
+      await page.waitForFunction(()=>fixture.session.match.foes[0].sees);
+      await page.screenshot({path:'diagnostics/sight-open.png'});
+      await page.keyboard.press('g');
+      await page.waitForFunction(()=>!fixture.session.match.foes[0].sees);
+      await page.waitForTimeout(330);
+      assert.equal(await page.evaluate(()=>fixture.session.match.survival.base.all.at(-1).hp),78);
+      await page.mouse.click(1070,330);
+      await page.waitForFunction(()=>fixture.session.match.foes[0].cue==='shot'&&fixture.session.match.survival.base.all.at(-1).hp<78);
+      await page.keyboard.press('v');await page.waitForFunction(()=>!fixture.field.sight);
+      await page.evaluate(()=>{fixture.session.match.foes=[]});
+      console.log('SIGHT Chrome: closed door, open door, lost sight, actual gunshot, breach and V preview OK');
       // Set up a local expedition with three pickups, then use real keys and the transfer UI.
       await page.evaluate(()=>{
         const g=fixture.session.match,site=g.survival.view(g.p).to;

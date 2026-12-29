@@ -17,9 +17,9 @@ export const guns=[
   perk:'Взрыв у цели  ·  береги дистанцию'},
  {name:'Миниган',icon:23,tier:5,cap:300,delay:.04,power:2,range:860,noise:1100,kick:6,spread:.085,mobility:.52,spin:.6,
   perk:'Раскрутка 0,6 с  ·  скорость −48%'},
- {name:'Огнемёт',icon:'fire',tier:3,cap:135,delay:.085,power:1,range:255,noise:430,kick:3,
+ {name:'Огнемёт',icon:'fire',shot:false,tier:3,cap:135,delay:.085,power:1,range:255,noise:430,kick:3,
   cone:.34,burn:1.2,interval:.35,perk:'Поджигает всех в конусе'},
- {name:'Бензопила',icon:'saw',tier:2,cap:180,delay:.07,power:3,range:119,noise:810,kick:2,
+ {name:'Бензопила',icon:'saw',shot:false,tier:2,cap:180,delay:.07,power:3,range:119,noise:810,kick:2,
   cone:.87,perk:'Режет сразу несколько целей'},
  {name:'Арбалет',icon:'bow',tier:3,cap:36,delay:.54,power:7,range:1160,noise:190,kick:6,
   pierce:4,perk:'Тихий болт пробивает до 4 целей'},
@@ -37,11 +37,11 @@ export const guns=[
   perk:'Луч прошивает 7 целей'},
  {name:'Дискомёт',icon:'disc',tier:4,cap:22,delay:.67,power:6,range:1200,noise:475,kick:7,pierce:6,disc:true,speed:735,
   perk:'Пила режет до 6 целей на пути'},
- {name:'Мачете',icon:'blade',tier:1,cap:120,delay:.29,power:7,range:127,noise:120,kick:5,cone:1.28,
+ {name:'Мачете',icon:'blade',shot:false,tier:1,cap:120,delay:.29,power:7,range:127,noise:120,kick:5,cone:1.28,
   perk:'Широкий тихий взмах · 120 ударов'},
- {name:'Газовая граната',short:'Газ',icon:'gas',tier:3,cap:9,delay:1.25,power:2,range:520,noise:260,kick:3,radius:148,cloud:4,interval:.42,
+ {name:'Газовая граната',short:'Газ',icon:'gas',shot:false,tier:3,cap:9,delay:1.25,power:2,range:520,noise:260,kick:3,radius:148,cloud:4,interval:.42,
   perk:'Ядовитое облако на 4 с · задевает своих'},
- {name:'Контактная мина',short:'Мина',icon:'mine',tier:3,cap:8,delay:.88,power:16,range:225,noise:110,kick:2,radius:164,arm:.33,trigger:77,lifetime:25,
+ {name:'Контактная мина',short:'Мина',icon:'mine',shot:false,tier:3,cap:8,delay:.88,power:16,range:225,noise:110,kick:2,radius:164,arm:.33,trigger:77,lifetime:25,
   perk:'Срабатывает на зомби и союзников'},
  {name:'Магнум',icon:'magnum',tier:2,cap:48,delay:.39,power:6,range:860,noise:740,kick:11,pierce:2,mag:6,reload:.67,
   perk:'Шесть выстрелов · пробивает две цели'},
@@ -49,7 +49,7 @@ export const guns=[
   perk:'Точный полуавтомат · магазин на 15'},
  {name:'Импульсная пушка',short:'Импульс',icon:'pulse',tier:4,cap:32,delay:.62,power:3,range:325,noise:415,kick:9,cone:.8,pulse:true,
   perk:'Отталкивает орду и отключает мины'},
- {name:'Осколочная граната',short:'Граната',icon:'frag',tier:2,cap:10,delay:.85,power:13,range:580,noise:150,kick:3,radius:188,fuse:.37,
+ {name:'Осколочная граната',short:'Граната',icon:'frag',shot:false,tier:2,cap:10,delay:.85,power:13,range:580,noise:150,kick:3,radius:188,fuse:.37,
   perk:'Короткий запал · отойди от круга'},
  {name:'Тяжёлый пистолет',short:'Ястреб',icon:'hawk',tier:1,cap:63,delay:.255,power:4,range:830,noise:670,kick:8,mag:9,reload:.52,
   perk:'Убойный пистолет на 9 патронов'},
@@ -58,7 +58,7 @@ export const guns=[
 ];
 // The axe has a wire ID but cannot be placed, traded or generated as loot.
 export const arsenal=guns.slice();
-arsenal[HEAVY.axe]=Object.freeze({name:'Секира',icon:'axe',tier:4,delay:1.2,power:16,
+arsenal[HEAVY.axe]=Object.freeze({name:'Секира',icon:'axe',shot:false,tier:4,delay:1.2,power:16,
   range:146,noise:450,kick:12,cone:Math.PI*5/12,windup:HEAVY.windup,force:HEAVY.force});
 export function aimedShot(gun){
   return !!gun&&!gun.disc&&!gun.cone&&!gun.links&&!gun.radius;

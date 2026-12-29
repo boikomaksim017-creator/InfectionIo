@@ -132,7 +132,7 @@ export class Outpost {
       const dx=target.x-b.x,dy=target.y-b.y;
       b.angle=Math.atan2(dy,dx);b.cool=LIFE.attack;b.ammo--;
       g.fx.push({x:b.x,y:b.y,dx,dy,time:.09,total:.09});
-      g.horde.noise(b,LIFE.noise);g.sound('hit',b);
+      g.horde.noise(b,LIFE.noise,true);g.sound('hit',b);
       g.combat.hit(target,2,dx/range,dy/range,18,false,0,-1,0);
     }
     this.clean();
