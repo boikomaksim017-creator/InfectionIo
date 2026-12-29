@@ -1,4 +1,4 @@
-import { eyes,inCone,sightRange } from '../simulation/Vision.js';
+import { eyes,inCone,sightRange,sightWalls,clearRay } from '../simulation/Vision.js';
 import { SIGHT } from '../config/survival.js';
 import { Arena } from '../world/Arena.js';
 import { dist } from '../core/math.js';
@@ -17,10 +17,9 @@ export function drawSight(s){
   c.lineJoin='round';
   for(const z of nearby){
     const r=sightRange(z),view=eyes(z);
-    const walls=g.arena.walls.filter(b=>Math.abs(b.x-z.x)<=b.w+r&&Math.abs(b.y-z.y)<=b.h+r);
+    const walls=sightWalls(g.arena,z,r);
     const dx=p.x-z.x,dy=p.y-z.y,d2=dx*dx+dy*dy;
-    const rays=d2<=r*r&&inCone(view,dx,dy,d2)?[view.left,view.right].filter(a=>
-      !Arena.traceWalls(walls,a,p.x-a.x,p.y-a.y,1).wall):[];
+    const rays=d2<=r*r&&inCone(view,dx,dy,d2)?[view.left,view.right].filter(a=>clearRay(walls,a,p)):[];
     c.beginPath();c.moveTo(z.x,z.y);
     for(let i=0;i<=steps;i++){
       const angle=z.heading+SIGHT.halfAngle*(2*i/steps-1);

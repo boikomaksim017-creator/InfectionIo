@@ -127,7 +127,14 @@ test('a crowd of 100 hidden survivors cannot pull 120 walkers through a closed d
   const start=performance.now();
   for(const z of walkers)assert.equal(visibleSurvivor(view,z),null);
   const elapsed=performance.now()-start;
+  const times=[];
+  for(let i=0;i<15;i++){
+    const before=performance.now();
+    for(const z of walkers)assert.equal(visibleSurvivor(view,z),null);
+    times.push(performance.now()-before);
+  }
+  times.sort((a,b)=>a-b);
   toggle();assert(b.open);
   for(const z of walkers)assert.equal(visibleSurvivor(view,z),players[0]);
-  console.log('SIGHT 120 walkers x 100 hidden players, one visibility pass',elapsed.toFixed(2),'ms');
+  console.log('SIGHT 120 walkers x 100 hidden players, first pass',elapsed.toFixed(2),'ms, subsequent median',times[7].toFixed(2),'ms');
 });
