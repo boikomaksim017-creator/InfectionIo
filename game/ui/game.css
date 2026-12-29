@@ -640,10 +640,6 @@ body.reel{display:block;height:auto;min-height:100dvh;background:#f6f5e9;color:#
   #field .blueprint{min-height:5em;grid-template-columns:1fr;font-size:1em}
   #field .planPic{display:none}
 }
-main:has(#touchControls:not([hidden])) #field #lifeBelt:not([hidden]){bottom:calc(60px + var(--bottom))}
-@media (orientation:portrait){
-  main:has(#touchControls:not([hidden])) #field #lifeBelt:not([hidden]){bottom:calc(min(36vw,25dvh) + 32px + var(--bottom))}
-}
 
 /* Survival atlas and navigation */
 #field [hidden]{display:none!important}
@@ -735,7 +731,7 @@ main:has(#touchControls:not([hidden])) #field #lifeBelt:not([hidden]){bottom:cal
   #field.touch #lifeNotice{top:calc(var(--life-y) + 75px);max-width:34vw}
 }
 @media (max-width:620px) and (orientation:portrait), (max-width:520px){
-  #field #lifePanel:not([hidden])[data-tab="map"]{width:calc(100% - 20px - var(--left) - var(--right))}
+  #field.touch #lifePanel:not([hidden])[data-tab="map"],#field #lifePanel:not([hidden])[data-tab="map"]{width:calc(100% - 20px - var(--left) - var(--right))}
   #lifeAtlas:not([hidden]){display:flex;flex-direction:column;gap:7px}
   #atlasPlot{width:min(100%,max(190px,calc(100dvh - var(--margin) - 332px)))}
   #atlasTools{gap:7px;width:100%}

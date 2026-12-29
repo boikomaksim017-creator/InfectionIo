@@ -18,8 +18,9 @@ test('world selection uses actual dimensions and clamps every zoom level at the 
   for(const zoom of [1,2,64,256]){
     const v=mapView(size,{x:-20,y:size+5},zoom);
     assert.deepEqual(mapPoint(v,-2,2,size),{x:0,y:size-1});
-    assert.deepEqual(mapPoint(v,.5,.5,size),{x:size/(2*zoom),y:size-size/(2*zoom)});
+    assert.deepEqual(mapPoint(v,.5,.5,size),{x:Math.round(size/(2*zoom)),y:Math.round(size-size/(2*zoom))});
   }
+  assert.deepEqual(mapPoint(mapView(size,{x:0,y:size},256),.5,.5,size),{x:656,y:335344});
 });
 test('a base pin survives death separately from a bed, other routes and old saves',()=>{
   const {p,w,g,act}=setup(),start={x:p.x,y:p.y};
