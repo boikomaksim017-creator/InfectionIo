@@ -43,6 +43,10 @@ module.exports=async function survival(browser,file){
     assert.equal(guest.frame().survival.blocks.length,1);
     await play(1050);
     for(const s of clients)assert.equal(s.transport,'WS');
+    host.pending={task:'pin.112400.189800'};await host.poll();await play(320);
+    assert.deepEqual(host.frame().p.basePin,{x:112400,y:189800});
+    assert.equal(guest.frame().p.basePin,null);
+    assert(Number.isFinite(host.frame().survival.savedTick));
     assert.equal(host.frame().p.bag.wood,1);assert.equal(guest.frame().p.bag.wood,6);
     await host.close();clients.shift();await play(320);
     assert.equal(guest.frame().players.length,1);
@@ -51,6 +55,8 @@ module.exports=async function survival(browser,file){
     const back=await connect('join',1);
     assert(back.decoder.tick>=tick);
     assert.equal(back.frame().p.bag.wood,1);
+    assert.deepEqual(back.frame().p.basePin,{x:112400,y:189800});
+    await require('./field-mobile.cjs')(browser,(await mf.ready).href);
     assert.equal(back.frame().survival.blocks[0].kind,'chest');
     assert.equal(back.frame().players.length,1);
     console.log('SURVIVAL shared HTTP + WS, host departure, world and inventory after workerd restart OK');

@@ -143,7 +143,7 @@ export class GameApp {
     $('h1').textContent=dead?'ИГРА ОКОНЧЕНА':remote?'МАТЧ ИДЁТ':'ПАУЗА';
     const extra=remote?'Лично '+g.p.points+' · Убито '+g.p.kills:couch?'Команда':'Рекорд '+this.best;
     $('#result').textContent='Волна '+g.wave+' из '+g.rules.waves+'　·　Очки '+g.score+'　·　'+extra;
-    if(g.survival)$('#result').textContent='Выживание · День '+g.cycle+' · Убито '+g.p.kills+(remote?' · Код '+this.session.code:this.field.storageError?' · Ошибка сохранения':' · Мир сохранён');
+    if(g.survival)$('#result').textContent='Выживание · День '+g.cycle+' · Убито '+g.p.kills+(remote?' · Код '+this.session.code:' · '+this.field.savedLabel());
     if(remote&&this.session.reportId)$('#result').textContent+=' · Матч № '+this.session.reportId+' · Игрок '+g.p.id;
     $('#setup').hidden=!dead||!!remote;
     $('#mainMenu').hidden=!!remote&&dead&&!this.session.publicMatch;

@@ -1,6 +1,7 @@
 import { PickupCard } from './PickupCard.js';
 import { Arena } from '../world/Arena.js';
 import { arsenal } from '../config/weapons.js';
+import { LIFE } from '../config/survival.js';
 import { SCREEN } from '../config/rules.js';
 import { $ } from '../editor/Palette.js';
 
@@ -63,6 +64,7 @@ export class Controls {
   }
   show(){
     this.panel.hidden=!this.touch||this.app.mode!=='play';
+    if($('#touchAction'))$('#touchAction').hidden=this.panel.hidden||!this.app.scene?.g?.survival;
     $('#touchSwap').hidden=!!arsenal[this.app.scene?.g?.activeGun]?.windup;
     $('#touchRank').hidden=this.panel.hidden||!this.app.session?.remote;
     if(this.app.mode==='play'){this.layout=this.size();this.app.scene?.resize?.()}
@@ -71,6 +73,9 @@ export class Controls {
     this.pickup.hide();
     this.panel.hidden=true;
     $('#touchRank').hidden=true;
+    this.releasePads();
+  }
+  releasePads(){
     for(const slot of [this.walk,this.shot]){
       if(!slot)continue;
       const {id,el}=slot;
@@ -123,7 +128,7 @@ export class Controls {
     if(this.direction===null)return;
     const {mouse,scene}=this.app;
     const screen=a=>scene?.cam?scene.screen(a):{x:a.x-view.x,y:a.y-view.y};
-    if(this.assist&&this.shot?.el===this.fire){
+    if(this.assist&&!this.app.field?.kind&&this.shot?.el===this.fire){
       const game=this.app.scene.g;
       const target=assistedTarget(p,view,game.foes,arsenal[game.activeGun],game.arena.walls,game.coverId,this.direction,scene.cam?screen:null);
       if(target){
@@ -132,8 +137,9 @@ export class Controls {
       }
     }
     const pos=screen(p);
-    mouse.x=pos.x+Math.cos(this.direction)*190;
-    mouse.y=pos.y+SCREEN.top+Math.sin(this.direction)*190;
+    const reach=this.app.field?.kind?this.reach||LIFE.range:190;
+    mouse.x=pos.x+Math.cos(this.direction)*reach;
+    mouse.y=pos.y+SCREEN.top+Math.sin(this.direction)*reach;
   }
   drag(e,kind,el){
     if(kind==='aim'){this.aim(e);return}
@@ -151,7 +157,8 @@ export class Controls {
       // A touch on the rim is still a tap. Require a deliberate drag and full travel.
       const shot=this.shot;
       if(Math.hypot(e.clientX-shot.startX,e.clientY-shot.startY)>=6)shot.dragged=true;
-      this.setFiring(!!shot.dragged&&length>=range);
+      if(shot.placing)this.reach=Math.min(1,length/range)*LIFE.buildReach;
+      this.setFiring(!shot.placing&&!!shot.dragged&&length>=range);
       if(length>range*.16)this.direction=Math.atan2(y,x);
       this.hideCursor=length<=range*.16;
     }
@@ -164,11 +171,11 @@ export class Controls {
       e.preventDefault();
       if(e.pointerType==='touch'&&!this.touch){this.touch=true;this.show()}
       this.syncSize();
-      if(this[slot])return;
+      if(this[slot]||app.field?.tab&&this.touch)return;
       try{el.setPointerCapture(e.pointerId)}catch{return}
-      this[slot]={id:e.pointerId,el,startX:e.clientX,startY:e.clientY};
+      this[slot]={id:e.pointerId,el,startX:e.clientX,startY:e.clientY,placing:!!app.field?.kind};
       this.drag(e,kind,el);
-      if(kind==='aim')app.mouse.down=app.tap=true;
+      if(kind==='aim'&&!app.field?.kind)app.mouse.down=app.tap=true;
     };
     el.onpointermove=e=>{
       if(app.mode!=='play')return;

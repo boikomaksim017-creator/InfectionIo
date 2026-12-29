@@ -44,13 +44,14 @@ export const USE=Object.freeze({
   food:'Сытость +42',water:'Вода +46',rounds:'Боезапас оружия',bandage:'Здоровье +28',
   meds:'−35% инфекции, пауза 150 с',serum:'Полное излечение'
 });
-export const GUIDES=Object.freeze({nearest:'Ближайшие припасы',camp:'Поляна для базы',depot:'Ближайшее хранилище',fort:'Военная база',clinic:'Медпункт',mill:'Лесопилка',pit:'Карьер',home:'Дом',lost:'Потерянный рюкзак'});
+export const GUIDES=Object.freeze({base:'Моя база',nearest:'Ближайшие припасы',camp:'Поляна для базы',depot:'Ближайшее хранилище',fort:'Военная база',clinic:'Медпункт',mill:'Лесопилка',pit:'Карьер',home:'Дом',lost:'Потерянный рюкзак'});
 export function taskAllowed(s){
   if(typeof s!=='string'||s.length>32)return false;
   if(/^move\.[1-9]\d{0,11}\.[1-9]\d?$/.test(s))return Number(s.split('.')[2])<=LIFE.weaponSlots;
   if(/^(?:equip|discard)\.(?:0|[1-9]\d{0,11})$/.test(s))return true;
   if(/^(?:stash|draw)\.[1-9]\d{0,11}\.-[1-9]\d{0,9}$/.test(s))return true;
-  if(['take','service','fix','empty','salvage','toggle','harvest','passage'].includes(s))return true;
+  if(/^pin\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.test(s))return true;
+  if(['pin','unpin','take','service','fix','empty','salvage','toggle','harvest','passage'].includes(s))return true;
   const [op,key,turn,...rest]=s.split('.');
   if(!key||rest.length)return false;
   if(op==='build')return Object.hasOwn(STRUCTURES,key)&&(turn==='0'||turn==='1');

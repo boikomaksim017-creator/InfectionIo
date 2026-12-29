@@ -30,9 +30,11 @@ export class RegionHost {
     const json=JSON.stringify(room.saveWorld()),size=24000;
     const rows={'life:count':Math.ceil(json.length/size)};
     for(let i=0;i<rows['life:count'];i++)rows['life:'+i]=json.slice(i*size,(i+1)*size);
-    this.saved=room.game.tick;
+    const tick=this.saved=room.game.tick;
     // One atomic put. No live socket, token or raw profile is serialized.
-    const pending=this.ctx.storage.put(rows).catch(e=>{this.saved=-Infinity;throw e});
+    const pending=this.ctx.storage.put(rows).then(()=>{
+      room.savedTick=Math.max(room.savedTick??0,tick);
+    }).catch(e=>{this.saved=-Infinity;throw e});
     this.ctx.waitUntil(pending);return pending;
   }
   advance(now){

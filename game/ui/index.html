@@ -8,7 +8,7 @@
   <button type="button" id="lifeBack" aria-label="Закрыть">×</button>
   <small>СЕВЕРНЫЙ РУБЕЖ　 /　8 × 8 КМ</small>
   <h2 id="lifeTitle">ВЫЖИВАНИЕ</h2>
-  <p>E — взять оружие, 1–5 — сменить, I — рюкзак. В меню B выбери деревянную стену, сундук или склад. Открой хранилище рядом с собой клавишей G.</p>
+  <p id="lifeHelp">E — взять оружие, 1–5 — сменить, I — рюкзак. В меню B выбери деревянную стену, сундук или склад. Открой хранилище рядом с собой клавишей G.</p>
   <p>После гибели рюкзак остаётся на земле на 20 минут. При заражении ищи лекарство или собирай травы и ткань.</p>
   <button id="lifeSolo" type="button">Начать соло</button>
   <button id="lifeHost" type="button" hidden>Создать мир по коду</button>
@@ -20,17 +20,45 @@
     <div id="lifeStats"></div>
     <div id="lifeBtns">
       <button data-field="bag">I · Рюкзак</button><button data-field="build">B · База</button>
+      <button data-field="map" id="lifeMapBtn">Карта</button>
       <button id="lifeAction" data-field="action">G</button>
       <button data-field="turn" hidden>Повернуть</button><button data-field="cancel" hidden>×</button>
     </div>
     <button id="lifeRoute" data-field="route"></button>
     <div id="lifeNotice"></div>
   </div>
+  <button id="lifeRadar" type="button" data-field="map" aria-label="Развернуть карту"></button>
   <div id="lifeBelt" aria-label="Быстрый доступ к оружию" hidden></div>
   <div id="lifeSite" hidden></div>
   <div id="lifePanel" hidden>
-    <div id="lifeTabs"><button data-field="bag">Вещи</button><button data-field="make">Крафт</button><button data-field="build">База</button><button data-field="route">Поиск</button><button aria-label="Закрыть" data-field="close">×</button></div>
+    <div id="lifeTabs"><button data-field="bag">Вещи</button><button data-field="make">Крафт</button><button data-field="build">База</button><button data-field="route">Поиск</button><button data-field="map">Карта</button><button aria-label="Закрыть" data-field="close">×</button></div>
     <div id="lifeContent"></div>
+    <div id="lifeAtlas" hidden>
+      <div id="atlasPlot">
+        <canvas id="atlasCanvas" width="1024" height="1024" aria-label="Карта мира. Выбери точку для базы"></canvas>
+      </div>
+      <div id="atlasTools">
+        <div id="atlasZoom">
+          <button type="button" data-map="out" aria-label="Отдалить">−</button>
+          <button type="button" data-map="world">Весь мир</button>
+          <button type="button" data-map="me">Я</button>
+          <button type="button" data-map="in" aria-label="Приблизить">+</button>
+        </div>
+        <div id="atlasReadout"></div>
+        <div class="atlasRow">
+          <button data-map="here">База здесь</button>
+          <button data-map="mark" disabled>Отметить точку</button>
+        </div>
+        <div id="atlasHome" hidden>
+          <button data-map="guide">К базе</button>
+          <button data-map="remove">Снять метку</button>
+        </div>
+        <div id="atlasSave">
+          <span id="saveStatus" role="status"></span>
+          <button data-map="save">Сохранить</button>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 <div id="perfPanel" hidden></div>
@@ -49,8 +77,8 @@
 </div>
 <div id="touchControls" hidden>
   <div class="pad" id="movePad" aria-label="Движение"><i id="moveKnob"></i><b>ХОД</b></div>
-  <div class="padActions"><button id="touchSwap">Оружие</button><button id="touchMenu">Меню</button></div>
-  <div class="pad" id="firePad" aria-label="Огонь при полном отклонении"><i id="fireKnob"></i><b>ОГОНЬ</b></div>
+  <div class="padActions"><button type="button" id="touchAction" hidden>Действие</button><button id="touchSwap">Оружие</button><button id="touchMenu">Меню</button></div>
+  <div class="pad" id="firePad" aria-label="Огонь при полном отклонении"><i id="fireKnob"></i><b id="fireLabel">ОГОНЬ</b></div>
 </div>
 <section><article><small>КАРАНТИН　 /　 V {{VERSION}}</small><h1>INFECTION.IO</h1>
 <div id="result">Переживи 10 волн и встреть босса в финале<br>Стреляй поверх баррикад, подойдя вплотную</div>

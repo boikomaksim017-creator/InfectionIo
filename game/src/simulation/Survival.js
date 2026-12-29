@@ -67,6 +67,7 @@ export class Survival {
       p.bag={...LIFE.start};p.guide='nearest';p.home=0;
       p.food=p.water=100;p.virus=p.blocked=p.lossTime=p.lost=0;
     }
+    p.basePin??=null;
     this.armory.enter(p);
     this.expeditions.update(true);
     if(p.hp&&this.g.arena.solid(p.x,p.y))this.spawn(p);
@@ -158,7 +159,21 @@ export class Survival {
       return;
     }
     if(op==='take')return say(p,this.take(p));
-    if(op==='track'){p.guide=key;return say(p,'Маршрут обновлён')}
+    if(op==='pin'){
+      // This personal annotation never changes build permissions, a bed or a spawn.
+      const x=key===undefined?Math.round(p.x):Number(key),y=turn===undefined?Math.round(p.y):Number(turn);
+      if(x<0||y<0||x>=this.g.arena.width||y>=this.g.arena.height)return say(p,'Метка за краем карты');
+      p.basePin={x,y};p.guide='base';
+      return say(p,'База отмечена');
+    }
+    if(op==='unpin'){
+      p.basePin=null;if(p.guide==='base')p.guide='nearest';
+      return say(p,'Метка снята');
+    }
+    if(op==='track'){
+      if(key==='base'&&!p.basePin)return say(p,'Отметь базу на карте');
+      p.guide=key;return say(p,'Маршрут обновлён');
+    }
     if(op==='use')return say(p,this.use(p,key));
     if(op==='make'){
       if(!pay(p.bag,RECIPES[key]))return say(p,'Недостаточно материалов');
@@ -233,7 +248,7 @@ export class Survival {
     let route=this.routes.get(p);
     for(const q of this.nodes)if(!q.ready&&near(q))nodes.push({x:q.x,y:q.y,kind:q.kind});
     if(!route||route.tick+LIFE.tracePeriod<=g.tick){
-      const dest=p.guide==='home'?this.base.all.find(b=>b.id===p.home)||g.arena.start:
+      const dest=p.guide==='base'?p.basePin:p.guide==='home'?this.base.all.find(b=>b.id===p.home)||g.arena.start:
         p.guide==='depot'?nearest(this.base.all,p,Infinity,a=>a.hp&&a.store):
         p.guide==='camp'?{x:g.arena.start.x,y:g.arena.start.y+LAND.clearing}:
         p.guide==='lost'?this.bags.find(b=>b.id===p.lost):

@@ -41,7 +41,7 @@ export function hotbar(field,el,p){
   });
 }
 export function blueprints(field,box,bag){
-  part(box,'div','kitHelp','G поставить  ·  T повернуть  ·  Esc закончить');
+  part(box,'div','kitHelp',field.touch?'Выбери постройку, коснись места на земле и нажми «Поставить».':'G поставить  ·  T повернуть  ·  Esc закончить');
   const grid=part(box,'div','plans');
   for(const k of ['timber','hatch','box','chest','low','door','rock','steel','bed','rain','turret']){
     const v=STRUCTURES[k],enough=affordable(bag,v.cost);
@@ -109,6 +109,11 @@ function weapons(field,p,b,side,zone,storage){
   for(let i=0;i<visible;i++){
     const a=rack[i],cell=part(grid,'div','gearCell');
     if(!storage)slotTarget(cell,zone,field,i+1);
+    if(!storage&&field.touch&&field.reorder){
+      button(cell,'move.'+field.reorder+'.'+(i+1),'Слот '+(i+2),'armSlot sortTo');
+      part(cell,'span','armName',a?arsenal[a.gun].short||arsenal[a.gun].name:'Свободно');
+      continue;
+    }
     if(!a){
       cell.classList.add('vacant');cell.textContent=storage?'+':String(i+2);
       continue;
@@ -126,10 +131,15 @@ function weapons(field,p,b,side,zone,storage){
     part(cell,'span','armName',def.short||def.name);
     if(b?.store)button(cell,task,full?'Нет места':storage?'Взять':'Убрать','moveArm',canMove);
     else button(cell,'discard.'+a.uid,'Бросить','dropArm');
-    if(!storage)movable(icon,zone,canMove?task:null,a.uid);
+    if(field.touch){
+      if(!storage)button(cell,'sort.'+a.uid,'Слот','sortArm');
+    }else if(!storage)movable(icon,zone,canMove?task:null,a.uid);
     else if(canMove)movable(icon,zone,task);
   }
-  if(!storage)part(side,'div','kitHint',count?'Перетащи оружие, чтобы поменять клавишу.':'E подбирает оружие. Слоты 2–5 доступны и в бою.');
+  if(!storage&&field.touch){
+    if(field.reorder)button(side,'sort.'+field.reorder,'Отмена перестановки','muted');
+    else part(side,'div','kitHint',count?'Коснись оружия, чтобы взять его в руки. «Слот» меняет порядок.':'Подойди к оружию и нажми «В руки».');
+  }else if(!storage)part(side,'div','kitHint',count?'Перетащи оружие, чтобы поменять клавишу.':'E подбирает оружие. Слоты 2–5 доступны и в бою.');
 }
 function resources(field,p,b,side,zone,storage){
   const bag=storage?b.store:p.bag,limit=storage?STRUCTURES[b.kind].capacity:LIFE.pack;
@@ -152,7 +162,7 @@ function resources(field,p,b,side,zone,storage){
     const ok=storage?amount(p.bag)<LIFE.pack:amount(b.store)<STRUCTURES[b.kind].capacity;
     const move=button(line,task,storage?'← Взять':'Убрать →','moveItem',ok);
     move.title=(field.single?'По одному · ':'Вся стопка · ')+name;
-    if(ok)movable(label,zone,task);
+    if(ok&&!field.touch)movable(label,zone,task);
   }
   if(!amount(bag))part(items,'div','kitHint',storage?'Можно складывать припасы и оружие.':'В рюкзаке нет припасов.');
 }
@@ -160,7 +170,7 @@ export function packPanel(field,box,p,b){
   const sharing=!!b?.store,zone={moving:null};
   if(sharing){
     const tools=part(box,'div','packTools');
-    part(tools,'span','','Переноси кнопкой или перетаскивай');
+    part(tools,'span','',field.touch?'Перенос припасов':'Переноси кнопкой или перетаскивай');
     button(tools,'quantity',field.single?'По одному':'Вся стопка','quantity');
   }
   const columns=part(box,'div',sharing?'carry sharing':'carry');

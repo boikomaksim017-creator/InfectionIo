@@ -54,6 +54,9 @@ export class FrameDecoder {
     }
     if(dirty)this.arena.walls=this.arena.objects.filter(o=>isWall(o)&&o.hp!==0);
     if(packet.frame.survival){
+      const pin=p.basePin;
+      if(pin&&(!hasPosition(pin)||pin.x<0||pin.y<0||pin.x>=this.arena.width||pin.y>=this.arena.height))
+        p.basePin=null;
       const blocks=packet.frame.survival.blocks;
       const signature=blocks.map(b=>b.id+'/'+(b.open?1:0)).join(',');
       const f=packet.frame.survival;

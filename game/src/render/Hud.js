@@ -1,3 +1,4 @@
+import { homeBadge } from './FieldMap.js';
 import { DESTINATIONS } from '../config/survival.js';
 import { places,pigments } from '../config/places.js';
 import { inverse } from './iso/Projection.js';
@@ -185,12 +186,15 @@ export class Hud extends Painter {
       const u=clamp(a.x,x+100,x+210/k-100),v=clamp(a.y,y+100,y+126/k-100);
       this.oval(u,v,125,125,'#17201e');this.oval(u,v,89,89,COOP.colors[a.id-1]);
     }
+    const pin=this.g.survival&&p.basePin;
+    if(pin)homeBadge(c,clamp(pin.x,x+14/k,x+196/k),clamp(pin.y-3/k,y+25/k,y+124/k),20/k);
     c.restore();this.rect(9,9,36,22,6,'#162622');this.text(sector(p.x,p.y),27,25,15,'#edfd93');
   }
   minimap(left,top){
     // Move the panel away when the player is backed into its corner.
     const right=this.g.p.x-this.view.x>1130&&this.g.p.y-this.view.y>540;
     const x=left??(right?22:1154),y=top??645;
+    if(left==null&&this.g.survival)this.radarBox={x,y,w:224,h:140};
     this.c.save();this.c.translate(x,y);
     this.rect(0,0,224,140,12,'#fffef9');
     if(regional(this.g.arena.layout.size)){this.regionRadar();this.c.restore();return}
@@ -288,7 +292,7 @@ export class Hud extends Painter {
     const zone=district(this.g.p.x,this.g.p.y,this.g.arena.layout.size);
     const locationName=regional(this.g.arena.layout.size)?'Сектор '+sector(this.g.p.x,this.g.p.y):places.find(z=>z.name===this.g.arena.layout.name)?.name;
     this.text((locationName||(this.ui.custom?DISTRICTS[this.g.arena.layout.tiles[zone]]+'  ·  '+(zone+1):districts[zone])).toUpperCase(),24,827,17,'#41483a','left');
-    const keys=this.g.survival?'E  взять    1–5  оружие    I  рюкзак    B  строить    G  действие    L  поиск    V  обзор':this.ui.controls?.touch?'Слева движение     Справа огонь     Можно стрелять касанием по цели':session?.couch?'И1   WASD · ЛКМ · E       И2   Стрелки · автоогонь · Enter':
+    const keys=this.g.survival?'E  взять    1–5  оружие    I  рюкзак    B  строить    G  действие    L  поиск    N  карта    V  обзор':this.ui.controls?.touch?'Слева движение     Справа огонь     Можно стрелять касанием по цели':session?.couch?'И1   WASD · ЛКМ · E       И2   Стрелки · автоогонь · Enter':
       'WASD   движение     ЛКМ   '+(gun.windup?'удар секирой':'огонь     E   оружие')+'     Esc   '+(session?.remote?'меню':'пауза')+'     M   '+(this.ui.muted?'звук выкл.':'звук');
     if(this.g.coverId!=null&&(!gun.cone||gun.burn)){
       this.rect(524,807,352,28,8,'#92ecfc','#152625',2);

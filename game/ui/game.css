@@ -644,3 +644,113 @@ main:has(#touchControls:not([hidden])) #field #lifeBelt:not([hidden]){bottom:cal
 @media (orientation:portrait){
   main:has(#touchControls:not([hidden])) #field #lifeBelt:not([hidden]){bottom:calc(min(36vw,25dvh) + 32px + var(--bottom))}
 }
+
+/* Survival atlas and navigation */
+#field [hidden]{display:none!important}
+#field #lifeRadar{position:absolute;background:transparent;box-shadow:none;border:0;padding:0;transform:none}
+#field #lifeRadar:focus-visible{outline:3px solid #1485b0}
+#field #lifeMapBtn,#field .sortTo{background:#ffdf79}
+#field.reading #lifeRadar{pointer-events:none}
+#field #lifePanel[data-tab="map"],#field.touch #lifePanel:not([hidden]){
+  --margin:calc(var(--top) + var(--bottom) + 22px);
+  top:calc((100% + var(--top) - var(--bottom))/2);left:calc((100% + var(--left) - var(--right))/2);
+  right:auto;width:min(850px,calc(100% - var(--left) - var(--right) - 22px));max-height:calc(100% - var(--margin));
+  transform:translate(-50%,-50%);font-size:clamp(13px,1.1vw,16px);padding:0 10px 10px;
+  box-shadow:3px 4px 0 #152018,0 0 0 150vmax #17241d77;touch-action:pan-y;
+}
+#field #lifePanel[data-tab="map"]{width:fit-content}
+#lifeAtlas:not([hidden]){
+  display:grid;grid-template-columns:min(54vw,calc(100dvh - var(--margin) - 80px),518px) min(290px,36vw);
+  gap:12px;align-items:center;
+}
+#atlasPlot{overflow:hidden;border:2px solid #17231a;border-radius:12px;background:#a6c975}
+#field #atlasCanvas{display:block;width:100%;height:auto;aspect-ratio:1;pointer-events:auto;touch-action:none;cursor:crosshair}
+#atlasTools{display:grid;align-content:center;gap:10px;min-width:0}
+#atlasTools>div:not(#atlasReadout){display:flex;align-items:center;gap:5px}
+#field #atlasTools button{min-height:42px;padding:5px 8px;flex:1;line-height:1.13;color:#19291e;font-size:1em}
+#field #atlasZoom button{flex:1 0 40px;font-size:1.35em}
+#field #atlasZoom [data-map="world"]{flex:3 0 72px;font-size:.96em}
+#atlasReadout{background:#233b30;border-radius:9px;color:#f5fff0;white-space:pre-line;font-size:.95em;line-height:1.5;padding:.62em .7em}
+#field #atlasTools [data-map="here"]{background:#ffdb58}
+#field #atlasTools [data-map="mark"]:not(:disabled){background:#ffc69b}
+#field #atlasTools [data-map="guide"]{background:#a7e8ef}
+#field #atlasTools [data-map="save"]{flex:0 0 auto;background:#c8f559}
+#atlasSave{border-top:1.5px solid #c1ccbb;padding-top:9px}
+#saveStatus{flex:1;color:#3b5f46;font-size:.92em;line-height:1.3}
+#field.touch #lifePanel:not([hidden]):not(.trade):not([data-tab="map"]){max-width:575px}
+#field.touch #lifePanel:not([hidden])[data-tab="map"]{width:fit-content}
+#field.touch.reading:before{content:'';position:absolute;inset:0;pointer-events:auto;touch-action:none}
+#field.touch.reading .lifeTop>*,
+#field.touch.reading #lifeSite{visibility:hidden}
+#field.touch #lifeTabs button{min-height:40px;padding:.3em .32em;font-size:.94em;transform:none}
+#field.touch button:not(.beltSlot):not(.blueprint){min-height:40px;transform:none}
+#field.touch .carry button:not(.armSlot){min-height:36px;font-size:.94em;padding:.35em}
+#field.touch .gearCell .sortArm{background:#e5efdb}
+#field.touch #lifeContent .entry button{font-size:1em}
+#field.touch .gearCell{justify-content:start}
+#field.touch .armSlot{height:4.75em}
+#field.touch .armName{font-size:.87em}
+#field.touch .kitHint{font-size:.92em}
+#field.touch .lifeTop{display:contents}
+#field.touch #lifeStats,#field.touch #lifeRoute,#field.touch #lifeBtns,#field.touch #lifeNotice{
+  position:absolute;left:calc(var(--left) + 9px);margin:0;max-width:calc(100% - 119px - var(--left) - var(--right));
+}
+#field.touch #lifeStats{top:var(--life-y);font-size:clamp(10px,2.85vw,13px);padding:4px 7px;line-height:1.2}
+#field.touch #lifeRoute{top:calc(var(--life-y) + 29px);font-size:13px;min-width:115px;padding:.36em .65em;line-height:1.1}
+#field.touch #lifeBtns{top:calc(var(--life-y) + 77px);gap:5px}
+#field.touch #lifeBtns button{font-size:13px;padding:5px 9px}
+#field.touch #lifeAction,#field.touch.placing #lifeBtns [data-field="bag"],#field.touch.placing #lifeBtns [data-field="build"],
+#field.touch.placing #lifeMapBtn{display:none}
+#field.touch #lifeBtns [data-field="cancel"]{width:44px;background:#ffe5cb;font-size:22px}
+#field.touch #lifeBtns [data-field="turn"]{background:#ffda64}
+#field.touch #lifeNotice{top:calc(var(--life-y) + 126px);font-size:12px;padding:5px 8px}
+#field.touch #lifeSite{bottom:auto;top:calc(var(--life-foot) - 105px);font-size:11px;white-space:nowrap}
+#field.touch:not([hidden]) #lifeBelt:not([hidden]){
+  bottom:auto;top:calc(var(--life-foot) - 8px);transform:translate(-50%,-100%);gap:4px;padding:4px;
+}
+#field.touch #lifeBelt .beltSlot{width:clamp(44px,12vw,58px);height:43px;transform:none}
+#touchControls:has(#touchAction:not([hidden])) .padActions{gap:6px;opacity:1}
+#touchControls:has(#touchAction:not([hidden])) .padActions button{padding:0 7px;font:800 13px/1.05 Arial}
+#touchControls #touchAction:not([hidden]){width:116px;white-space:normal;min-height:44px;background:#ffd14c;touch-action:none;-webkit-touch-callout:none}
+#touchControls #touchAction:disabled{background:#e0e5da;color:#4c5a51;opacity:.94}
+#touchControls #touchAction:active:not(:disabled){background:#dbfa83;box-shadow:inset 0 2px #718738}
+@media (orientation:portrait){
+  #touchControls:has(#touchAction:not([hidden])){--buttons:clamp(88px,25vw,112px)}
+  #touchControls #touchAction:not([hidden]){width:var(--buttons)}
+  #touchControls:has(#touchAction:not([hidden])) .padActions button{min-height:40px;padding:0 3px}
+  #field.touch #lifeBtns{max-width:calc(100% - var(--left) - 16px)}
+}
+@media (orientation:landscape){
+  #field.touch #lifeBtns{left:50%;top:var(--life-y);transform:translateX(-50%)}
+  #field.touch #lifeNotice{top:calc(var(--life-y) + 78px);max-width:30vw}
+  #field.touch #lifeSite{top:calc(var(--life-y) + 48px)}
+  #field.touch:not([hidden]) #lifeBelt:not([hidden]){top:calc(var(--life-foot) - 66px)}
+  #field.touch #lifeBelt .beltSlot{width:clamp(42px,6.6vw,57px)}
+  #touchControls:has(#touchAction:not([hidden])) .pad{max-width:calc(50% - 139px)}
+}
+@media (max-width:740px) and (orientation:landscape){
+  #field.touch #lifeBtns{left:calc(50% + 45px)}
+  #field.touch #lifeStats,#field.touch #lifeRoute{max-width:calc(50% - 75px);font-size:11px}
+  #field.touch #lifeBtns button{padding:4px 7px;font-size:12px}
+  #field.touch #lifeNotice{top:calc(var(--life-y) + 75px);max-width:34vw}
+}
+@media (max-width:620px) and (orientation:portrait), (max-width:520px){
+  #field #lifePanel:not([hidden])[data-tab="map"]{width:calc(100% - 20px - var(--left) - var(--right))}
+  #lifeAtlas:not([hidden]){display:flex;flex-direction:column;gap:7px}
+  #atlasPlot{width:min(100%,max(190px,calc(100dvh - var(--margin) - 332px)))}
+  #atlasTools{gap:7px;width:100%}
+  #field #atlasTools button{min-height:39px}
+  #atlasSave{padding-top:6px}
+}
+@media (max-width:390px){
+  #field.touch #lifePanel:not([hidden]){padding:0 6px 8px;font-size:12px;width:calc(100% - 12px)}
+  #field.touch #lifeTabs{gap:3px}
+  #field.touch #lifeTabs button{padding:3px 2px;font-size:11.5px}
+  #field.touch #lifeBtns button{padding:4px 7px}
+  #field.touch #lifeNotice{font-size:11px}
+}
+@media (max-height:390px){
+  #atlasTools{gap:6px}
+  #field #atlasTools button{min-height:36px}
+  #atlasSave{padding-top:6px}
+}

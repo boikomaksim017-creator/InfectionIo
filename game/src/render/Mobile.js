@@ -51,11 +51,13 @@ export function mobileHud(hud,layout,timer){
   label(p.armor,hpWidth+1,bar-11,12);
   const gun=arsenal[g.activeGun],ammo=gun.windup?axeStatus(p):p.reload?'Смена…':g.activeGun?p.ammo+' / '+gun.cap:'∞';
   const gy=compact?bar+9:6,gx=compact?10:128;
+  if(!(compact&&g.survival)){
   if(compact)badge(gx,gy,121,35,'#fffff8ee');
   hud.sprite(gun.icon,gx+20,gy+18,36);
   label(gun.short||gun.name,gx+40,gy+15,11,ink,'left');
   label(gun.spin&&p.spin>0&&p.spin<1?Math.round(p.spin*100)+'%':ammo,gx+40,gy+29,13,
     g.activeGun&&p.ammo<=gun.cap*.2?'#bc3218':sub,'left');
+  }
   label(g.survival?'ДЕНЬ  '+g.cycle:g.resting?'ЗОМБИ  '+(g.totalFoes??g.foes.length):'ВОЛНА  '+g.wave+' / '+g.rules.waves,mid,17,13);
   badge(mid-34,21,68,bar-27,g.resting?'#a7eaff':'#c3f539',6);
   label(timer(g.left),mid,bar-12,18);
@@ -65,11 +67,12 @@ export function mobileHud(hud,layout,timer){
   const status=session.remote?(session.publicMatch?
     g.players.filter(a=>!a.away).length+'/'+COOP.capacity:session.code)+'  ·  '+
     (session.failures?'Связь…':(session.transport||'HTTP')+' '+(ms||'…')+' мс'):
-    session.couch?'ВДВОЁМ':ui.practice?'ТРЕНИРОВКА':'РЕКОРД  '+ui.best;
+    g.survival?'ВЫЖИВАНИЕ':session.couch?'ВДВОЁМ':ui.practice?'ТРЕНИРОВКА':'РЕКОРД  '+ui.best;
   label(status,right-4,bar-(compact?12:7),compact&&status.length>18?10:12,ms>180?'#aa3b24':sub,'right');
   const mapWidth=compact?83:99;
-  const mapLeft=(!compact&&p.x-view.x>view.w*.72&&p.y-view.y<view.h*.42);
+  const mapLeft=(!g.survival&&!compact&&p.x-view.x>view.w*.72&&p.y-view.y<view.h*.42);
   const mx=mapLeft?10:W-mapWidth-10,my=bar+9;
+  if(g.survival)hud.radarBox={x:mx*layout.ui,y:my*layout.ui,w:mapWidth*layout.ui,h:mapWidth*.625*layout.ui};
   c.save();c.translate(mx,my);c.scale(mapWidth/224,mapWidth/224);
   hud.minimap(0,0);c.restore();
   if(p.energy>0){
