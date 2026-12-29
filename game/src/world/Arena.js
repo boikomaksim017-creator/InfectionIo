@@ -56,7 +56,7 @@ export class Arena {
   coverAt(p){
     let best=null,range=COVER.reach;
     for(const b of this.walls){
-      if(b.t!=='barricade')continue;
+      if(b.t!=='barricade'||(b.kind&&b.kind!=='low'))continue;
       const d=Math.hypot(Math.max(0,Math.abs(b.x-p.x)-b.w),Math.max(0,Math.abs(b.y-p.y)-b.h));
       if(d<=range){range=d;best=b}
     }

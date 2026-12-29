@@ -51,7 +51,7 @@ export class Outpost {
     delete b.snapped;
     if(!pay(p.bag,a.cost))return 'Недостаточно материалов';
     Object.assign(b,{t:'barricade',id:--this.serial,hp:a.hp});
-    if(kind==='chest')b.store={};
+    if(a.capacity){b.store={};b.rack=[]}
     if(kind==='bed'){p.home=b.id;p.guide='home'}
     if(kind==='rain'){b.level=0;b.fill=LIFE.rain}
     if(kind==='turret'){b.ammo=0;b.cool=0;b.angle=angle}
@@ -68,7 +68,7 @@ export class Outpost {
       b.hp=Math.min(a.hp,b.hp+LIFE.repair);return 'Отремонтировано';
     }
     if(op==='salvage'){
-      if(b.store&&amount(b.store))return 'Сначала опустоши склад';
+      if(b.store&&(amount(b.store)||b.rack.length))return 'Сначала забери всё из хранилища';
       if(b.level)return 'Сначала набери воду';
       const bag={};
       if(b.ammo>=LIFE.reload)bag.rounds=Math.floor(b.ammo/LIFE.reload);
@@ -76,13 +76,14 @@ export class Outpost {
       this.world.drop(b,bag);b.hp=0;this.clean();
       return 'Разобрано · забери материалы';
     }
-    if(b.kind==='chest'){
+    if(b.store){
       if(op==='empty'){
-        for(const k of Object.keys(p.bag))transfer(p.bag,b.store,k,LIFE.storage);
-        return 'Запас на складе · '+amount(b.store);
+        for(const k of Object.keys(p.bag))transfer(p.bag,b.store,k,a.capacity);
+        return a.label+' · '+amount(b.store);
       }
-      if(op==='put'||op==='get'){
-        const moved=op==='put'?transfer(p.bag,b.store,key,LIFE.storage):transfer(b.store,p.bag,key,LIFE.pack);
+      if(['put','get','putOne','getOne'].includes(op)){
+        const n=op.endsWith('One')?1:Infinity;
+        const moved=op.startsWith('put')?transfer(p.bag,b.store,key,a.capacity,n):transfer(b.store,p.bag,key,LIFE.pack,n);
         return moved?'Перенесено · '+moved:'Нет места или запасов';
       }
       return 'Открой рюкзак для обмена';
@@ -112,7 +113,7 @@ export class Outpost {
   }
   clean(){
     if(!this.all.some(b=>!b.hp))return;
-    for(const b of this.all)if(!b.hp&&b.store)this.world.drop(b,b.store);
+    for(const b of this.all)if(!b.hp&&b.store)this.world.drop(b,b.store,b.rack);
     this.all=this.all.filter(b=>b.hp);setWalls(this.world.g.arena,this.all);
   }
   step(dt){

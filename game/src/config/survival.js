@@ -1,6 +1,6 @@
 // Weights are whole backpack slots. Timers use active world seconds.
 export const LIFE=Object.freeze({
-  version:1,size:80,pack:48,storage:180,reach:112,grid:84,range:128,buildReach:280,snap:105,wallDepth:16,vision:1380,
+  version:1,size:80,pack:48,storage:180,weaponSlots:4,drawTime:.22,reach:112,grid:84,range:128,buildReach:280,snap:105,wallDepth:16,vision:1380,
   maxBuild:300,maxBags:150,bagLife:1200,maxProfiles:400,saveSeconds:10,
   day:80,foodSeconds:1680,waterSeconds:1080,virusSeconds:420,illInterval:5,illDamage:6,
   bite:22,acid:12,drugDelay:150,rain:150,collector:4,repair:55,
@@ -24,12 +24,14 @@ export const RECIPES=Object.freeze({
   rounds:{powder:1,scrap:1},wire:{scrap:2},chip:{wire:3,scrap:4,powder:1}
 });
 export const STRUCTURES=Object.freeze({
-  timber:{label:'Частокол',cost:{wood:4},hp:85,color:'#b67a43',wall:true,info:'Дешёвая стена'},
+  timber:{label:'Деревянная стена',cost:{wood:4},hp:140,color:'#b5763a',wall:true,info:'Высокая, блокирует выстрелы'},
+  box:{label:'Сундук',cost:{wood:3},hp:65,color:'#dca152',capacity:60,rack:4,info:'60 припасов · 4 оружейных слота'},
+  chest:{label:'Склад',cost:{wood:5},hp:95,color:'#668a82',capacity:LIFE.storage,rack:12,info:'180 припасов · 12 оружейных слотов'},
+  low:{label:'Низкая баррикада',cost:{wood:2},hp:48,color:'#a57a55',wall:true,info:'Вблизи можно стрелять поверх'},
   rock:{label:'Каменная стена',cost:{stone:5,wood:1},hp:210,color:'#879599',wall:true,info:'Выдерживает больше ударов'},
   steel:{label:'Бронестена',cost:{scrap:7,stone:2},hp:420,color:'#5b7994',wall:true,info:'Самая прочная стена'},
   hatch:{label:'Деревянная дверь',cost:{wood:3},hp:78,color:'#b67943',wall:true,gate:true,info:'G · открыть или закрыть'},
   door:{gate:true,label:'Ворота',cost:{wood:4,scrap:2},hp:125,color:'#bd894f',wall:true,info:'Открыть и закрыть рядом'},
-  chest:{label:'Склад',cost:{wood:5},hp:95,color:'#cb8d48',info:'Общий ящик на 180 ед.'},
   bed:{label:'Кровать',cost:{wood:4,cloth:3},hp:65,color:'#619e99',info:'Точка возрождения и дом'},
   rain:{label:'Водосборник',cost:{scrap:3,cloth:2},hp:90,color:'#529bc4',info:'1 вода за 150 с, до 4'},
   turret:{label:'Турель',cost:{scrap:6,wire:2,chip:1},hp:130,color:'#80944d',info:'Нужны патроны. Привлекает орду'}
@@ -38,9 +40,11 @@ export const USE=Object.freeze({
   food:'Сытость +42',water:'Вода +46',rounds:'Боезапас оружия',bandage:'Здоровье +28',
   meds:'−35% инфекции, пауза 150 с',serum:'Полное излечение'
 });
-export const GUIDES=Object.freeze({nearest:'Ближайшие припасы',camp:'Поляна для базы',fort:'Военная база',clinic:'Медпункт',mill:'Лесопилка',pit:'Карьер',home:'Дом',lost:'Потерянный рюкзак'});
+export const GUIDES=Object.freeze({nearest:'Ближайшие припасы',camp:'Поляна для базы',depot:'Ближайшее хранилище',fort:'Военная база',clinic:'Медпункт',mill:'Лесопилка',pit:'Карьер',home:'Дом',lost:'Потерянный рюкзак'});
 export function taskAllowed(s){
   if(typeof s!=='string'||s.length>32)return false;
+  if(/^(?:equip|discard)\.(?:0|[1-9]\d{0,11})$/.test(s))return true;
+  if(/^(?:stash|draw)\.[1-9]\d{0,11}\.-[1-9]\d{0,9}$/.test(s))return true;
   if(['take','service','fix','empty','salvage','toggle','harvest','passage'].includes(s))return true;
   const [op,key,turn,...rest]=s.split('.');
   if(!key||rest.length)return false;
@@ -49,7 +53,13 @@ export function taskAllowed(s){
   if(op==='track')return Object.hasOwn(GUIDES,key)||Object.hasOwn(ITEMS,key);
   if(op==='make')return Object.hasOwn(RECIPES,key);
   if(op==='use')return Object.hasOwn(USE,key);
-  return (op==='put'||op==='get')&&Object.hasOwn(ITEMS,key);
+  return ['put','get','putOne','getOne'].includes(op)&&Object.hasOwn(ITEMS,key);
+}
+// The selected gun lives on the actor, with precisely one reserved slot.
+export function loadout(p){
+  const slots=p.arms?.slice()||Array(LIFE.weaponSlots).fill(null);
+  if(p.slot&&p.gun)slots[p.slot-1]={uid:p.heldId,gun:p.gun,ammo:p.ammo,load:p.load||0};
+  return slots;
 }
 export function amount(bag){return Object.values(bag).reduce((a,b)=>a+b,0)}
 export function affordable(bag,cost){return Object.entries(cost).every(([k,n])=>(bag[k]||0)>=n)}

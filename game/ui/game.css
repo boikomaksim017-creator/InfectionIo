@@ -560,3 +560,82 @@ body.reel{display:block;height:auto;min-height:100dvh;background:#f6f5e9;color:#
 
 #lifeSite{position:absolute;left:50%;bottom:7.5%;color:#fff;transform:translateX(-50%);border:2px solid #222b20;border-radius:8px;padding:.42em .86em;text-shadow:0 1px #0006;box-shadow:0 2px #17231a;pointer-events:none}
 @media(max-width:940px){#lifeSite{top:auto;bottom:7%;font-size:.92em}}
+
+/* Survival equipment */
+#field:not([hidden]) #lifeBelt:not([hidden]){
+  position:absolute;display:flex;left:50%;bottom:6.4%;transform:translateX(-50%);
+  align-items:center;gap:5px;border:2px solid #162521;padding:5px 6px 6px;
+  background:#24372fdb;box-shadow:0 2px #17231a;border-radius:14px}
+#field #lifeBelt .beltSlot{position:relative;display:grid;place-items:center;
+  padding:0;width:clamp(54px,5.25cqw,76px);height:clamp(42px,4cqw,58px);background:#eff1df;overflow:hidden;box-shadow:none}
+#field #lifeBelt .beltSlot:disabled{background:#5b6b5b;color:white;opacity:1;border-color:#263e35}
+#field #lifeBelt .picked{background:#d7ff70;border-color:#87bd2f;box-shadow:inset 0 0 0 2px #fbffc0}
+#field #lifeBelt .beltSlot:hover:not(:disabled){background:#b4edec}
+#field canvas{cursor:inherit;pointer-events:none}
+#field .armPic{width:93%;height:auto;max-height:100%;object-fit:contain;display:block;margin:auto}
+#field .beltNum,#field .ammoNum{position:absolute;font:bold 12px/1.1 Arial;pointer-events:none}
+#field .beltNum{top:2px;left:5px}
+#field .ammoNum{right:1px;bottom:1px;color:#fffdf1;background:#172820ed;border-radius:5px;padding:1px 5px}
+#field #lifeSite{bottom:calc(7% + clamp(63px,5.4cqw,82px));font-size:.85em}
+#lifeTabs{z-index:2}
+#lifePanel[data-tab="build"]{width:min(585px,47%);font-size:.93em}
+.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6em}
+#field .blueprint{display:grid;grid-template-columns:29% 1fr;align-items:center;text-align:left;gap:.45em;
+  padding:.55em .45em;line-height:1.16;box-shadow:0 2px #263528;min-height:6.45em;background:#fafdf4}
+#field .blueprint:not(:disabled):hover{background:#e8ffbb}
+#field .blueprint:disabled{opacity:1;background:#efeee7;border-color:#a9ae9f;box-shadow:none;color:#596252}
+#field .planPic{background:#e4e9d8;border-radius:8px;aspect-ratio:1;object-fit:contain}
+.blueprint strong{font-size:1.06em;display:block}
+#field .kitHint,#field .kitHelp{display:block;color:#54634e;font-size:.81em;font-weight:600;line-height:1.23;margin:.3em 0;overflow-wrap:anywhere}
+#field .kitHelp{margin:0 0 .75em;font-size:.89em}
+.matCost{display:flex;flex-wrap:wrap;font-size:.85em;color:#345f31;gap:.4em}
+.matCost .missing{color:#ab422a}
+#lifePanel[data-tab="bag"]{width:min(487px,47%);font-size:.94em}
+#field #lifePanel.trade{width:min(848px,91%);top:31.5%;max-height:62%;font-size:clamp(13px,1.08cqw,16px)}
+.packTools,.packHead,.supplyRow{display:flex;align-items:center;gap:.4em}
+.packTools,.packHead{justify-content:space-between}
+.packTools{color:#48604c;padding:.2em 0 .7em;font-size:.91em}
+.carry.sharing{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1em}
+.packPane{min-width:0}
+.packTitle{background:#243c32;color:#f8ffe9;font-weight:900;border-radius:8px;padding:.42em .68em}
+[data-side="store"] .packTitle{background:#9cdcdf;color:#13312d}
+.packHead{margin:.5em 0;min-height:2em}
+.packHead strong{font-size:.91em}
+.gearGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4em}
+.gearCell{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;min-width:0;text-align:center;gap:.25em}
+.gearCell.vacant{display:grid;place-items:center;color:#6b7565;justify-content:center;min-height:4.15em;border:2px dashed #b3bbaa;border-radius:9px;background:#edf0e7}
+#field .armSlot{width:100%;height:4.3em;padding:0;box-shadow:none;position:relative}
+#field .armName{display:block;font-size:.78em;overflow-wrap:anywhere;line-height:1.1}
+#field .supplyRow{padding:.42em 0;border-top:1px solid #c9cfbe}
+.supplyRow i{width:.82em;height:.82em;flex:none;border-radius:4px;border:1.5px solid #182016}
+.supplyName{flex:1;min-width:0;overflow-wrap:anywhere;font-size:.93em}
+#field [draggable=true]{cursor:grab}
+#field .carry button:not(.armSlot),#field .quantity{box-shadow:none;font-size:.85em;padding:.35em .56em;border-radius:7px;line-height:1.1}
+#field .moveArm,#field .moveItem{background:#d5f7f9}
+#field .dropArm{background:#fff1df}
+#field .useItem,#field .quantity{background:#e3fcad}
+@media (max-width:950px),(pointer:coarse){
+  #lifePanel[data-tab="bag"],#lifePanel[data-tab="build"],#field #lifePanel.trade{font-size:clamp(11px,1.75vw,14px);width:min(95%,550px)}
+  #field #lifePanel.trade{width:96%;left:2%;right:auto}
+  #field #lifeBelt .beltSlot{width:clamp(43px,8cqw,58px);height:40px}
+  #field .beltNum,#field .ammoNum{font-size:10px}
+  #field .carry button:not(.armSlot){min-height:29px}
+}
+@media (max-width:620px){
+  .carry.sharing{grid-template-columns:1fr}
+  .plans{gap:6px}
+  #field .blueprint{font-size:1em;grid-template-columns:1fr;gap:3px;align-content:start}
+  #field .planPic{display:none}
+  #field .packTools{flex-wrap:wrap}
+}
+@media (max-height:510px){
+  #lifePanel[data-tab="bag"],#lifePanel[data-tab="build"]{font-size:11px;width:55%;top:6%;right:1%}
+  #field #lifePanel.trade{top:5%;max-height:89%}
+  #field #lifeBelt:not([hidden]){bottom:4%}
+  #field .blueprint{min-height:5em;grid-template-columns:1fr;font-size:1em}
+  #field .planPic{display:none}
+}
+main:has(#touchControls:not([hidden])) #field #lifeBelt:not([hidden]){bottom:calc(60px + var(--bottom))}
+@media (orientation:portrait){
+  main:has(#touchControls:not([hidden])) #field #lifeBelt:not([hidden]){bottom:calc(min(36vw,25dvh) + 32px + var(--bottom))}
+}

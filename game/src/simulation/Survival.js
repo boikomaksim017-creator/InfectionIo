@@ -1,3 +1,4 @@
+import { Armory } from './Armory.js';
 import { Expeditions } from './Expeditions.js';
 import { LIFE,LAND,DESTINATIONS,ITEMS,STRUCTURES,RECIPES,amount,taskAllowed } from '../config/survival.js';
 import { GAME,REGION } from '../config/rules.js';
@@ -16,7 +17,7 @@ function nearest(list,p,range=Infinity,accept=()=>true){
 }
 function say(p,text){p.notice=text;p.noticeTime=2.6}
 function publicBlock(b){
-  const {store,cool,...fields}=b;
+  const {store,rack,cool,...fields}=b;
   return {...fields,stock:store?amount(store):undefined};
 }
 
@@ -27,6 +28,7 @@ export class Survival {
     g.foes=[];g.supplies=[];g.packs=[];g.boss=null;g.left=LIFE.day;
     g.resting=false;g.waveNotice=0;g.cargo=null;g.wave=g.cycle=1;
     this.base=new Outpost(this);
+    this.armory=new Armory(this,data?.weaponSerial);
     this.next=LIFE.firstPack;this.nodes=[];this.bags=[];this.serial=0;
     this.routes=new WeakMap();
     if(data)this.restore(data);
@@ -66,9 +68,10 @@ export class Survival {
       p.bag={...LIFE.start};p.guide='nearest';p.home=0;
       p.food=p.water=100;p.virus=p.blocked=p.lossTime=p.lost=0;
     }
+    this.armory.enter(p);
     this.expeditions.update(true);
     if(p.hp&&this.g.arena.solid(p.x,p.y))this.spawn(p);
-    say(p,'G · добыча    B · база    L · вылазки');
+    say(p,'E · взять оружие    I · вещи    B · постройки');
   }
   spawn(p){
     const {arena}=this.g;
@@ -89,16 +92,18 @@ export class Survival {
     p.bag={};p.guide=p.lost?'lost':'nearest';p.fallen=false;
     say(p,'Ты вернулся. Забери вещи до их исчезновения');
   }
-  drop(a,bag){
-    if(!amount(bag))return 0;
+  collect(p,item){say(p,this.armory.collect(p,item))}
+  drop(a,bag,arms=[]){
+    if(!amount(bag)&&!arms.length)return 0;
     const id=++this.serial;
-    this.bags.push({x:a.x,y:a.y,id,bag,until:this.g.clock+LIFE.bagLife});
+    this.bags.push({x:a.x,y:a.y,id,bag,arms,until:this.g.clock+LIFE.bagLife});
     if(this.bags.length>LIFE.maxBags)this.bags.shift();
     return id;
   }
   nearBlock(p){
     const visible=b=>b.hp&&!this.g.arena.trace(p,b.x-p.x,b.y-p.y,1,0,b.id).wall;
-    return nearest(this.base.all,p,LIFE.reach+18,b=>STRUCTURES[b.kind].gate&&visible(b))||
+    const priority=nearest(this.base.all,p,LIFE.reach+18,b=>(b.store||STRUCTURES[b.kind].gate)&&visible(b));
+    return priority||nearest(this.base.all,p,LIFE.reach+46,b=>b.store&&visible(b))||
       nearest(this.base.all,p,LIFE.reach+46,visible);
   }
   nearItem(p){
@@ -111,8 +116,11 @@ export class Survival {
     if(a.bag){
       const before=amount(p.bag);
       for(const k of Object.keys(a.bag))transfer(a.bag,p.bag,k,LIFE.pack);
-      if(!amount(a.bag))this.bags.splice(this.bags.indexOf(a),1);
-      return amount(p.bag)>before?'Вещи в рюкзаке':'Рюкзак полон';
+      const moved=this.armory.recover(p,a);
+      if(!amount(a.bag)&&!a.arms?.length)this.bags.splice(this.bags.indexOf(a),1);
+      if(moved)return 'Оружие в рюкзаке · '+moved;
+      if(amount(p.bag)>before)return 'Вещи в рюкзаке';
+      return a.arms?.length?'Нужен свободный слот для оружия':'Рюкзак полон';
     }
     const [label,,count,delay]=ITEMS[a.kind];
     if(amount(p.bag)+count>LIFE.pack)return 'Освободи место в рюкзаке';
@@ -143,6 +151,7 @@ export class Survival {
     if(!p.hp||!taskAllowed(input.task))return;
     const [op,key,turn]=input.task.split('.');
     this.routes.delete(p);
+    if(['equip','discard','stash','draw'].includes(op))return say(p,this.armory.action(p,op,Number(key),Number(turn)));
     if(op==='passage')return say(p,this.expeditions.passage(p));
     if(op==='harvest'){
       const note=this.expeditions.harvest(p);
@@ -215,7 +224,7 @@ export class Survival {
         }
       }
       if(!p.hp&&!p.fallen){
-        p.lost=this.drop(p,p.bag);p.bag={};p.fallen=true;
+        p.lost=this.drop(p,p.bag,p.arms.filter(Boolean));p.arms.fill(null);p.bag={};p.fallen=true;
       }
     }
   }
@@ -226,6 +235,7 @@ export class Survival {
     for(const q of this.nodes)if(!q.ready&&near(q))nodes.push({x:q.x,y:q.y,kind:q.kind});
     if(!route||route.tick+LIFE.tracePeriod<=g.tick){
       const dest=p.guide==='home'?this.base.all.find(b=>b.id===p.home)||g.arena.start:
+        p.guide==='depot'?nearest(this.base.all,p,Infinity,a=>a.hp&&a.store):
         p.guide==='camp'?{x:g.arena.start.x,y:g.arena.start.y+LAND.clearing}:
         p.guide==='lost'?this.bags.find(b=>b.id===p.lost):
         Object.hasOwn(DESTINATIONS,p.guide)?nearest(this.expeditions.places,p,Infinity,a=>a.kind===p.guide):
@@ -236,11 +246,11 @@ export class Survival {
     const b=this.nearBlock(p),q=this.nearItem(p);
     for(const a of this.bags)if(near(a))nodes.push({x:a.x,y:a.y,kind:'lost'});
     return {...this.expeditions.view(p),nodes,blocks:this.base.all.filter(near).map(publicBlock),to:route.to,
-      block:b?{...publicBlock(b),store:b.store?{...b.store}:undefined}:null,take:q?.kind||(q?'lost':null)};
+      block:b?{...publicBlock(b),store:b.store?{...b.store}:undefined,rack:b.rack?.map(a=>({...a}))}:null,take:q?.kind||(q?'lost':null)};
   }
   save(){
     const g=this.g;
-    return {v:LIFE.version,explored:this.expeditions.save(),tick:g.tick,score:g.score,seed:g.random.state(),loot:g.loot,drums:g.drums,
+    return {v:LIFE.version,weaponSerial:this.armory.serial,explored:this.expeditions.save(),tick:g.tick,score:g.score,seed:g.random.state(),loot:g.loot,drums:g.drums,
       cover:g.arena.objects.filter(o=>o.hp!==undefined).map(o=>[o.id,o.hp]),
       blocks:this.base.all,buildId:this.base.serial,bags:this.bags,serial:this.serial,nodes:this.nodes,
       foes:g.foes.map(({point,...z})=>z),foeId:g.horde.serial,next:this.next,playerId:g.serialPlayer};
@@ -250,6 +260,7 @@ export class Survival {
     const g=this.g;
     this.nodes=data.nodes;this.next=data.next;this.bags=data.bags;this.serial=data.serial;
     this.base.all=data.blocks;this.base.serial=data.buildId;
+    for(const b of this.base.all)if(b.store)b.rack??=[];
     g.tick=data.tick;g.clock=g.tick/GAME.hz;g.random=variation(data.seed);g.score=data.score;
     g.foes=data.foes;g.horde.serial=data.foeId;g.serialPlayer=data.playerId;
     g.loot=data.loot;g.drums=data.drums;g.cycle=1+Math.floor(g.clock/LIFE.day);

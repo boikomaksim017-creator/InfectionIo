@@ -3,7 +3,7 @@ import { WORLD,GAME } from '../config/rules.js';
 
 import { taskAllowed } from '../config/survival.js';
 
-export const PROTOCOL=17;
+export const PROTOCOL=18;
 const maxAim=WORLD.districtW*4;
 const finite=value=>Number.isFinite(value)?value:0;
 export function command(seq,input={}){

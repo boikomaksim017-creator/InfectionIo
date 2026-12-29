@@ -82,7 +82,7 @@ export class Interest {
     peer.events=[];
     return {version:PROTOCOL,tick,ack:peer.ack,events,units,foes,frame,bossId:g.boss?.id??null,
       cover:this.cover.filter(o=>nearby(o,at)).map(o=>[o.id,o.hp]),
-      players:[{...p,...(g.survival?{bag:{...p.bag}}:{}),score:g.score,view:g.viewFor(at),activeGun:g.combat.active(p),
+      players:[{...p,...(g.survival?{bag:{...p.bag},arms:p.arms.map(a=>a&&{...a})}:{}),score:g.score,view:g.viewFor(at),activeGun:g.combat.active(p),
         nearItem:p.hp?g.combat.near(GAME.itemPreview,p):null,coverId:p.hp?g.arena.coverAt(p)?.id:null}]};
   }
 }

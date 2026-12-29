@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkTarget, confirmRelease } from '../portable/tools/target.mjs';
 import { configFor } from '../portable/tools/cloudflare.mjs';
-test('portable 0.8.1 update accepts the actual GitHub arena file',async()=>{
-  const offline=readFileSync('dist/InfectionIo-0.8.1.html');
-  assert.deepEqual(readFileSync('dist/InfectionIo-Cloudflare-0.8.1/InfectionIo-0.8.1.html'),offline);
-  assert.deepEqual(readFileSync('dist/InfectionIo-Cloudflare-0.8.1/dist/arena/index.js'),readFileSync('dist/arena/index.js'));
-  const data=readFileSync('dist/InfectionIo-Cloudflare-0.8.1/dist/arena/index.js','utf8');
-  assert(data.includes('Infection.io • 0.8.1'));
+test('portable 0.8.2 update accepts the actual GitHub arena file',async()=>{
+  const offline=readFileSync('dist/InfectionIo-0.8.2.html');
+  assert.deepEqual(readFileSync('dist/InfectionIo-Cloudflare-0.8.2/InfectionIo-0.8.2.html'),offline);
+  assert.deepEqual(readFileSync('dist/InfectionIo-Cloudflare-0.8.2/dist/arena/index.js'),readFileSync('dist/arena/index.js'));
+  const data=readFileSync('dist/InfectionIo-Cloudflare-0.8.2/dist/arena/index.js','utf8');
+  assert(data.includes('Infection.io • 0.8.2'));
   assert(data.includes('Северный рубеж'));assert(data.includes('Джаггернаут'));
-  assert.equal(JSON.parse(readFileSync('dist/InfectionIo-Cloudflare-0.8.1/package.json')).version,'0.8.1');
-  await import('../dist/InfectionIo-Cloudflare-0.8.1/tools/verify.mjs');
+  assert.equal(JSON.parse(readFileSync('dist/InfectionIo-Cloudflare-0.8.2/package.json')).version,'0.8.2');
+  await import('../dist/InfectionIo-Cloudflare-0.8.2/tools/verify.mjs');
 });
 test('portable update verifies domain, D1, object, version and token separation',async t=>{
   const id='00000000-0000-0000-0000-000000000001';
@@ -41,11 +41,12 @@ test('portable update verifies domain, D1, object, version and token separation'
   version='0.6.2';assert.equal(await checkTarget(config),true);
   version='0.7.0';assert.equal(await checkTarget(config),true);
   version='0.8.0';assert.equal(await checkTarget(config),true);
+  version='0.8.1';assert.equal(await checkTarget(config),true);
   domain='elsewhere';await assert.rejects(checkTarget(config),/адрес/);domain='infection-games';
   bindings=[db];await assert.rejects(checkTarget(config),/Привязки/);
   bindings=[actor,{...db,id:'other'}];await assert.rejects(checkTarget(config),/Привязки/);
   bindings=[db,actor,{name:'extra'}];await assert.rejects(checkTarget(config),/Привязки/);
   bindings=[db,actor];version='0.6.3';await assert.rejects(checkTarget(config),/версия/);
-  version='0.8.1';assert.equal(await checkTarget(config),false);
-  await confirmRelease();assert.equal(publicCalls,9);
+  version='0.8.2';assert.equal(await checkTarget(config),false);
+  await confirmRelease();assert.equal(publicCalls,10);
 });

@@ -159,6 +159,51 @@ module.exports=async function survival(browser,file){
       await page.keyboard.press('g');await page.waitForFunction(()=>fixture.session.match.survival.base.all.at(-1).open);
       await page.keyboard.press('g');await page.waitForFunction(()=>!fixture.session.match.survival.base.all.at(-1).open);
       console.log('OUTPOST Chrome: closed ten-panel perimeter, door opens and closes using G');
+      // Set up a local expedition with three pickups, then use real keys and the transfer UI.
+      await page.evaluate(()=>{
+        const g=fixture.session.match,site=g.survival.view(g.p).to;
+        g.p.x=site.x;g.p.y=site.y;
+        g.p.bag={wood:18,stone:7,scrap:6,water:3,cloth:3,food:2,rounds:2};
+        g.follow();
+      });
+      await project('box');await place(-105,-90);
+      await project('chest');await place(105,-90);
+      for(const [gun,ammo] of [[1,84],[2,22],[4,13]]){
+        await page.evaluate(([gun,ammo])=>{
+          const g=fixture.session.match;
+          g.loot.push({x:g.p.x,y:g.p.y,gun,ammo});
+        },[gun,ammo]);
+        await page.waitForSelector('#takeGun:enabled');
+        await page.keyboard.press('e');
+        await page.waitForFunction(gun=>!fixture.session.match.loot.some(q=>q.gun===gun&&q.x===fixture.session.match.p.x&&q.y===fixture.session.match.p.y),gun);
+      }
+      await page.keyboard.press('3');await page.waitForFunction(()=>fixture.session.match.p.gun===2);
+      await page.keyboard.press('2');await page.waitForFunction(()=>fixture.session.match.p.ammo===84);
+      await page.evaluate(()=>{const g=fixture.session.match;g.p.x-=84;g.follow()});
+      await page.waitForFunction(()=>document.querySelector('#lifeAction').textContent.includes('Сундук'));
+      await page.screenshot({path:'diagnostics/armory-camp.png'});
+      await page.keyboard.press('g');await page.waitForSelector('.trade [data-side="store"]');
+      await page.click('[data-field^="stash."]');
+      await page.waitForFunction(()=>fixture.session.frame().survival.block.rack.length===1);
+      await page.click('[data-field="put.stone"]');
+      await page.waitForSelector('[data-field="get.stone"]');
+      await page.click('[data-field="quantity"]');await page.click('[data-field="getOne.stone"]');
+      await page.waitForFunction(()=>fixture.session.frame().survival.block.store.stone===6);
+      await page.screenshot({path:'diagnostics/armory-box.png'});
+      await page.locator('[data-side="store"] .armSlot').first().dragTo(page.locator('[data-side="player"] .packTitle'));
+      await page.waitForFunction(()=>fixture.session.frame().survival.block.rack.length===0);
+      await page.keyboard.press('Escape');
+      await page.evaluate(()=>{const g=fixture.session.match;g.p.x+=168;g.follow()});
+      await page.waitForFunction(()=>document.querySelector('#lifeAction').textContent.includes('Склад'));
+      await page.keyboard.press('g');await page.click('[data-field^="stash."]');
+      await page.waitForFunction(()=>fixture.session.frame().survival.block.rack[0]?.ammo===84);
+      await page.keyboard.press('Escape');await page.keyboard.press('Escape');
+      await page.reload();await page.waitForSelector('#launch:enabled');
+      await page.click('#longPlay');await page.click('#lifeSolo');
+      await page.waitForFunction(()=>fixture.session.frame().survival?.block?.rack[0]?.ammo===84);
+      await page.keyboard.press('g');await page.click('.moveArm[data-field^="draw."]');
+      await page.waitForFunction(()=>fixture.session.frame().p.arms.some(a=>a?.ammo===84));
+      console.log('ARMORY Chrome pickup, belt, stack splitting, chest drag, warehouse reload and withdrawal OK');
       assert.deepEqual(errors,[]);
       console.log('SURVIVAL Chrome file:// solo, build, compass, save, reload, online lobby and WS OK');
     }catch(error){

@@ -22,6 +22,7 @@ export class Combat {
   exchange(p=this.g.p){
     const item=this.near(GAME.exchange,p);
     if(!item)return;
+    if(this.g.survival)return this.g.survival.collect(p,item);
     const {loot}=this.g;
     const old={x:item.x,y:item.y,gun:p.gun,ammo:p.ammo};
     p.gun=item.gun;p.ammo=item.ammo;
@@ -33,7 +34,8 @@ export class Combat {
   dropWeapon(p){
     if(!p.gun||juggernaut(p))return;
     const {x,y,gun,ammo}=p;
-    this.g.loot.push({x,y,gun,ammo});
+    this.g.loot.push({x,y,gun,ammo,...(this.g.survival?{load:p.load||0}:{})});
+    if(this.g.survival)p.slot=p.heldId=0;
     p.gun=p.ammo=p.load=p.reload=p.spin=p.slow=0;
   }
   hurt(n,p=this.g.p,cause='contact',source=null,impact={}){

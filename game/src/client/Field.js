@@ -1,5 +1,6 @@
+import { blueprints,packPanel,hotbar } from './PackPanel.js';
 import { buildError } from '../simulation/Outpost.js';
-import { LIFE,LAND,DESTINATIONS,ITEMS,STRUCTURES,RECIPES,GUIDES,USE,amount,affordable,plan } from '../config/survival.js';
+import { LIFE,LAND,DESTINATIONS,ITEMS,STRUCTURES,RECIPES,GUIDES,loadout,amount,affordable,plan } from '../config/survival.js';
 import { GAME,REGION } from '../config/rules.js';
 import { highlands } from '../world/Region.js';
 import { Survival } from '../simulation/Survival.js';
@@ -14,6 +15,7 @@ const costText=cost=>Object.entries(cost).map(([k,n])=>label(k)+' ×'+n).join(' 
 function interact(w){
   if(w.gate)return ['passage',w.gate];
   if(STRUCTURES[w.block?.kind]?.gate)return ['service',w.block.open?'Закрыть':'Открыть'];
+  if(w.block?.store)return ['bag','Открыть · '+label(w.block.kind)];
   if(w.take)return ['take',label(w.take)];
   if(w.tree)return ['harvest',(w.tree.kind==='wood'?'Рубить':'Добыть камень')+' '+w.tree.hits+'/'+LAND.hitCount];
   return ['service',w.block?label(w.block.kind):'Сбор'];
@@ -85,9 +87,12 @@ export class Field {
   select(op){
     const a=this.app,g=a.session.frame();
     if(!g.survival||!g.p.hp)return;
-    if(['bag','build','make','route','close'].includes(op)){
+    if(op==='action'&&!this.kind&&interact(g.survival)[0]==='bag')op='bag';
+    if(op==='quantity'){this.single=!this.single;this.signature=null}
+    else if(['bag','build','make','route','close'].includes(op)){
       this.tab=op==='close'||op===this.tab?null:op;
       this.kind=this.preview=null;this.signature=null;
+      $('#lifePanel').scrollTop=0;
       a.mouse.down=a.tap=false;
     }else if(op.startsWith('choose.')){
       this.kind=op.slice(7);this.tab=null;this.turn=0;
@@ -109,6 +114,12 @@ export class Field {
   key(e){
     if($('#lifeStart')?.open)return true;
     if(this.app.mode!=='play'||!this.app.scene.g?.survival)return false;
+    if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&/^(Digit|Numpad)[1-5]$/.test(e.code)){
+      e.preventDefault();
+      const i=Number(e.code.at(-1)),a=loadout(this.app.scene.g.p)[i-2];
+      if(!e.repeat&&!this.kind&&(i===1||a))this.select('equip.'+(a?.uid||0));
+      return true;
+    }
     const op=({KeyI:'bag',KeyB:'build',KeyG:'action',KeyC:'make',KeyL:'route'})[e.code]||
       (this.kind&&e.code==='KeyT'?'turn':this.kind&&e.code==='Space'?'action':
       e.code==='Escape'&&(this.tab||this.kind)?'close':null);
@@ -136,6 +147,7 @@ export class Field {
     if(s.match&&s.match.tick-s.lastSave>=GAME.hz*LIFE.saveSeconds)this.save(s);
     this.root.hidden=false;
     if(!p.hp){this.tab=this.kind=this.preview=null;this.queue=[]}
+    hotbar(this,$('#lifeBelt'),p);
     const b=w.block,ceil=Math.ceil;
     $('#lifeStats').textContent='Еда '+ceil(p.food)+'  ·  Вода '+ceil(p.water)+'  ·  Вирус '+ceil(p.virus)+'%'+
       (p.blocked>0?'  ◷ '+ceil(p.blocked)+' с':'')+'  ·  '+amount(p.bag)+'/'+LIFE.pack;
@@ -159,7 +171,9 @@ export class Field {
       p.virus?'Заражение · ищи лекарства':Math.min(p.food,p.water)<20?'Пополни еду и воду':'';
     $('#lifePanel').hidden=!this.tab;
     if(!this.tab)return;
-    const sig=JSON.stringify([this.tab,p.bag,b?.id,b?.hp,b?.store,b?.level,b?.ammo,b?.open,b?.off,p.guide]);
+    $('#lifePanel').dataset.tab=this.tab;
+    $('#lifePanel').classList.toggle('trade',!!b?.store&&this.tab==='bag');
+    const sig=JSON.stringify([this.tab,p.bag,p.slot,p.gun,p.ammo,p.heldId,p.arms,b?.rack,b?.id,b?.hp,b?.store,b?.level,b?.ammo,b?.open,b?.off,p.guide]);
     if(sig!==this.signature){this.signature=sig;this.panel(p,w)}
   }
   panel(p,w){
@@ -185,37 +199,25 @@ export class Field {
       for(const k of [...Object.keys(GUIDES),...Object.keys(ITEMS)])
         row(k,label(k),DESTINATIONS[k]?.hint||'')('track.'+k,p.guide===k?'Выбрано':'Вести');
     }else if(this.tab==='build'){
-      title('G — поставить, T — повернуть, Esc — закончить. Стены соединяются у торцов.');
-      for(const [k,v] of Object.entries(STRUCTURES))
-        row(k,v.label+' · '+v.hp+' HP',v.info+' · '+costText(v.cost))('choose.'+k,'Выбрать',affordable(bag,v.cost));
+      blueprints(this,box,bag);
     }else if(this.tab==='make'){
       title('Изготовление из содержимого рюкзака');
       for(const [k,cost] of Object.entries(RECIPES))
         row(k,label(k),costText(cost))('make.'+k,'Сделать',affordable(bag,cost));
     }else{
+      packPanel(this,box,p,b);
+      if(b?.store&&w.take)row('lost','Рядом · '+label(w.take))('take','Подобрать');
       if(b){
         const info=b.kind==='turret'?'Заряды · '+b.ammo:b.kind==='rain'?'Вода · '+b.level:
-          b.store?'Запас · '+b.stock+'/'+LIFE.storage:STRUCTURES[b.kind].info;
+          STRUCTURES[b.kind].info;
         title(label(b.kind)+' · '+b.hp+' / '+STRUCTURES[b.kind].hp+' HP');
-        const act=row(b.kind,info);
+        const act=b.store?null:row(b.kind,info);
         if(b.kind==='turret')act('toggle',b.off?'Включить':'Выключить');
-        if(b.store)act('empty','Сложить всё');
-        else if(['bed','rain','door','hatch','turret'].includes(b.kind))
+        if(['bed','rain','door','hatch','turret'].includes(b.kind))
           act('service',({bed:'Мой дом',rain:'Набрать',hatch:b.open?'Закрыть':'Открыть',door:b.open?'Закрыть':'Открыть',turret:'Зарядить'})[b.kind]);
         const repair=row(b.kind,'Обслуживание','Ремонт · 1 '+label(Object.keys(STRUCTURES[b.kind].cost)[0]).toLowerCase());
         repair('fix','Чинить',b.hp<STRUCTURES[b.kind].hp);repair('salvage','Разобрать');
       }
-      title('Рюкзак · '+amount(bag)+' / '+LIFE.pack+(b?.store?'   ↔   Склад':''));
-      for(const k of Object.keys(ITEMS)){
-        if(!bag[k]&&!b?.store?.[k])continue;
-        const act=row(k,label(k)+' ×'+(bag[k]||0)+(b?.store?'  /  '+(b.store[k]||0):''),USE[k]);
-        if(USE[k]&&bag[k])act('use.'+k,({water:'Пить',food:'Есть',rounds:'Зарядить'})[k]||'Применить');
-        if(b?.store){
-          if(bag[k])act('put.'+k,'Убрать');
-          if(b.store[k])act('get.'+k,'Взять');
-        }
-      }
-      if(!amount(bag))title('Пусто. Открой «Поиск» для вылазки.');
     }
     box.parentElement.scrollTop=top;
   }

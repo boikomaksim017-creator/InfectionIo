@@ -1,3 +1,4 @@
+import { loadout } from '../config/survival.js';
 import { $ } from '../editor/Palette.js';
 import { GAME,SCREEN } from '../config/rules.js';
 import { dist,clamp } from '../core/math.js';
@@ -8,6 +9,10 @@ export function pickupState(g){
   const item=g?.nearItem;
   if(!item||!g.p.hp||g.over)return null;
   const ready=dist(item,g.p)<GAME.exchange;
+  if(g.survival&&ready){
+    if(!loadout(g.p).includes(null))return {item,ready:false,label:'Нет места'};
+    return {item,ready,label:g.p.slot?'В рюкзак':'В руки'};
+  }
   return {item,ready,label:ready?(g.p.gun?'Сменить':'Взять'):'Подойди ближе'};
 }
 
@@ -33,7 +38,7 @@ export class PickupCard {
   update(scene){
     const {app,card}=this,{g,view,mobile}=scene;
     const state=pickupState(g);
-    if(!state||app.mode!=='play'||app.showBoard||app.mouse.down||
+    if(!state||g.survival&&(app.field?.tab||app.field?.kind)||app.mode!=='play'||app.showBoard||app.mouse.down||
        g.foes.some(z=>(z.windup||z.flight)&&dist(g.p,z)<200)){
       this.hide();return;
     }
