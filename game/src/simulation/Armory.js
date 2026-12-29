@@ -35,13 +35,13 @@ export class Armory {
     if(!p.slot)equip(p,i+1);
     return guns[gun].name+' · слот '+(i+2);
   }
-  action(p,op,uid,container){
+  action(p,op,uid,target){
     if(juggernaut(p))return 'Джаггернаут использует секиру';
     if(op==='equip'&&!uid){equip(p,0);return 'Пистолет'}
     const slots=loadout(p),i=slots.findIndex(a=>a&&a.uid===uid);
     if(op==='draw'||op==='stash'){
       const b=this.world.nearBlock(p);
-      if(!b?.store||b.id!==container)return 'Подойди к выбранному хранилищу';
+      if(!b?.store||b.id!==target)return 'Подойди к выбранному хранилищу';
       const def=STRUCTURES[b.kind];
       if(op==='draw'){
         // Match a unique item, never a shifting array index from the client.
@@ -57,6 +57,14 @@ export class Armory {
       return def.label+' · '+guns[slots[i].gun].name;
     }
     if(i<0)return 'Нет такого оружия';
+    if(op==='move'){
+      // The active gun's reserved entry is null. Move its slot without re-equipping.
+      const j=target-1;
+      [p.arms[i],p.arms[j]]=[p.arms[j],p.arms[i]];
+      if(p.slot===i+1)p.slot=target;
+      else if(p.slot===target)p.slot=i+1;
+      return guns[slots[i].gun].name+' · слот '+(target+1);
+    }
     if(op==='equip'){equip(p,i+1);return guns[p.gun].name}
     const {gun,ammo,load}=slots[i];
     remove(p,i);

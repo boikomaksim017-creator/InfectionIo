@@ -49,6 +49,23 @@ test('four portable weapons retain their own ammunition, full belts refuse loot,
   assert(!command(1,{task:'equip.-2'}).task);
   assert(!command(1,{task:'stash.2.-1.9'}).task);
 });
+test('reordering occupied or empty slots keeps the active gun and never restarts its reload',()=>{
+  const {p,g,act}=setup();
+  give(g,p,1,39,2);give(g,p,5,183);const [a,b]=loadout(p);
+  p.reload=.67;
+  const move=(item,to)=>act('move.'+item.uid+'.'+to);
+  move(a,2);move(a,2);
+  assert.deepEqual(loadout(p),[b,a,null,null]);assert.equal(p.slot,2);
+  move(b,2);
+  assert.deepEqual(loadout(p),[a,b,null,null]);assert.equal(p.slot,1);
+  move(a,4);
+  assert.deepEqual(loadout(p),[null,b,null,a]);assert.equal(p.slot,4);
+  assert.equal(p.reload,.67);assert.equal(p.load,2);
+  for(const key of ['0','5','a','01','-1','1.2'])assert(!command(1,{task:'move.'+a.uid+'.'+key}).task);
+  move({uid:9999},1);assert.deepEqual(loadout(p),[null,b,null,a]);
+  act('equip.0');move(b,4);
+  assert.equal(p.slot,0);assert.deepEqual(loadout(p),[null,a,null,b]);
+});
 test('box and warehouse have separate limits, save item identities and spill contents on destruction',()=>{
   for(const kind of ['box','chest']){
     const f=setup(),{g,p,w,act}=f,b=build(f,kind),def=STRUCTURES[kind];

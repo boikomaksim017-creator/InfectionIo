@@ -179,6 +179,13 @@ module.exports=async function survival(browser,file){
       }
       await page.keyboard.press('3');await page.waitForFunction(()=>fixture.session.match.p.gun===2);
       await page.keyboard.press('2');await page.waitForFunction(()=>fixture.session.match.p.ammo===84);
+      await page.keyboard.press('i');
+      const gear=page.locator('[data-side="player"] .gearCell');
+      await gear.nth(0).locator('.armSlot').dragTo(gear.nth(3));
+      await page.waitForFunction(()=>fixture.session.match.p.slot===4&&fixture.session.match.p.ammo===84);
+      await gear.nth(3).locator('.armSlot').dragTo(gear.nth(0));
+      await page.waitForFunction(()=>fixture.session.match.p.slot===1);
+      await page.keyboard.press('Escape');
       await page.evaluate(()=>{const g=fixture.session.match;g.p.x-=84;g.follow()});
       await page.waitForFunction(()=>document.querySelector('#lifeAction').textContent.includes('Сундук'));
       await page.screenshot({path:'diagnostics/armory-camp.png'});
@@ -190,7 +197,17 @@ module.exports=async function survival(browser,file){
       await page.click('[data-field="quantity"]');await page.click('[data-field="getOne.stone"]');
       await page.waitForFunction(()=>fixture.session.frame().survival.block.store.stone===6);
       await page.screenshot({path:'diagnostics/armory-box.png'});
-      await page.locator('[data-side="store"] .armSlot').first().dragTo(page.locator('[data-side="player"] .packTitle'));
+      const fits=()=>page.evaluate(()=>['#lifePanel',...['player','store'].map(k=>'[data-side="'+k+'"]')].every(sel=>{
+        const el=document.querySelector(sel);
+        return el&&el.scrollWidth<=el.clientWidth+1;
+      }));
+      assert(await fits(),'trade panel overflow');
+      await page.setViewportSize({width:390,height:844});
+      await page.waitForSelector('.trade [data-side="player"]');
+      await page.screenshot({path:'diagnostics/armory-narrow.png'});
+      assert(await fits(),'narrow trade panel overflow');
+      await page.setViewportSize({width:1400,height:840});
+      await page.locator('[data-side="store"] .armSlot').first().dragTo(page.locator('[data-side="player"] .carryTitle'));
       await page.waitForFunction(()=>fixture.session.frame().survival.block.rack.length===0);
       await page.keyboard.press('Escape');
       await page.evaluate(()=>{const g=fixture.session.match;g.p.x+=168;g.follow()});
@@ -203,7 +220,7 @@ module.exports=async function survival(browser,file){
       await page.waitForFunction(()=>fixture.session.frame().survival?.block?.rack[0]?.ammo===84);
       await page.keyboard.press('g');await page.click('.moveArm[data-field^="draw."]');
       await page.waitForFunction(()=>fixture.session.frame().p.arms.some(a=>a?.ammo===84));
-      console.log('ARMORY Chrome pickup, belt, stack splitting, chest drag, warehouse reload and withdrawal OK');
+      console.log('ARMORY Chrome pickup, belt reordering, narrow layout, stack splitting, chest drag, warehouse reload and withdrawal OK');
       assert.deepEqual(errors,[]);
       console.log('SURVIVAL Chrome file:// solo, build, compass, save, reload, online lobby and WS OK');
     }catch(error){

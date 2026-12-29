@@ -43,6 +43,7 @@ export const USE=Object.freeze({
 export const GUIDES=Object.freeze({nearest:'Ближайшие припасы',camp:'Поляна для базы',depot:'Ближайшее хранилище',fort:'Военная база',clinic:'Медпункт',mill:'Лесопилка',pit:'Карьер',home:'Дом',lost:'Потерянный рюкзак'});
 export function taskAllowed(s){
   if(typeof s!=='string'||s.length>32)return false;
+  if(/^move\.[1-9]\d{0,11}\.[1-9]\d?$/.test(s))return Number(s.split('.')[2])<=LIFE.weaponSlots;
   if(/^(?:equip|discard)\.(?:0|[1-9]\d{0,11})$/.test(s))return true;
   if(/^(?:stash|draw)\.[1-9]\d{0,11}\.-[1-9]\d{0,9}$/.test(s))return true;
   if(['take','service','fix','empty','salvage','toggle','harvest','passage'].includes(s))return true;

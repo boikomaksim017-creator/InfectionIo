@@ -22,7 +22,7 @@ export function hotbar(field,el,p){
   el.hidden=disabled;
   if(disabled)return;
   const slots=[{uid:0,gun:0,ammo:'∞'},...loadout(p)];
-  const key=slots.map(a=>a?.uid??'-').join('/');
+  const key=slots.map(a=>a?a.uid+':'+a.gun:'-').join('/');
   if(key!==field.barKey){
     field.barKey=key;el.replaceChildren();
     slots.forEach((a,i)=>{
@@ -62,13 +62,29 @@ export function blueprints(field,box,bag){
     choice.title=v.hp+' HP · '+v.info;
   }
 }
-function movable(el,zone,action){
+function movable(el,zone,action,uid=0){
   el.draggable=true;
   el.addEventListener('dragstart',e=>{
-    zone.moving=action;e.dataTransfer.effectAllowed='move';
+    zone.moving=action;zone.uid=uid;e.dataTransfer.effectAllowed='move';
     e.dataTransfer.setData('text/plain',el.title||'Перенос');
   });
-  el.addEventListener('dragend',()=>{zone.moving=null});
+  el.addEventListener('dragend',()=>{zone.moving=null;zone.uid=0});
+}
+function slotTarget(cell,zone,field,index){
+  cell.ondragover=e=>{
+    if(!zone.uid)return;
+    e.preventDefault();e.dataTransfer.dropEffect='move';
+    cell.classList.add('receiving');
+  };
+  cell.ondragleave=e=>{
+    if(!cell.contains(e.relatedTarget))cell.classList.remove('receiving');
+  };
+  cell.ondrop=e=>{
+    if(!zone.uid)return;
+    e.preventDefault();e.stopPropagation();cell.classList.remove('receiving');
+    const task='move.'+zone.uid+'.'+index;
+    zone.moving=null;zone.uid=0;field.select(task);
+  };
 }
 function target(el,zone,field,receiving){
   const valid=()=>zone.moving&&(receiving?/^(put|stash)/:/^(get|draw)/).test(zone.moving);
@@ -82,7 +98,7 @@ function weapons(field,p,b,side,zone,storage){
   const rack=storage?b.rack:loadout(p),n=storage?STRUCTURES[b.kind].rack:LIFE.weaponSlots;
   const full=storage?!loadout(p).includes(null):b?.rack?.length>=STRUCTURES[b?.kind]?.rack;
   const count=rack.filter(Boolean).length;
-  const bar=part(side,'div','packHead');
+  const bar=part(side,'div','carryHead');
   part(bar,'strong','','Оружие  '+count+' / '+n);
   if(!storage&&!juggernaut(p))button(bar,'equip.0','1 · Пистолет','muted',!!p.slot);
   if(!storage&&juggernaut(p)){
@@ -92,8 +108,9 @@ function weapons(field,p,b,side,zone,storage){
   const visible=storage?Math.min(n,Math.max(4,Math.ceil(rack.length/4)*4)):n;
   for(let i=0;i<visible;i++){
     const a=rack[i],cell=part(grid,'div','gearCell');
+    if(!storage)slotTarget(cell,zone,field,i+1);
     if(!a){
-      cell.classList.add('vacant');cell.textContent=storage?'＋':String(i+2);
+      cell.classList.add('vacant');cell.textContent=storage?'+':String(i+2);
       continue;
     }
     const def=arsenal[a.gun],active=!storage&&p.slot===i+1;
@@ -109,15 +126,16 @@ function weapons(field,p,b,side,zone,storage){
     part(cell,'span','armName',def.short||def.name);
     if(b?.store)button(cell,task,full?'Нет места':storage?'Взять':'Убрать','moveArm',canMove);
     else button(cell,'discard.'+a.uid,'Бросить','dropArm');
-    if(canMove)movable(icon,zone,task);
+    if(!storage)movable(icon,zone,canMove?task:null,a.uid);
+    else if(canMove)movable(icon,zone,task);
   }
-  if(!storage&&count===0)part(side,'div','kitHint','E подбирает оружие. Слоты 2–5 доступны и в бою.');
+  if(!storage)part(side,'div','kitHint',count?'Перетащи оружие, чтобы поменять клавишу.':'E подбирает оружие. Слоты 2–5 доступны и в бою.');
 }
 function resources(field,p,b,side,zone,storage){
   const bag=storage?b.store:p.bag,limit=storage?STRUCTURES[b.kind].capacity:LIFE.pack;
-  const bar=part(side,'div','packHead');
+  const bar=part(side,'div','carryHead');
   part(bar,'strong','','Припасы  '+amount(bag)+' / '+limit);
-  if(!storage&&b?.store)button(bar,'empty','Сложить всё','muted',amount(bag)>0&&amount(b.store)<STRUCTURES[b.kind].capacity);
+  if(!storage&&b?.store)button(bar,'empty','Все припасы →','muted',amount(bag)>0&&amount(b.store)<STRUCTURES[b.kind].capacity);
   const items=part(side,'div','resources');
   for(const [k,[name,color]] of Object.entries(ITEMS)){
     if(!bag[k])continue;
@@ -149,7 +167,7 @@ export function packPanel(field,box,p,b){
   for(const storage of sharing?[false,true]:[false]){
     const side=part(columns,'div','packPane');
     side.dataset.side=storage?'store':'player';
-    part(side,'div','packTitle',storage?STRUCTURES[b.kind].label+' · общий доступ':'Мой рюкзак');
+    part(side,'div','carryTitle',storage?STRUCTURES[b.kind].label+' · общий доступ':'Мой рюкзак');
     if(sharing)target(side,zone,field,storage);
     weapons(field,p,b,side,zone,storage);
     resources(field,p,b,side,zone,storage);

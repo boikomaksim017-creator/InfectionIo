@@ -63,7 +63,6 @@ export class Survival {
   enter(p,saved){
     if(saved){
       const {id,serial,name}=p;Object.assign(p,saved,{id,serial,name});
-
     }else{
       p.bag={...LIFE.start};p.guide='nearest';p.home=0;
       p.food=p.water=100;p.virus=p.blocked=p.lossTime=p.lost=0;
@@ -151,7 +150,7 @@ export class Survival {
     if(!p.hp||!taskAllowed(input.task))return;
     const [op,key,turn]=input.task.split('.');
     this.routes.delete(p);
-    if(['equip','discard','stash','draw'].includes(op))return say(p,this.armory.action(p,op,Number(key),Number(turn)));
+    if(['equip','discard','stash','draw','move'].includes(op))return say(p,this.armory.action(p,op,Number(key),Number(turn)));
     if(op==='passage')return say(p,this.expeditions.passage(p));
     if(op==='harvest'){
       const note=this.expeditions.harvest(p);
