@@ -56,7 +56,7 @@ export class Controls {
     // Resizing an embedded page can leave pointers captured without a cancel.
     // Compare actual sizes so a late observer cannot cancel a fresh press.
     if(this.layout!==undefined){
-      this.app.clearInput();
+      this.app.clearInput({keepTab:true});
       this.show();
       this.hideCursor=true;
     }else this.layout=size;

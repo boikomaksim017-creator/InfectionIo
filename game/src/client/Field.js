@@ -78,8 +78,9 @@ export class Field {
       s.lastSave=g.tick;
     }catch{this.storageError=true}
   }
-  reset(){
-    this.queue=[];this.tab=this.kind=this.preview=null;this.turn=0;
+  reset(keepTab=false){
+    this.queue=[];this.kind=this.preview=null;this.turn=0;
+    if(!keepTab)this.tab=null;
     this.signature=null;
     if(this.root)this.root.hidden=true;
     if($('#lifePanel'))$('#lifePanel').hidden=true;
@@ -154,7 +155,9 @@ export class Field {
     const target=w.to;
     const angle=target?this.app.scene.displayAngle(Math.atan2(target.y-p.y,target.x-p.x)):0;
     const dir=arrows[(Math.round(angle*4/Math.PI)+8)%8];
-    $('#lifeRoute').textContent=target?dir+'  '+label(p.guide==='nearest'?target.kind:p.guide)+' · '+ceil(dist(p,target)/REGION.metre)+' м':'Нет цели · выбрать маршрут';
+    const marker=p.guide==='nearest'||p.guide==='depot'?target?.kind:p.guide;
+    $('#lifeRoute').textContent=target?dir+'  '+label(marker)+' · '+ceil(dist(p,target)/REGION.metre)+' м':
+      p.guide==='depot'?'Хранилищ нет · B построить':'Нет цели · выбрать маршрут';
     const action=$('#lifeAction');
     action.disabled=!p.hp||!(this.kind||w.gate||w.tree||w.take||b);
     action.textContent=this.kind?'Поставить · G':'G · '+interact(w)[1];
@@ -197,7 +200,7 @@ export class Field {
     if(this.tab==='route'){
       title('Вылазки и ближайшие ресурсы');
       for(const k of [...Object.keys(GUIDES),...Object.keys(ITEMS)])
-        row(k,label(k),DESTINATIONS[k]?.hint||'')('track.'+k,p.guide===k?'Выбрано':'Вести');
+        row(k,label(k),k==='depot'?'Сундук или склад · построить в меню B':DESTINATIONS[k]?.hint||'')('track.'+k,p.guide===k?'Выбрано':'Вести');
     }else if(this.tab==='build'){
       blueprints(this,box,bag);
     }else if(this.tab==='make'){

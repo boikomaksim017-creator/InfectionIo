@@ -49,8 +49,8 @@ export class GameApp {
     $('#openSkins').disabled=$('#launch').disabled=$('#editMap').disabled=false;
     requestAnimationFrame(now=>this.frame(now));
   }
-  clearInput(){
-    this.field?.reset();
+  clearInput({keepTab=false}={}){
+    this.field?.reset(keepTab);
     this.controls.reset();
     this.session?.clearPending?.();
     this.keys.clear();this.showBoard=false;this.mouse.down=this.swap=this.tap=this.swap2=false;
